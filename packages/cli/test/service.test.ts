@@ -227,6 +227,20 @@ test("service config manages environment variables", async () => {
   }
 })
 
+test("saved service environment preserves the isolated launcher profile", () => {
+  const saved = {
+    XDG_STATE_HOME: "/custom/state",
+    XDG_DATA_HOME: "/custom/data",
+    OPENCODE_DB: "/custom/db",
+    OPENCODE_CONFIG_DIR: "/custom/config",
+    CETHIAH_ISOLATED_PROFILE: "0",
+    OPENCODE_DESKTOP_SERVER_CHANNEL: "dev",
+    PATH: "/usr/bin",
+  }
+  expect(ServiceConfig.processEnv(saved, true)).toEqual({ PATH: "/usr/bin" })
+  expect(ServiceConfig.processEnv(saved, false)?.OPENCODE_DB).toBe("/custom/db")
+})
+
 test("saved service environment cannot move the registration's state directory", async () => {
   expect(ServiceConfig.processEnv(undefined)).toBeUndefined()
   expect(ServiceConfig.processEnv({ XDG_STATE_HOME: "/custom/state", XDG_DATA_HOME: "/custom/data", A: "1" })).toEqual({

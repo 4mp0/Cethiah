@@ -1,73 +1,65 @@
-import { createSignal, onCleanup } from "solid-js"
-import { useTheme } from "../context/theme"
 import { SpeechCompanion } from "@opencode/core/session/speech-companion"
+import { TextAttributes } from "@opentui/core"
+import { createSignal, onCleanup, Show } from "solid-js"
+import { useTheme } from "../context/theme"
 
 export function DialogCethiahCompanion(props: { readonly onClose: () => void }) {
   const theme = useTheme().surface("dialog")
-  const [listening, setListening] = createSignal(false)
-  const [transcript, setTranscript] = createSignal("Say something or click start voice input...")
-  const [bubble, setBubble] = createSignal("Hello! I'm your Cethiah voice companion. Click Start Voice to speak.")
-
   const companion = new SpeechCompanion({ lang: "en-US", continuous: true, interimResults: true })
+  const supported = companion.isSupported()
+  const [listening, setListening] = createSignal(false)
+  const [transcript, setTranscript] = createSignal("")
+  const [error, setError] = createSignal("")
 
-  const toggleListen = () => {
+  function toggleListen() {
     if (listening()) {
       companion.stop()
       setListening(false)
-      setBubble("Voice input paused.")
-    } else {
-      if (!companion.isSupported()) {
-        setBubble("Speech recognition is not supported in this environment.")
-        return
-      }
-      setListening(true)
-      setBubble("Listening...")
-      companion.start(
-        (text, isFinal) => {
-          setTranscript(text)
-          if (isFinal) {
-            setBubble(`You said: "${text}". Processing response...`)
-          }
-        },
-        (error) => {
-          setBubble(`Speech error: ${error?.message || error}`)
-          setListening(false)
-        },
-      )
+      return
     }
+    setError("")
+    setListening(true)
+    companion.start(
+      (text) => setTranscript(text),
+      (reason) => {
+        setError(reason instanceof Error ? reason.message : String(reason))
+        setListening(false)
+      },
+    )
   }
 
-  onCleanup(() => {
-    companion.stop()
-  })
+  onCleanup(() => companion.stop())
 
   return (
     <box
-      flexDirection="column"
-      width={60}
-      height={14}
-      borderStyle="round"
-      borderColor={theme.text.muted}
+      width="100%"
+      maxWidth={60}
+      border
+      borderStyle="rounded"
+      borderColor={theme.border.base}
       backgroundColor={theme.background.base}
       padding={1}
+      gap={1}
     >
-      <text bold fg={theme.text.base}>
-        🎙️ Cethiah Floating Voice Companion
+      <text attributes={TextAttributes.BOLD} fg={theme.text.base}>
+        Cethiah Voice Companion
       </text>
-      <box marginY={1} padding={1} borderStyle="single" borderColor={theme.text.muted} backgroundColor={theme.background.raised?.base}>
-        <text fg={theme.text.base}>💬 Speech Bubble: {bubble()}</text>
-      </box>
-      <box marginY={1}>
-        <text fg={theme.text.muted}>Transcript: {transcript()}</text>
-      </box>
-      <box flexDirection="row" justifyContent="space-between">
-        <text fg={listening() ? theme.text.feedback.success.base : theme.text.feedback.warning.base}>
-          {listening() ? "● Listening (Zero-Cost Web Speech API)" : "○ Paused"}
-        </text>
-        <text fg={theme.text.action.primary.base} onMouseUp={toggleListen}>
-          [ {listening() ? "Stop Voice" : "Start Voice"} ]
-        </text>
-        <text fg={theme.text.muted} onMouseUp={props.onClose}>
+      <Show when={!supported}>
+        <text fg={theme.text.muted}>Speech input is unavailable here. Use the desktop mic instead.</text>
+      </Show>
+      <Show when={transcript()}>
+        <text fg={theme.text.base}>Transcript: {transcript()}</text>
+      </Show>
+      <Show when={error()}>
+        <text fg={theme.text.feedback.error.base}>Speech error: {error()}</text>
+      </Show>
+      <box flexDirection="row" justifyContent="space-between" flexWrap="wrap">
+        <Show when={supported}>
+          <text fg={theme.text.action.primary.base} onMouseUp={toggleListen}>
+            [ {listening() ? "Stop Voice" : "Start Voice"} ]
+          </text>
+        </Show>
+        <text fg={theme.text.action.primary.base} onMouseUp={props.onClose}>
           [ Close ]
         </text>
       </box>

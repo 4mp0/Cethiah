@@ -149,10 +149,28 @@ const paths = Effect.gen(function* () {
 // Clients find the service at its registration under XDG_STATE_HOME. A saved value would move the
 // registration away from them, and children of the service (tool shells, a relaunched Desktop) would
 // look for it in the wrong place, so the service keeps the state directory it was launched with.
-export function processEnv(env: Info["env"]) {
+// Keep in sync with the desktop sidecar's profile_key when applying saved settings
+// a second time inside the service process.
+const profileKeys = new Set([
+  "CETHIAH_ISOLATED_PROFILE",
+  "RUNE_DIRS_ROOT",
+  "XDG_DATA_HOME",
+  "XDG_CONFIG_HOME",
+  "XDG_CACHE_HOME",
+  "OPENCODE_DB",
+  "OPENCODE_CONFIG",
+  "OPENCODE_CONFIG_CONTENT",
+  "OPENCODE_CONFIG_DIR",
+  "OPENCODE_DESKTOP_SERVER_CHANNEL",
+  "OPENCODE_DESKTOP_CLI_DEV",
+  "OPENCODE_DISABLE_AUTOUPDATE",
+])
+
+export function processEnv(env: Info["env"], isolated = process.env.CETHIAH_ISOLATED_PROFILE === "1") {
   if (env === undefined) return undefined
   const { XDG_STATE_HOME: _state, ...rest } = env
-  return rest
+  if (!isolated) return rest
+  return Object.fromEntries(Object.entries(rest).filter(([key]) => !profileKeys.has(key)))
 }
 
 export const registrationFile = Effect.fnUntraced(function* () {

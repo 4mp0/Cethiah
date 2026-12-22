@@ -223,6 +223,18 @@ export function update(adapter: Adapter, event: SessionEvent.DurableEvent): Effe
         if (existing) {
           yield* adapter.updateAssistant(
             produce(existing, (draft) => {
+              // A pre-output rate-limit fallback serves this step without changing the next step's selection.
+              if (
+                existing.retry?.error.type === "provider.rate-limit" &&
+                existing.time.firstToken === undefined &&
+                existing.content.length === 0 &&
+                (existing.model.providerID !== event.data.model.providerID || existing.model.id !== event.data.model.id)
+              ) {
+                draft.metadata = {
+                  ...existing.metadata,
+                  cethiahPrimaryModel: existing.metadata?.cethiahPrimaryModel ?? existing.model,
+                }
+              }
               draft.agent = event.data.agent
               draft.model = castDraft(event.data.model)
               draft.credentialID = event.data.credentialID

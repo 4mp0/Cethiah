@@ -6,13 +6,7 @@ export const logo = {
     "▀▀▀▀ ▀▀▀▀  ▀  ▀  ▀ ▀▀▀ ▀  ▀ ▀  ▀",
     "     ♡    (˶ᵔ ᵕ ᵔ˶)    ♡",
   ],
-  right: [
-    "                              ",
-    "                              ",
-    "                              ",
-    "                              ",
-    "                              ",
-  ],
+  right: [],
 }
 
 export const go = {

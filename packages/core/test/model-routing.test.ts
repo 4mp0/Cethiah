@@ -38,6 +38,8 @@ describe("ModelRouting.compatible", () => {
       { ...alternate, credentialID: Credential.ID.make("cred_other") },
       { ...alternate, ref: { ...alternate.ref, variant: Model.VariantID.make("high") } },
       { ...alternate, model: primary.model },
+      { ...alternate, model: route("remapped").model },
+      { ...alternate, transport: "websocket" as const },
     ]) {
       expect(ModelRouting.compatible(primary, candidate)).toBe(false)
     }

@@ -327,6 +327,7 @@ const layer = Layer.effect(
       const retry = yield* SessionRunnerRetry.make(bus, sessionID)
       const recovery = yield* flags.enabled("cethiah_recovery")
       let canFallback = recovery && !first.session.model
+      let alternate: SessionContext.Loaded | undefined
       let pendingAssistant: SessionMessage.ID | undefined
       const interruptRetry = () =>
         pendingAssistant === assistantMessageID && interruption?.() !== "shutdown"
@@ -358,14 +359,24 @@ const layer = Layer.effect(
             Effect.flatMap(retryAttempt === undefined ? loadContext : context.load),
           ))
         initial = undefined
+        // A fallback is approved for a single prompt, never a summary request.
+        // The primary already passed auto compaction. If rebuilding native
+        // history no longer fits, wait for the primary instead of summarizing it.
+        const switching = checked === alternate
+        alternate = undefined
         const checkedEstimate = SessionCompaction.estimatePrompt(checked)
-        const compacted = yield* compaction.compact({ reason: "auto", context: checked, estimate: checkedEstimate })
-        if (compacted.status === "failed") return yield* new StepFailedError({ error: compacted.error })
-        if (compacted.status === "completed") {
-          mediaLimits.clearSession(sessionID)
-          assistantMessageID = SessionMessage.ID.create()
-          compactedSinceStep = true
-          continue
+        if (switching) {
+          const limit = checked.model.limit
+          if (checkedEstimate.measured + checkedEstimate.estimated >= (limit.input ?? limit.context)) continue
+        } else {
+          const compacted = yield* compaction.compact({ reason: "auto", context: checked, estimate: checkedEstimate })
+          if (compacted.status === "failed") return yield* new StepFailedError({ error: compacted.error })
+          if (compacted.status === "completed") {
+            mediaLimits.clearSession(sessionID)
+            assistantMessageID = SessionMessage.ID.create()
+            compactedSinceStep = true
+            continue
+          }
         }
         // Only once the check has passed, so what the hook records can't start another compaction.
         const loaded =
@@ -374,7 +385,7 @@ const layer = Layer.effect(
             : checked
         compactedSinceStep = false
         const estimate = loaded === checked ? checkedEstimate : SessionCompaction.estimatePrompt(loaded)
-        yield* compaction.precompute(Effect.succeed(loaded), { estimate })
+        if (!switching) yield* compaction.precompute(Effect.succeed(loaded), { estimate })
         const stepLimitReached = loaded.agent.info.steps !== undefined && step >= loaded.agent.info.steps
         const endsTurnTool =
           (yield* flags.enabled("codemode_agents")) &&
@@ -422,6 +433,7 @@ const layer = Layer.effect(
             })),
           )
         const activeCwd = yield* cwd.current(sessionID)
+        if (switching && (loaded !== checked || !ModelRouting.direct(loaded.model, prepared))) continue
         if (recovery) yield* waitForRoute(loaded.model).pipe(Effect.onInterrupt(interruptRetry))
         const outcome = yield* steps
           .attempt({
@@ -454,7 +466,7 @@ const layer = Layer.effect(
               }),
             recoverContinuation,
             recoverOverflow: Effect.suspend(() =>
-              recoverOverflow
+              recoverOverflow && !switching
                 ? compaction
                     .compact({ reason: "overflow", context: loaded, estimate })
                     .pipe(Effect.map((result) => result.status === "completed"))
@@ -486,7 +498,7 @@ const layer = Layer.effect(
         const completed = yield* SessionStep.Outcome.$match(outcome, {
           Completed: Effect.fnUntraced(function* (outcome) {
             // The Session is about to go idle, which leaves the background summary time to finish.
-            if (!outcome.needsContinuation)
+            if (!switching && !outcome.needsContinuation)
               yield* compaction.precompute(
                 store.context(sessionID).pipe(Effect.map((messages) => ({ ...loaded, messages }))),
                 { idle: outcome.cache },
@@ -501,8 +513,10 @@ const layer = Layer.effect(
               const limit = outcome.decision.rateLimit
               if (!limit) return yield* retry.wait(input)
               const until = cooldown.block(loaded.model, outcome.decision.delay)
-              if (fallback && !outcome.freshAssistant && !limit.partial)
-                initial = yield* routing.fallback({ loaded, available: cooldown.available })
+              if (fallback && !outcome.freshAssistant && !limit.partial && ModelRouting.direct(loaded.model, prepared)) {
+                alternate = yield* routing.fallback({ loaded, available: cooldown.available })
+                initial = alternate
+              }
               // A switch spends this same retry, but only the original route must cool down.
               yield* retry.schedule({ ...input, at: initial ? yield* Clock.currentTimeMillis : until })
               // Refresh context after the cooldown, but claim a slot only at the actual attempt.

@@ -7522,20 +7522,62 @@ describe("SessionRunnerLLM", () => {
       [defaultSystem, replacementIdentity, "Initial context"],
     ])
     expect(s.requests[1]?.messages).toEqual(s.requests[0]?.messages)
+    const store = yield* SessionStore.Service
+    const primary = Model.Ref.parse("fake/fake-model")
+    const replacement = Model.Ref.parse("fake/replacement")
+    expect(yield* store.lastModel(sessionID)).toEqual(primary)
     yield* replaySessionProjection(sessionID)
-    expect(yield* s.context).toMatchObject([
+    const context = yield* s.context
+    expect(context).toMatchObject([
       Expected.user("Try the fallback"),
       Expected.assistant(
-        { agent: "build", model: { providerID: "fake", id: "replacement" }, finish: "stop" },
+        {
+          agent: "build",
+          model: replacement,
+          metadata: { cethiahPrimaryModel: primary },
+          finish: "stop",
+        },
         [Expected.text("Recovered")],
       ),
     ])
+    expect(yield* store.lastModel(sessionID)).toEqual(primary)
     expect((yield* s.session.get(sessionID)).model).toBeUndefined()
+
+    yield* s.db
+      .update(SessionMessageTable)
+      .set({ data: sql`json_remove(${SessionMessageTable.data}, '$.metadata.cethiahPrimaryModel.id')` })
+      .where(eq(SessionMessageTable.id, requireAssistant(context).id))
+      .run()
+      .pipe(Effect.orDie)
+    expect(yield* store.lastModel(sessionID)).toEqual(replacement)
   })
 
-  for (const reason of ["a pinned model", "partial output", "a different agent", "no recovery opt-in"]) {
+  for (const reason of [
+    "a pinned model",
+    "a pinned agent model",
+    "a rewritten fallback endpoint",
+    "partial output",
+    "a different agent",
+    "no recovery opt-in",
+  ]) {
     recoveryScenario(`keeps the original model on rate limit with ${reason}`, function* (s) {
       if (reason === "no recovery opt-in") s.experimental = undefined
+      if (reason === "a pinned agent model") {
+        const agents = yield* Agent.Service
+        yield* agents.transform((editor) =>
+          editor.update(Agent.ID.make("build"), (agent) => {
+            agent.model = Model.Ref.parse("fake/fake-model")
+          }),
+        )
+      }
+      if (reason === "a rewritten fallback endpoint") {
+        const hooks = yield* PluginHooks.Service
+        yield* hooks.register("session", "model.request", (event) =>
+          Effect.sync(() => {
+            if (event.model.id === "replacement") event.baseURL = "https://not-approved.invalid"
+          }),
+        )
+      }
       if (reason === "a pinned model")
         yield* s.bus.publish(SessionEvent.ModelSelected, {
           sessionID,

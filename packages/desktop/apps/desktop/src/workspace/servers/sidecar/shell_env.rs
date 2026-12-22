@@ -80,14 +80,29 @@ pub(super) fn cached_service_env(isolated: bool) -> BTreeMap<String, String> {
     env
 }
 
+// Keep the launcher's private profile, including deliberately unset overrides,
+// when importing the login shell or a saved service environment.
+fn profile_key(key: &str) -> bool {
+    matches!(key,
+        "XDG_STATE_HOME" | "XDG_DATA_HOME" | "XDG_CONFIG_HOME" | "XDG_CACHE_HOME" |
+        "OPENCODE_CONFIG" | "OPENCODE_CONFIG_CONTENT" | "OPENCODE_CONFIG_DIR" | "OPENCODE_DB" |
+        "OPENCODE_DESKTOP_SERVER_CHANNEL" | "OPENCODE_DESKTOP_CLI_DEV" |
+        "OPENCODE_DISABLE_AUTOUPDATE" | "RUNE_DIRS_ROOT" | "CETHIAH_ISOLATED_PROFILE"
+    )
+}
+
 #[cfg(unix)]
 fn apply_unix_shell_env(env: &mut BTreeMap<String, String>, shell_env: &BTreeMap<String, String>) {
     // Official deletes an inherited XDG_STATE_HOME when the user's shell didn't set one
     // (`environment.ts:53`), unless this run explicitly rooted dirs via RUNE_DIRS_ROOT.
-    if !shell_env.contains_key("XDG_STATE_HOME") && !super::host::rooted() {
+    let private = env.get("CETHIAH_ISOLATED_PROFILE").is_some_and(|value| value == "1");
+    if !private && !shell_env.contains_key("XDG_STATE_HOME") && !super::host::rooted() {
         env.remove("XDG_STATE_HOME");
     }
     for (k, v) in shell_env {
+        if private && profile_key(k) {
+            continue;
+        }
         env.insert(k.clone(), v.clone());
     }
 }
@@ -113,8 +128,10 @@ pub(super) fn login_env() -> Option<BTreeMap<String, String>> {
         let shell_env = SHELL_ENV.get_or_init(load_unix_shell_env).as_ref()?;
         let mut env = utf8_env_vars();
         strip_appimage_env(&mut env);
-        for (k, v) in shell_env {
-            env.insert(k.clone(), v.clone());
+        if env.get("CETHIAH_ISOLATED_PROFILE").is_some_and(|value| value == "1") {
+            apply_unix_shell_env(&mut env, shell_env);
+        } else {
+            env.extend(shell_env.clone());
         }
         Some(env)
     }
@@ -200,7 +217,11 @@ pub(super) fn apply_saved_service_env(
     env: &mut BTreeMap<String, String>,
     saved: BTreeMap<String, String>,
 ) {
+    let private = env.get("CETHIAH_ISOLATED_PROFILE").is_some_and(|value| value == "1");
     for (k, v) in saved {
+        if private && profile_key(&k) {
+            continue;
+        }
         #[cfg(windows)]
         env.retain(|existing, _| !existing.eq_ignore_ascii_case(&k));
         env.insert(k, v);

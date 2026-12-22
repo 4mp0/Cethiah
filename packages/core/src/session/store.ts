@@ -61,7 +61,7 @@ export interface Interface {
   readonly list: (input?: ListInput) => Effect.Effect<Session.Info[]>
   readonly messages: (input: MessagesInput) => Effect.Effect<SessionMessage.Info[], MessageDecodeError>
   readonly context: (sessionID: Session.ID) => Effect.Effect<SessionMessage.Info[], MessageDecodeError>
-  /** The model the Session's latest assistant message ran on, read without loading the message. */
+  /** The latest assistant's model for subsequent steps, preferring the primary over a one-step fallback. */
   readonly lastModel: (sessionID: Session.ID) => Effect.Effect<Model.Ref | undefined>
   /**
    * The newest completed, error-free assistant message above the sequence
@@ -248,13 +248,21 @@ const layer = Layer.effect(
       context: Effect.fn("SessionStore.context")((sessionID) => SessionHistory.load(db, sessionID, "latest")),
       lastModel: Effect.fn("SessionStore.lastModel")(function* (sessionID) {
         const row = yield* db
-          .select({ model: sql<string | null>`json_extract(${SessionMessageTable.data}, '$.model')` })
+          .select({
+            model: sql<string | null>`json_extract(${SessionMessageTable.data}, '$.model')`,
+            primary: sql<string | null>`CASE WHEN json_type(${SessionMessageTable.data}, '$.metadata.cethiahPrimaryModel') = 'object'
+              THEN json_extract(${SessionMessageTable.data}, '$.metadata.cethiahPrimaryModel') END`,
+          })
           .from(SessionMessageTable)
           .where(and(eq(SessionMessageTable.session_id, sessionID), eq(SessionMessageTable.type, "assistant")))
           .orderBy(desc(SessionMessageTable.seq))
           .limit(1)
           .get()
           .pipe(Effect.orDie)
+        if (row?.primary) {
+          const primary = Option.getOrUndefined(decodeModelRef(row.primary))
+          if (primary) return primary
+        }
         return row?.model ? Option.getOrUndefined(decodeModelRef(row.model)) : undefined
       }),
       lastAssistantAfter: Effect.fn("SessionStore.lastAssistantAfter")(function* (input) {

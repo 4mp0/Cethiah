@@ -3,6 +3,7 @@ export * as ModelRouting from "./model-routing.js"
 import { Model } from "@opencode/schema/model"
 import { Effect, Option, Schema } from "effect"
 import { SessionContext } from "./session/context.js"
+import type { SessionModelRequest } from "./session/model-request.js"
 import type { SessionRunnerModel } from "./session/runner/model.js"
 
 // Keep the allowlist under the service owner's control, not in an untrusted workspace.
@@ -30,7 +31,7 @@ export const make = Effect.gen(function* () {
   }) {
     const { session, agent, model } = input.loaded
     const config = process.env.CETHIAH_FALLBACKS
-    if (!config || session.model || model.ref.variant !== undefined) return
+    if (!config || session.model || agent.info.model || model.ref.variant !== undefined) return
     const profiles = decode(config)
     if (Option.isNone(profiles)) return
     const profile = profiles.value.find(
@@ -43,7 +44,7 @@ export const make = Effect.gen(function* () {
       if (!id || id === model.ref.id) continue
       const ref = Model.Ref.make({ id, providerID: model.ref.providerID })
       const selection = yield* context.select(session.id, ref).pipe(Effect.orElseSucceed(() => undefined))
-      if (!selection?.fallback || selection.agent.id !== agent.id) return
+      if (!selection?.fallback || selection.agent.id !== agent.id || selection.agent.info.model) return
       const candidate = yield* context.load(selection).pipe(Effect.orElseSucceed(() => undefined))
       // Check the actual resolution, not just the requested ID: hooks can redirect it.
       if (!candidate || candidate.model.ref.id !== id || !compatible(model, candidate.model)) continue
@@ -55,11 +56,30 @@ export const make = Effect.gen(function* () {
   return { fallback }
 })
 
+// A request hook can change the destination after catalog resolution. Only direct
+// HTTP requests whose final route is inspectable may participate in a switch.
+export function direct(route: Route, prepared: Pick<SessionModelRequest.Prepared, "request" | "options">) {
+  const request = prepared.request
+  return (
+    !prepared.options.http &&
+    !prepared.options.webSocket &&
+    !request.http?.fetch &&
+    String(request.model.id) === route.ref.id &&
+    request.model.provider === route.model.provider &&
+    request.model.api.baseURL === route.model.api.baseURL &&
+    request.model.api.name === route.model.api.name
+  )
+}
+
 export function compatible(source: Route, target: Route) {
   // AI SDK exposes a placeholder host; we cannot establish that its transports have the same destination.
   if (source.model.api.name === "ai-sdk" || !source.model.api.baseURL || source.fetch || target.fetch) return false
   if (
     target.ref.providerID !== source.ref.providerID ||
+    String(source.model.id) !== source.ref.id ||
+    String(target.model.id) !== target.ref.id ||
+    source.transport === "websocket" ||
+    target.transport === "websocket" ||
     source.ref.variant !== undefined ||
     target.ref.variant !== undefined ||
     target.credentialID !== source.credentialID ||

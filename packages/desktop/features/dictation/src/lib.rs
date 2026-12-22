@@ -1,8 +1,7 @@
-//! Dictation through Hex: the mic in the composer's toolbar, or ⇧⌘M, records and puts the words
+//! Dictation through Hex or offline Whisper: the mic in the composer's toolbar, or ⇧⌘M, records and puts the words
 //! at the caret, ready to edit. A press starts and a second press (or the stop) finishes;
 //! holding ⇧⌘M past `HOLD` talks until it comes up. Esc throws the recording away. Send or ⏎
-//! while it listens finishes and sends with the words, as the iOS app's Send does; otherwise
-//! nothing is sent.
+//! while Hex listens finishes and sends with the words. Offline dictation always leaves a draft.
 //!
 //! It looks like the OpenCode iOS app's composer: while it listens the mic is a quiet stop beside
 //! Send, which shows a spinner while the words come; the words so far rise above the editor, and
@@ -13,7 +12,7 @@
 //! live stream from the app's own microphone, which also sends the words so far). Hex pastes nothing,
 //! so the composer keeps its focus. An installed Hex that isn't running starts on the press.
 //!
-//! The mic shows only while Hex is present (and the dictation shortcut is ignored when it isn't).
+//! On Linux a configured local Whisper CLI and model enable the mic without Hex.
 //! Headless runs, scenes, fixtures, and the storybook use a fake Hex unless `SEER_HEX` names an
 //! endpoint file, so they never open the microphone.
 //!
@@ -24,6 +23,8 @@
 
 mod delivery;
 mod machine;
+#[cfg(target_os = "linux")]
+mod offline;
 mod view;
 mod watch;
 
@@ -198,11 +199,7 @@ pub(crate) fn resolve_backend(host: &dyn DictationHost) -> &Backend {
 }
 
 fn ensure_backend(host: &mut dyn DictationHost) {
-    if host.dictation().backend.get().is_none() {
-        let backend = watch::detect(&*host);
-        drop(host.dictation().backend.set(backend));
-    }
-    if matches!(host.dictation().backend.get(), Some(Backend::Fake)) && host.dictation().presence.is_none() {
+    if !matches!(resolve_backend(host), Backend::Hex { .. }) && host.dictation().presence.is_none() {
         host.dictation_mut().presence = Some(Presence::Running);
     }
 }
@@ -214,7 +211,7 @@ pub struct Dictation {
     /// This window's toolbar joined the watcher.
     pub(crate) watching: Cell<bool>,
     pub(crate) phase: Phase,
-    /// What Hex's threads heard, tagged with their recording.
+    /// What the workers heard, tagged with their recording.
     heard: Arc<Mutex<Vec<(Attempt, Heard)>>>,
     /// Shared window waker slot so a pre-frame-0 recording adopts the waker once ready.
     waker: Arc<OnceLock<Waker>>,
@@ -313,11 +310,11 @@ impl Dictation {
             && self.backend.get().is_some_and(|b| b.watch(None) != self.presence)
     }
 
-    /// The mic shows while Hex is present, a recording is active, or a failure still stands.
+    /// The mic shows while a backend is available, a recording is active, or a failure still stands.
     pub(crate) fn shows_mic(&self, backend: &Backend) -> bool {
         self.active()
             || matches!(self.phase, Phase::Failed { .. })
-            || matches!(backend, Backend::Fake)
+            || !matches!(backend, Backend::Hex { .. })
             || self.presence.is_some_and(|p| p != Presence::Missing)
     }
 
@@ -435,10 +432,10 @@ pub fn escape_error(host: &mut dyn DictationHost) -> bool {
 /// Runs the fix action offered by a failed dictation notice, then closes the popover.
 pub fn apply_fix(host: &mut dyn DictationHost, fix: Fix, tx: &mut Tx) {
     tx.instant();
-    // The fake (storybook, headless) opens nothing.
+    // Only Hex offers external fixes.
     let support = match resolve_backend(&*host) {
         Backend::Hex { support, .. } => support.clone(),
-        Backend::Fake => {
+        _ => {
             dismiss_notice(host);
             return;
         }
@@ -470,25 +467,32 @@ fn run(host: &mut dyn DictationHost, event: Event) -> bool {
             {
                 drop(host.dictation().waker.set(wake));
             }
-            let d = host.dictation_mut();
-            if let Some(Backend::Hex { file, support }) = d.backend.get() {
-                let (cmd, rx) = mpsc::channel();
-                let (file, support, heard, waker) = (
-                    file.clone(),
-                    support.clone(),
-                    d.heard.clone(),
-                    d.waker.clone(),
-                );
-                let wakes = waker.get().is_some();
-                std::thread::spawn(move || {
-                    hex_client::dictate(&file, &support, SOURCE, &rx, &mut |h| {
-                        heard.lock().unwrap_or_else(|e| e.into_inner()).push((attempt, h));
-                        if let Some(wake) = waker.get() {
-                            wake();
-                        }
-                    });
-                });
-                step(d, Event::ThreadStarted { attempt, cmd, wakes });
+            let backend = resolve_backend(host).clone();
+            let (cmd, rx) = mpsc::channel();
+            let heard = host.dictation().heard.clone();
+            let waker = host.dictation().waker.clone();
+            let wakes = waker.get().is_some();
+            let worker = std::thread::Builder::new().name("dictation".into()).spawn(move || {
+                let mut emit = |h| {
+                    heard.lock().unwrap_or_else(|e| e.into_inner()).push((attempt, h));
+                    if let Some(wake) = waker.get() {
+                        wake();
+                    }
+                };
+                match backend {
+                    Backend::Hex { file, support } => hex_client::dictate(&file, &support, SOURCE, &rx, &mut emit),
+                    #[cfg(target_os = "linux")]
+                    Backend::Offline(Some(config)) => offline::dictate(config, &rx, &mut emit),
+                    #[cfg(target_os = "linux")]
+                    Backend::Offline(None) => emit(Heard::Failed(Problem::of("Offline voice files are missing. Reinstall Cethiah."))),
+                    Backend::Fake => unreachable!("the fake uses frame ticks"),
+                }
+            });
+            if worker.is_err() {
+                let now = host.clock();
+                host.dictation_mut().fail(Problem::of("Could not start dictation."), now);
+            } else {
+                step(host.dictation_mut(), Event::ThreadStarted { attempt, cmd, wakes });
             }
         }
         Some(Effect::Stop) => {
@@ -504,8 +508,8 @@ fn run(host: &mut dyn DictationHost, event: Event) -> bool {
     took
 }
 
-/// Send or ⏎ (`kind` for ⌘⏎ / Alt+⏎): while it listens, finishes and sends with the words, as the
-/// iOS app's Send does; while the words come, waits for them. True when dictation took it.
+/// Send or ⏎ (`kind` for ⌘⏎ / Alt+⏎) finishes dictation. Hex sends with the words;
+/// offline dictation leaves them for review. True when dictation took the event.
 pub fn submit(host: &mut dyn DictationHost, kind: SubmitKind, tx: &mut Tx) -> bool {
     if cancel_stale(host) {
         sync_wake(host.dictation(), tx.clock(), tx);

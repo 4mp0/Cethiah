@@ -212,6 +212,15 @@ function argumentSlash(input: string, commands: readonly KeymapCommand[]) {
   return { command, input: head.arguments }
 }
 
+function isExitWord(text: string) {
+  return text === "exit" || text === "quit" || text === ":q"
+}
+
+function isOrdinaryPrompt(text: string) {
+  const trimmed = text.trim()
+  return trimmed !== "" && !trimmed.startsWith("/") && !isExitWord(trimmed)
+}
+
 export function Prompt(props: PromptProps) {
   let input: TextareaRenderable
   let anchor: BoxRenderable
@@ -506,6 +515,12 @@ export function Prompt(props: PromptProps) {
     ),
   )
 
+  const canUseServerDefault = createMemo(() => {
+    if (props.sessionID !== undefined || props.visible === false || args.model || store.mode !== "normal") return false
+    const agent = local.agent.current()
+    return !!agent && !agent.model && !local.model.selection()?.variant && isOrdinaryPrompt(store.prompt.text)
+  })
+
   const promptCommands = createMemo(() =>
     [
       {
@@ -531,6 +546,16 @@ export function Prompt(props: PromptProps) {
           if (!handled) return
 
           dialog.clear()
+        },
+      },
+      {
+        title: "Send with server default (allow fallback)",
+        description: "Ignores composer model; server chooses.",
+        name: "prompt.submit.server_default",
+        category: "Prompt",
+        enabled: canUseServerDefault(),
+        run: async () => {
+          await submit("steer", { serverDefault: true })
         },
       },
       {
@@ -1265,7 +1290,7 @@ export function Prompt(props: PromptProps) {
   }))
 
   let submitting = false
-  async function submit(delivery: SessionInbox.Delivery = "steer") {
+  async function submit(delivery: SessionInbox.Delivery = "steer", options?: { serverDefault: boolean }) {
     if (disabled()) return false
     // Prevent overlapping invocations (e.g. a double-pressed Enter, or the
     // input's native onSubmit racing another dispatch). Without this guard,
@@ -1276,13 +1301,13 @@ export function Prompt(props: PromptProps) {
     if (submitting) return false
     submitting = true
     try {
-      return await submitInner(delivery)
+      return await submitInner(delivery, options?.serverDefault ?? false)
     } finally {
       submitting = false
     }
   }
 
-  async function submitInner(delivery: SessionInbox.Delivery) {
+  async function submitInner(delivery: SessionInbox.Delivery, serverDefault: boolean) {
     // IME: double-defer may fire before onContentChange flushes the last
     // composed character (e.g. Korean hangul) to the store, so read
     // plainText directly and sync before any downstream reads.
@@ -1292,10 +1317,11 @@ export function Prompt(props: PromptProps) {
     }
     if (move.creating()) return false
     if (auto()?.visible) return false
+    if (serverDefault && !canUseServerDefault()) return false
     const trimmed = store.prompt.text.trim()
     if (!trimmed && (!props.sessionID || store.mode === "shell" || delivery === "queue"))
       return delivery === "steer" ? (await props.onEmptySubmit?.()) === true : false
-    const exitWord = trimmed === "exit" || trimmed === "quit" || trimmed === ":q"
+    const exitWord = isExitWord(trimmed)
     const inputText = expandTrackedPastedText(
       store.prompt.text,
       input.extmarks.getAllForTypeId(promptPartTypeId).flatMap((extmark) => {
@@ -1307,6 +1333,8 @@ export function Prompt(props: PromptProps) {
       }),
       renderer.widthMethod,
     )
+    // A pasted-text placeholder can hide a command or expand to whitespace.
+    if (serverDefault && !isOrdinaryPrompt(inputText)) return false
     const slash = argumentSlash(inputText, keymapCommands())
     if (delivery === "queue" && (store.mode === "shell" || exitWord || slash)) {
       toast.show({ message: "This prompt cannot be queued", variant: "warning" })
@@ -1333,17 +1361,17 @@ export function Prompt(props: PromptProps) {
     }
     const agent = local.agent.current()
     if (!agent) return false
-    const selection = local.model.selection()
-    if (!selection) {
+    const selection = serverDefault ? undefined : local.model.selection()
+    if (!serverDefault && !selection) {
       void promptModelWarning()
       return false
     }
     const usesModel = !props.sessionID || store.mode !== "shell"
     // A provider that uses an identity has no models while signed out; the server's answer asks for the sign-in.
     const identity = (data.location.provider.list(currentLocation.ref) ?? []).find(
-      (provider) => provider.id === selection.providerID,
+      (provider) => provider.id === selection?.providerID,
     )?.experimental?.identity
-    if (usesModel && !identity && !local.model.available(selection)) {
+    if (selection && usesModel && !identity && !local.model.available(selection)) {
       toast.show({
         title: "Model unavailable",
         message: `${selection.providerID}/${selection.modelID} is not available in this session's location`,
@@ -1386,7 +1414,7 @@ export function Prompt(props: PromptProps) {
       )
     }
 
-    const variant = selection.variant
+    const model = selection && { providerID: selection.providerID, id: selection.modelID, variant: selection.variant }
     let sessionID = props.sessionID
     let session = sessionID ? data.session.get(sessionID) : undefined
     let finishMoveProgress = false
@@ -1413,11 +1441,7 @@ export function Prompt(props: PromptProps) {
         id: newSessionID,
         location: directory ? { directory } : location,
         agent: agent.id,
-        model: {
-          providerID: selection.providerID,
-          id: selection.modelID,
-          variant,
-        },
+        ...(model && { model }),
       })
       if (newSessionID !== undefined) created.request.catch(() => args.restoreNewSessionID(newSessionID))
       sessionID = created.id
@@ -1461,8 +1485,8 @@ export function Prompt(props: PromptProps) {
         await client.api.session.switchAgent({ sessionID: target, agent: agent.id })
       }
     }
-    const commitModel = () => {
-      const model = { providerID: selection.providerID, id: selection.modelID, variant }
+    const commitModel = async () => {
+      if (!model) return
       const cancelCommit = local.model.trackSessionCommit(target, model, agent.id)
       return client.api.session.switchModel({ sessionID: target, model }).catch((error) => {
         cancelCommit()
@@ -1559,7 +1583,7 @@ export function Prompt(props: PromptProps) {
           // Commit the captured selection after earlier admissions, including
           // compaction setup. Cached state may still precede their SSE echoes;
           // the server makes an unchanged selection a no-op.
-          prepare: commitModel,
+          prepare: serverDefault ? undefined : commitModel,
         })
         .catch((error) => (newSession ? newSession.recover(error) : fail("Failed to send prompt", error)))
       if (pendingEditorSelection) editor.markSelectionSent()

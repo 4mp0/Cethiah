@@ -27,8 +27,7 @@ pub(crate) enum Notice {
 /// Where a dictation is, the machine every press, key and word from Hex goes through ([`step`]).
 /// A press starts capture. After finishing, the words wait in `Ready` until the same editor
 /// can accept them. Esc goes back to `Idle` from any active phase, and Hex or the microphone
-/// refusing goes to `Failed`. Desktop has no dictation of its own; the phases are the iOS
-/// app's, and each carries only what it needs: a recording's attempt fences what an earlier
+/// refusing goes to `Failed`. Each phase carries only what it needs: a recording's attempt fences what an earlier
 /// one's thread still says, and a held shortcut's press time and key live only while the
 /// microphone is open.
 pub(crate) enum Phase {
@@ -67,10 +66,10 @@ pub(crate) struct Words {
 pub(crate) enum RecBackend {
     /// In-process fake Hex for headless runs, scenes, fixtures, and storybook.
     Fake,
-    /// Hex backend selected; waiting for its worker thread to attach via [`Event::ThreadStarted`].
+    /// Waiting for a worker thread to attach via [`Event::ThreadStarted`].
     Starting,
-    /// Live Hex thread with its command channel and whether it holds a window waker.
-    Hex { cmd: Sender<Cmd>, wakes: bool },
+    /// Live worker with its command channel and whether it holds a window waker.
+    Worker { cmd: Sender<Cmd>, wakes: bool },
 }
 
 /// One recording: its attempt, when the press started it, and its backend transport.
@@ -100,23 +99,23 @@ impl Rec {
     }
 
     pub(crate) fn wakes(&self) -> bool {
-        matches!(self.backend, RecBackend::Fake | RecBackend::Hex { wakes: true, .. })
+        matches!(self.backend, RecBackend::Fake | RecBackend::Worker { wakes: true, .. })
     }
 
     pub(crate) fn needs_waker(&self) -> bool {
-        matches!(self.backend, RecBackend::Hex { wakes: false, .. })
+        matches!(self.backend, RecBackend::Worker { wakes: false, .. })
     }
 
     pub(crate) fn cmd(&self) -> Option<&Sender<Cmd>> {
         match &self.backend {
-            RecBackend::Hex { cmd, .. } => Some(cmd),
+            RecBackend::Worker { cmd, .. } => Some(cmd),
             RecBackend::Fake | RecBackend::Starting => None,
         }
     }
 
     pub(crate) fn into_cmd(self) -> Option<Sender<Cmd>> {
         match self.backend {
-            RecBackend::Hex { cmd, .. } => Some(cmd),
+            RecBackend::Worker { cmd, .. } => Some(cmd),
             RecBackend::Fake | RecBackend::Starting => None,
         }
     }
@@ -132,9 +131,9 @@ pub(crate) enum Event {
     /// Send or ⏎ (`kind` for ⌘⏎ / Alt+⏎).
     Submit { now: f64, kind: SubmitKind },
     Escape,
-    /// The Hex worker thread for `attempt` started, with its command channel and waker flag.
+    /// The worker thread for `attempt` started, with its command channel and waker flag.
     ThreadStarted { attempt: Attempt, cmd: Sender<Cmd>, wakes: bool },
-    /// The window waker became available after frame 0 and was adopted for the active Hex thread.
+    /// The window waker became available after frame 0 and was adopted for the active worker.
     WakerReady,
     /// A frame tick at `now`: marks slow starts and times out stalled finishes when no new
     /// events arrived (`heard_empty`).
@@ -151,11 +150,11 @@ pub(crate) enum Event {
 
 /// What the caller does about it.
 pub(crate) enum Effect {
-    /// Start the Hex worker thread for `attempt`.
+    /// Start the worker thread for `attempt`.
     Start(Attempt),
-    /// Tell the recording's Hex thread to stop (finish) and hand over the words.
+    /// Tell the recording's worker to stop (finish) and hand over the words.
     Stop,
-    /// Cancel a recording's Hex thread after leaving an active phase.
+    /// Cancel a recording's worker after leaving an active phase.
     Cancel(Sender<Cmd>),
 }
 
@@ -170,6 +169,13 @@ pub(crate) fn tick_due(d: &Dictation, now: f64, heard_empty: bool) -> bool {
 
 /// Whether the machine took the event.
 pub(crate) fn step(d: &mut Dictation, event: Event) -> (bool, Option<Effect>) {
+    // Offline words must be reviewed. Consume Send as Stop even during transcription
+    // or delayed delivery, so no submit kind can latch before the draft lands.
+    #[cfg(target_os = "linux")]
+    let event = match event {
+        Event::Submit { now, .. } if matches!(d.backend.get(), Some(Backend::Offline(_))) => Event::Stop { now },
+        other => other,
+    };
     match (std::mem::replace(&mut d.phase, Phase::Idle), event) {
         // Without Hex a press cannot start, so keep the standing failure and show its notice.
         (Phase::Failed { problem, until, notice }, Event::Start { .. }) if d.presence == Some(Presence::Missing) => {
@@ -254,7 +260,7 @@ pub(crate) fn step(d: &mut Dictation, event: Event) -> (bool, Option<Effect>) {
         (mut phase, Event::ThreadStarted { attempt, cmd, wakes }) => {
             let matched = match &mut phase {
                 Phase::Starting { rec, .. } | Phase::Listening { rec, .. } | Phase::Finishing { rec, .. } if rec.attempt == attempt => {
-                    rec.backend = RecBackend::Hex { cmd, wakes };
+                    rec.backend = RecBackend::Worker { cmd, wakes };
                     true
                 }
                 _ => false,
@@ -265,7 +271,7 @@ pub(crate) fn step(d: &mut Dictation, event: Event) -> (bool, Option<Effect>) {
         (mut phase, Event::WakerReady) => {
             let adopted = match &mut phase {
                 Phase::Starting { rec, .. } | Phase::Listening { rec, .. } | Phase::Finishing { rec, .. } => match &mut rec.backend {
-                    RecBackend::Hex { wakes, .. } if !*wakes => {
+                    RecBackend::Worker { wakes, .. } if !*wakes => {
                         *wakes = true;
                         true
                     }
@@ -291,7 +297,7 @@ pub(crate) fn step(d: &mut Dictation, event: Event) -> (bool, Option<Effect>) {
             };
             d.phase = Phase::Ready { target: rec.target, words, delivery: Delivery::TimedOut };
             let cancel = match rec.backend {
-                RecBackend::Hex { cmd, .. } => Some(Effect::Cancel(cmd)),
+                RecBackend::Worker { cmd, .. } => Some(Effect::Cancel(cmd)),
                 _ => None,
             };
             (true, cancel)

@@ -1,4 +1,4 @@
-//! Hex backend selection and presence watcher thread.
+//! Dictation backend selection and Hex presence watcher thread.
 
 use std::cell::OnceCell;
 use std::path::PathBuf;
@@ -10,19 +10,21 @@ use rune::Waker;
 
 use crate::DictationHost;
 
+#[derive(Clone)]
 pub(crate) enum Backend {
     /// In-process: ready after `Dictation::prepare`, words `FAKE_TRANSCRIBE` after the stop.
     Fake,
+    #[cfg(target_os = "linux")]
+    Offline(Option<&'static crate::offline::Config>),
     /// The real Hex: its endpoint file, and its data folder (where Windows' Hex is installed).
     Hex { file: PathBuf, support: PathBuf },
 }
 
 impl Backend {
-    /// Where Hex is, as the watcher last saw: always running for the fake, and unknown for a real
+    /// Where Hex is, as the watcher last saw: always running for local backends, and unknown for a real
     /// Hex until a window's toolbar starts watching. `wake` joins that window to changes.
     pub(crate) fn watch(&self, wake: Option<&Waker>) -> Option<Presence> {
         match self {
-            Backend::Fake => Some(Presence::Running),
             Backend::Hex { file, support } => WATCH.with(|w| {
                 let w = w.get_or_init(|| Watch::spawn(file.clone(), support.clone()));
                 if let Some(wake) = wake {
@@ -30,19 +32,24 @@ impl Backend {
                 }
                 w.presence()
             }),
+            _ => Some(Presence::Running),
         }
     }
 }
 
-fn arg(name: &str) -> Option<String> {
-    let a = rune::extra_args();
-    a.iter().position(|x| x == name).and_then(|i| a.get(i + 1).cloned())
-}
-
 pub(crate) fn detect(host: &dyn DictationHost) -> Backend {
-    let headless = host.is_headless() || arg("--scene").is_some() || arg("--fixture").is_some();
-    if std::env::var_os("SEER_HEX").is_none() && headless {
-        return Backend::Fake;
+    // An explicit Hex endpoint remains available to the harness. Never substitute a real mic.
+    let offline = std::env::var_os("CETHIAH_WHISPER_BIN").is_some() || std::env::var_os("CETHIAH_WHISPER_MODEL").is_some();
+    if offline || std::env::var_os("SEER_HEX").is_none() {
+        if host.is_headless() || rune::extra_args().iter().any(|arg| {
+            matches!(arg.split('=').next(), Some("--scene" | "--fixture" | "--story" | "--stories" | "--playground" | "--plan"))
+        }) {
+            return Backend::Fake;
+        }
+    }
+    #[cfg(target_os = "linux")]
+    if offline {
+        return Backend::Offline(crate::offline::config());
     }
     let support = host.hex_support_dir().unwrap_or_default();
     Backend::Hex { file: hex_client::discovery(&support), support }

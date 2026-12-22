@@ -28,6 +28,17 @@ it.effect("shares a cooldown across aliases, not Locations, providers, credentia
   }),
 )
 
+it.effect("isolates provider origins but not credential-bearing URL components", () =>
+  Effect.gen(function* () {
+    const cooldown = yield* ModelCooldown.make
+    const at = (baseURL: string) => ({ ...route, model: { ...route.model, api: { baseURL } } })
+    cooldown.block(at("https://a.invalid/v1?key=example"), 1000)
+    expect(cooldown.available(at("https://a.invalid/v1?key=rotated"))).toBe(false)
+    expect(cooldown.available(at("https://b.invalid/v1"))).toBe(true)
+    expect(cooldown.available(at("https://a.invalid:1234/v1"))).toBe(true)
+  }),
+)
+
 it.effect("a retry claims one slot after refresh and arrivals after expiry respect spacing until idle", () =>
   Effect.gen(function* () {
     const cooldown = yield* ModelCooldown.make

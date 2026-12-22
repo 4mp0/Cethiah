@@ -19,11 +19,15 @@ interface Entry {
 interface Route {
   readonly ref: { readonly providerID: string }
   readonly credentialID?: string
-  readonly model: { readonly id: string }
+  readonly model: { readonly id: string; readonly api?: { readonly baseURL?: string } }
 }
 
 // Catalog aliases for one API model share the same limit. Never retain the model or its credentials.
-const key = (route: Route) => JSON.stringify([route.ref.providerID, route.credentialID, route.model.id])
+function key(route: Route) {
+  // Paths, queries and userinfo can carry secrets. Partition by origin only.
+  const url = route.model.api?.baseURL
+  return JSON.stringify([route.ref.providerID, route.credentialID, route.model.id, url && URL.parse(url)?.origin])
+}
 
 const release = (entry: Entry) => Math.max(entry.until, entry.next)
 
