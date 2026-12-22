@@ -1,3 +1,9 @@
+# Cethiah
+
+Private derivative of [OpenCode v2.6.6](https://github.com/anomalyco/opencode/releases/tag/v2.6.6).
+Read [the downstream guide](CETHIAH.md) before developing or syncing upstream.
+The installation links and release badges below refer to **upstream OpenCode**, not this build.
+
 <p align="center">
   <a href="https://opencode.ai">
     <picture>
