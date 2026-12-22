@@ -60,6 +60,48 @@ const decisions = (cause: AIError, count: number) =>
   })
 
 describe("SessionRunnerRetry.policy", () => {
+  it.effect("recovery respects plugin vetoes and cannot shorten a provider cooldown", () =>
+    Effect.gen(function* () {
+      const policy = yield* SessionRunnerRetry.policy(SessionSchema.ID.make("ses_retry"))
+      const limited = new AIError({ reason: new AIError.RateLimit({ message: "Wait", retryAfterMs: 25_000 }) })
+      const request = { ...input(limited), recovery: true }
+      const veto = yield* policy({
+        ...request,
+        hook: (event) =>
+          Effect.sync(() => {
+            event.decision = { retry: false }
+          }),
+      })
+      expect(veto.retry).toBe(false)
+      const decision = yield* policy({
+        ...request,
+        hook: (event) =>
+          Effect.sync(() => {
+            event.decision = { retry: true, delay: 0 }
+          }),
+      })
+      expect(decision).toMatchObject({ retry: true, delay: 25_000, rateLimit: { partial: false } })
+    }),
+  )
+
+  it.effect("recovery excludes quota, authorization and network errors and keeps the existing attempt budget", () =>
+    Effect.gen(function* () {
+      const policy = yield* SessionRunnerRetry.policy(SessionSchema.ID.make("ses_retry"))
+      const quota = new AIError({ reason: new AIError.QuotaExceeded({ message: "No credit" }) })
+      const auth = new AIError({ reason: new AIError.Authentication({ message: "Unauthorized" }) })
+      for (const error of [quota, auth, internal, certificate]) {
+        const decide = yield* SessionRunnerRetry.policy(SessionSchema.ID.make("ses_retry"))
+        expect(yield* decide({ ...input(error), recovery: true })).not.toHaveProperty("rateLimit")
+      }
+      const limited = new AIError({ reason: new AIError.RateLimit({ message: "Wait", retryAfterMs: 3_600_000 }) })
+      const request = { ...input(limited), recovery: true }
+      for (let i = 0; i < 10; i++) {
+        expect(yield* policy(request)).toMatchObject({ retry: true, delay: 900_000, attempt: i + 2 })
+      }
+      expect(yield* policy(request)).toEqual({ retry: false })
+    }),
+  )
+
   it.effect("stops retrying transport timeouts after three attempts", () =>
     Effect.gen(function* () {
       expect(yield* decisions(timeout, 4)).toEqual([true, true, true, false])

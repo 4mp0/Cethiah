@@ -99,8 +99,10 @@ import {
 } from "effect"
 import { TestClock } from "effect/testing"
 import { and, asc, desc, eq, sql } from "drizzle-orm"
+import { drain } from "./lib/clock"
 import { TestDatabase } from "./lib/database"
 import { testEffect } from "./lib/effect"
+import { withEnv } from "./fixture/env"
 import { promptLocationNode } from "./fixture/prompt-location"
 import { httpFailure } from "./fixture/provider-failure"
 import { LocationServiceMap } from "@opencode/core/location-service-map"
@@ -248,6 +250,7 @@ const makeRunnerState = (compaction?: SessionRunnerModel.Resolved["compaction"])
     }).pipe(Effect.andThen(Deferred.succeed(barrier.release, undefined)), Effect.asVoid)
   return {
     currentModel: model,
+    modelCost: new Array<typeof Model.Cost.Type>(),
     credentialID: undefined as Credential.ID | undefined,
     compaction,
     experimental: undefined as ConfigExperimental.Info | undefined,
@@ -382,7 +385,7 @@ const layer = Layer.unwrap(
             const selected = session.model?.id === "replacement" ? replacementModel : state.currentModel
             return SessionRunnerModel.resolved(selected, {
               capabilities: { tools: true, input: ["text", "image"], output: ["text"] },
-              cost: [],
+              cost: state.modelCost,
               limit: modelLimits.get(String(selected.id)) ?? defaultModelLimit,
               variant: session.model?.variant,
               credentialID: state.credentialID,
@@ -7498,6 +7501,92 @@ describe("SessionRunnerLLM", () => {
       { type: "user" },
       Expected.assistant({ finish: "stop" }, [Expected.text("Recovered")]),
     ])
+  })
+
+  const recoveryScenario = (name: string, body: Parameters<typeof scenario>[1]) =>
+    scenario(name, function* (s) {
+      s.experimental = new ConfigExperimental.Info({ cethiah_recovery: true })
+      const zero = Money.USDPerMillionTokens.zero
+      s.modelCost.push({ input: zero, output: zero, cache: { read: zero, write: zero } })
+      const routes = [{ agent: "build", provider: "fake", model: "fake-model", fallbacks: ["replacement"] }]
+      yield* withEnv({ CETHIAH_FALLBACKS: JSON.stringify(routes) }, () => Effect.gen(() => body(s)))
+    })
+
+  recoveryScenario("rebuilds an unpinned request on the agent's fallback before output", function* (s) {
+    yield* s.llm.push(Stream.fail(rateLimited(5_000)), TestLLM.text("Recovered", "fallback-success"))
+    yield* s.runPrompt("Try the fallback")
+
+    expect(s.requests.map((request) => request.model)).toEqual([model, replacementModel])
+    expect(s.requests.map((request) => request.system.map((part) => part.text))).toEqual([
+      [defaultSystem, fakeIdentity, "Initial context"],
+      [defaultSystem, replacementIdentity, "Initial context"],
+    ])
+    expect(s.requests[1]?.messages).toEqual(s.requests[0]?.messages)
+    yield* replaySessionProjection(sessionID)
+    expect(yield* s.context).toMatchObject([
+      Expected.user("Try the fallback"),
+      Expected.assistant(
+        { agent: "build", model: { providerID: "fake", id: "replacement" }, finish: "stop" },
+        [Expected.text("Recovered")],
+      ),
+    ])
+    expect((yield* s.session.get(sessionID)).model).toBeUndefined()
+  })
+
+  for (const reason of ["a pinned model", "partial output", "a different agent", "no recovery opt-in"]) {
+    recoveryScenario(`keeps the original model on rate limit with ${reason}`, function* (s) {
+      if (reason === "no recovery opt-in") s.experimental = undefined
+      if (reason === "a pinned model")
+        yield* s.bus.publish(SessionEvent.ModelSelected, {
+          sessionID,
+          model: { id: ID.make(model.id), providerID: Provider.ID.make(model.provider) },
+        })
+      if (reason === "a different agent")
+        yield* s.bus.publish(SessionEvent.AgentSelected, { sessionID, agent: Agent.ID.make("reviewer") })
+      yield* s.admit("Retry the original model")
+      yield* s.llm.push(
+        reason === "partial output"
+          ? TestLLM.failAfter(
+              rateLimited(5_000),
+              StreamEvent.textStart({ id: "partial" }),
+              StreamEvent.textDelta({ id: "partial", text: "Partial" }),
+            )
+          : Stream.fail(rateLimited(5_000)),
+        TestLLM.text("Recovered", "original-success"),
+      )
+      const scheduled = yield* subscribeRetries(s)
+      const run = yield* s.resume.pipe(Effect.forkChild)
+      yield* Queue.take(scheduled)
+      yield* TestClock.adjust("4999 millis")
+      expect(s.requests).toHaveLength(1)
+      yield* TestClock.adjust("1 millis")
+      yield* Fiber.join(run)
+      expect(s.requests.map((request) => request.model)).toEqual([model, model])
+    })
+  }
+
+  scenario("shares rate-limit cooldown across sessions and cancels a waiting request independently", function* (s) {
+    s.experimental = new ConfigExperimental.Info({ cethiah_recovery: true })
+    yield* insertSession(otherSessionID)
+    yield* s.admit("Retry after cooldown")
+    yield* s.session.prompt({ sessionID: otherSessionID, text: "Cancel during cooldown", resume: false })
+    yield* s.llm.push(Stream.fail(rateLimited(5_000)), TestLLM.text("Recovered", "cooldown-success"))
+    const scheduled = yield* subscribeRetries(s)
+    const run = yield* s.resume.pipe(Effect.forkChild)
+    yield* Queue.take(scheduled)
+
+    const resolving = yield* Deferred.make<void>()
+    s.modelResolveHook = Deferred.succeed(resolving, undefined).pipe(Effect.asVoid)
+    const waiting = yield* s.session.resume(otherSessionID).pipe(Effect.forkChild)
+    yield* Deferred.await(resolving)
+    yield* drain
+    expect(s.requests).toHaveLength(1)
+    yield* s.session.interrupt(otherSessionID)
+    const exit = yield* Fiber.await(waiting)
+    expect(Exit.isFailure(exit) && Cause.hasInterruptsOnly(exit.cause)).toBe(true)
+    yield* TestClock.adjust("5 seconds")
+    yield* Fiber.join(run)
+    expect(s.requests.map(userTexts)).toEqual([["Retry after cooldown"], ["Retry after cooldown"]])
   })
 
   scenario("uses a larger provider retry-after delay", function* (s) {

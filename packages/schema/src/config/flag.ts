@@ -19,6 +19,8 @@ export const registry = {
     "Send a model's promotion from models.dev with it (free, or a share off its price until a day), for the model picker to show what's on offer.",
   model_speeds:
     "Offer a model's faster and slower service tiers (fast, flex…) as speeds of that model: one entry in the model picker with a speed selector, instead of a separate entry per tier such as gpt-5.5-fast.",
+  cethiah_recovery:
+    "Share model rate-limit cooldowns across sessions in a Location and allow an unpinned agent to try a configured fallback before output. Off by default in every build.",
   full_codemode: "Enable the full Code Mode work in progress.",
   codemode_wait:
     "Offer the wait tool for background jobs. Requires full Code Mode and explicit opt-in on every channel.",
@@ -71,6 +73,7 @@ export const optInOnly: ReadonlySet<Key> = new Set([
   "codemode_wait",
   "env_secrets",
   "model_speeds",
+  "cethiah_recovery",
   "idle_compaction",
 ])
 

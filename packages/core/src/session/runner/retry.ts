@@ -6,6 +6,7 @@ import { Model } from "@opencode/schema/model"
 import { SessionError } from "@opencode/schema/session-error"
 import { Clock, Duration, Effect } from "effect"
 import { Bus } from "../../bus.js"
+import { ModelCooldown } from "../../model-cooldown.js"
 import { ModelRetry } from "../../model-retry.js"
 import type { PluginHooks } from "../../plugin/hooks.js"
 import { SessionEvent } from "../event.js"
@@ -19,12 +20,14 @@ interface Input {
   readonly model: Model.Ref
   readonly hook: (event: PluginHooks.Domains["session"]["retry"]) => Effect.Effect<void>
   readonly retry: boolean
+  readonly recovery?: boolean
 }
 
 export interface Decision {
   readonly retry: true
   readonly attempt: number
   readonly delay: number
+  readonly rateLimit?: { readonly partial: boolean }
 }
 
 export const policy = (sessionID: SessionSchema.ID) =>
@@ -48,6 +51,14 @@ export const policy = (sessionID: SessionSchema.ID) =>
           Number.isFinite(event.decision.delay) && event.decision.delay >= 0
             ? Math.ceil(event.decision.delay)
             : next.delay
+        if (input.recovery && next.retry && input.cause.reason._tag === "RateLimit" && input.cause.isRetryable)
+          return {
+            retry: true as const,
+            attempt: next.attempt,
+            // Preserve the jittered backoff and Retry-After floor even if a plugin shortened the delay.
+            delay: Math.min(ModelCooldown.MAX_WAIT, Math.max(next.delay, normalized)),
+            rateLimit: { partial: input.cause.partial !== undefined },
+          }
         return { retry: true as const, attempt: next.attempt, delay: normalized }
       })
   })
@@ -55,22 +66,28 @@ export const policy = (sessionID: SessionSchema.ID) =>
 export const make = (bus: Bus.Interface, sessionID: SessionSchema.ID) =>
   Effect.gen(function* () {
     const decide = yield* policy(sessionID)
-    const wait = (input: {
+    const schedule = (input: {
       readonly decision: Decision
       readonly assistantMessageID: SessionMessage.ID
       readonly error: SessionError.Error
+      readonly at?: number
     }) =>
       Effect.gen(function* () {
-        const scheduled = yield* Clock.currentTimeMillis
+        const at = input.at ?? (yield* Clock.currentTimeMillis) + input.decision.delay
         yield* bus.publish(SessionEvent.RetryScheduled, {
           sessionID,
           assistantMessageID: input.assistantMessageID,
           attempt: input.decision.attempt,
-          at: scheduled + input.decision.delay,
+          at,
           error: input.error,
         })
-        const remaining = Math.max(0, scheduled + input.decision.delay - (yield* Clock.currentTimeMillis))
+        return at
+      })
+    const wait = (input: Parameters<typeof schedule>[0]) =>
+      Effect.gen(function* () {
+        const at = yield* schedule(input)
+        const remaining = Math.max(0, at - (yield* Clock.currentTimeMillis))
         yield* Effect.sleep(Duration.millis(remaining))
       })
-    return { decide, wait }
+    return { decide, schedule, wait }
   })

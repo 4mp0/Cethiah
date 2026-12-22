@@ -2,7 +2,7 @@ export * as SessionRunnerLLM from "./llm.js"
 
 import { Message } from "@opencode/ai/effect"
 import { and, desc, eq, inArray, sql } from "drizzle-orm"
-import { Cause, Effect, Exit, FiberMap, Layer } from "effect"
+import { Cause, Clock, Effect, Exit, FiberMap, Layer } from "effect"
 import { Database } from "../../database/database.js"
 import { Bus } from "../../bus.js"
 import { CodeModeAgents } from "../../codemode/agents.js"
@@ -10,6 +10,8 @@ import { ServerHandoff } from "../../codemode/handoff-signal.js"
 import { Environment } from "../../environment/index.js"
 import { Flag } from "../../flag.js"
 import { LocationLifecycle } from "../../location-lifecycle.js"
+import { ModelCooldown } from "../../model-cooldown.js"
+import { ModelRouting } from "../../model-routing.js"
 import { Environments } from "../../environments.js"
 import { SessionCwd } from "../cwd.js"
 import { InstructionState } from "../instruction-state.js"
@@ -67,6 +69,8 @@ const layer = Layer.effect(
     const lifecycle = yield* LocationLifecycle.Service
     const store = yield* SessionStore.Service
     const context = yield* SessionContext.Service
+    const cooldown = yield* ModelCooldown.make
+    const routing = yield* ModelRouting.make
     const modelTransport = yield* SessionModelTransport.Service
     const db = (yield* Database.Service).db
     const inbox = yield* SessionInbox.Service
@@ -321,6 +325,24 @@ const layer = Layer.effect(
       const sessionID = first.session.id
       let assistantMessageID = SessionMessage.ID.create()
       const retry = yield* SessionRunnerRetry.make(bus, sessionID)
+      const recovery = yield* flags.enabled("cethiah_recovery")
+      let canFallback = recovery && !first.session.model
+      let pendingAssistant: SessionMessage.ID | undefined
+      const interruptRetry = () =>
+        pendingAssistant === assistantMessageID && interruption?.() !== "shutdown"
+          ? settleAssistant(sessionID, assistantMessageID)
+          : Effect.void
+      const budget: ModelCooldown.Budget = {}
+      const waitForRoute = Effect.fnUntraced(function* (
+        model: SessionContext.Loaded["model"],
+        phase: "retry" | "attempt" = "attempt",
+      ) {
+        if (yield* cooldown.wait(model, budget, phase)) return
+        const error = { type: "provider.rate-limit", message: "Model rate limit outlasted the cooldown wait." }
+        if (pendingAssistant === assistantMessageID)
+          yield* bus.publish(SessionEvent.Step.Failed, { sessionID, assistantMessageID, error })
+        return yield* new StepFailedError({ error })
+      })
       let initial: SessionContext.Loaded | undefined = first
       let recoverOverflow = true
       let mediaRecoveries = MAX_MEDIA_RECOVERIES
@@ -400,6 +422,7 @@ const layer = Layer.effect(
             })),
           )
         const activeCwd = yield* cwd.current(sessionID)
+        if (recovery) yield* waitForRoute(loaded.model).pipe(Effect.onInterrupt(interruptRetry))
         const outcome = yield* steps
           .attempt({
             isLocationClosed: lifecycle.isClosed,
@@ -427,6 +450,7 @@ const layer = Layer.effect(
                 model: loaded.model.ref,
                 hook: prepared.retry,
                 retry: proposed,
+                recovery,
               }),
             recoverContinuation,
             recoverOverflow: Effect.suspend(() =>
@@ -456,6 +480,9 @@ const layer = Layer.effect(
           })
           .pipe(Effect.provideService(Environment.CurrentWorkingDirectory, activeCwd))
         retryAttempt = undefined
+        // A later pre-output failure cannot erase an earlier attempt's output, tool, or recovery.
+        const fallback = canFallback && !loaded.session.model
+        canFallback = false
         const completed = yield* SessionStep.Outcome.$match(outcome, {
           Completed: Effect.fnUntraced(function* (outcome) {
             // The Session is about to go idle, which leaves the background summary time to finish.
@@ -468,19 +495,19 @@ const layer = Layer.effect(
           }),
           Retry: Effect.fnUntraced(function* (outcome) {
             retryAttempt = outcome.decision.attempt
-            yield* retry
-              .wait({
-                decision: outcome.decision,
-                error: outcome.error,
-                assistantMessageID,
-              })
-              .pipe(
-                Effect.onInterrupt(() =>
-                  outcome.freshAssistant || interruption?.() === "shutdown"
-                    ? Effect.void
-                    : settleAssistant(sessionID, assistantMessageID),
-                ),
-              )
+            pendingAssistant = outcome.freshAssistant ? undefined : assistantMessageID
+            const input = { decision: outcome.decision, error: outcome.error, assistantMessageID }
+            yield* Effect.gen(function* () {
+              const limit = outcome.decision.rateLimit
+              if (!limit) return yield* retry.wait(input)
+              const until = cooldown.block(loaded.model, outcome.decision.delay)
+              if (fallback && !outcome.freshAssistant && !limit.partial)
+                initial = yield* routing.fallback({ loaded, available: cooldown.available })
+              // A switch spends this same retry, but only the original route must cool down.
+              yield* retry.schedule({ ...input, at: initial ? yield* Clock.currentTimeMillis : until })
+              // Refresh context after the cooldown, but claim a slot only at the actual attempt.
+              if (!initial) yield* waitForRoute(loaded.model, "retry")
+            }).pipe(Effect.onInterrupt(interruptRetry))
             if (outcome.freshAssistant) assistantMessageID = SessionMessage.ID.create()
           }),
           OutputLimit: Effect.fn("SessionRunner.continueOutputLimit")(function* (outcome) {

@@ -1,15 +1,24 @@
 import { existsSync, realpathSync } from "node:fs"
+import { createRequire } from "node:module"
 import path from "node:path"
-import { pathToFileURL } from "node:url"
+import { fileURLToPath, pathToFileURL } from "node:url"
 
 export type RuntimeModuleLoader = () => Record<string, unknown> | Promise<Record<string, unknown>>
 
+const require = createRequire(import.meta.url)
 const runtimePackages = ["effect", "@opencode/plugin"] as const
 
-export function resolveHostPackageRoots(from = import.meta.dir, packages: readonly string[] = runtimePackages) {
+function hostDirectory(from?: string | URL) {
+  if (!from) return import.meta.dir ?? path.dirname(fileURLToPath(import.meta.url))
+  if (typeof from === "string" && !from.startsWith("file://")) return path.resolve(from)
+  return fileURLToPath(from)
+}
+
+export function resolveHostPackageRoots(from?: string | URL, packages: readonly string[] = runtimePackages) {
+  const baseDir = hostDirectory(from)
   return packages.flatMap((pkgName) => {
-    const dir = path.dirname(Bun.resolveSync(`${pkgName}/package.json`, from))
-    return [dir, findNodeModulesDir(pkgName, from, dir)]
+    const dir = path.dirname(Bun.resolveSync(`${pkgName}/package.json`, baseDir))
+    return [dir, findNodeModulesDir(pkgName, baseDir, dir)]
   })
 }
 
@@ -23,17 +32,18 @@ export function loadRuntimeModules(): Readonly<Record<string, RuntimeModuleLoade
 }
 
 export function discoverPluginRuntimeSpecifiers(
-  from = import.meta.dir,
+  from?: string | URL,
   packages: readonly string[] = runtimePackages,
 ): ReadonlyMap<string, string> {
+  const baseDir = hostDirectory(from)
   const entries = new Map<string, string>()
   for (const pkgName of packages) {
-    const realDir = path.dirname(Bun.resolveSync(`${pkgName}/package.json`, from))
+    const realDir = path.dirname(Bun.resolveSync(`${pkgName}/package.json`, baseDir))
     // Resolve workspace @opencode/plugin paths via node_modules so OpenTUI does not wrap host files in async rewrite loaders.
-    const loadDir = findNodeModulesDir(pkgName, from, realDir)
+    const loadDir = findNodeModulesDir(pkgName, baseDir, realDir)
     const toLoadPath = (resolved: string) =>
       loadDir === realDir ? resolved : path.join(loadDir, path.relative(realDir, resolved))
-    const rootEntry = Bun.resolveSync(pkgName, from)
+    const rootEntry = Bun.resolveSync(pkgName, baseDir)
     const relParts = path.relative(realDir, rootEntry).replaceAll("\\", "/").split("/")
     const scanDir = relParts.length > 1 ? path.join(realDir, relParts[0]) : realDir
     const ext = path.extname(rootEntry) || ".js"
@@ -59,7 +69,7 @@ export function discoverPluginRuntimeSpecifiers(
       for (const specifier of candidates) {
         if (entries.has(specifier)) continue
         try {
-          entries.set(specifier, toLoadPath(Bun.resolveSync(specifier, from)))
+          entries.set(specifier, toLoadPath(Bun.resolveSync(specifier, baseDir)))
         } catch {}
       }
     }

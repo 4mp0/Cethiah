@@ -168,7 +168,11 @@ describe("Agent", () => {
         "compaction",
         "explore",
         "general",
+        "planner",
+        "reviewer",
+        "security",
         "summary",
+        "tester",
         "title",
       ])
       expect((yield* agent.get(Agent.defaultID))?.system).toBeUndefined()
@@ -202,6 +206,48 @@ describe("Agent", () => {
       }
     }),
   )
+
+  const shellPolicy = { planner: "deny", reviewer: "deny", tester: "ask", security: "deny" } as const
+  for (const [id, shell] of Object.entries(shellPolicy)) {
+    it.effect(`limits ${id} to safe reads by default and prevents delegation`, () =>
+      Effect.gen(function* () {
+        const agent = yield* Agent.Service
+        yield* AgentPlugin.Plugin.effect(host({ agent: agentHost(agent) }))
+
+        const specialist = yield* agent.get(Agent.ID.make(id))
+        expect(specialist?.mode).toBe("subagent")
+        const permissions = specialist?.permissions ?? []
+        for (const file of ["src/index.ts", ".env.example", "config/.env.example", "credentials.example.json"]) {
+          expect(Permission.evaluate("read", file, permissions).effect).toBe("allow")
+        }
+        for (const file of [
+          ".env",
+          "config/.env.local",
+          ".ssh/id_rsa",
+          ".ssh/id_ed25519",
+          "certs/private.pem",
+          "certs/server.key",
+          "certs/client.p12",
+          ".aws/credentials",
+          "config/credentials.json",
+          "config/service-account.json",
+          ".git-credentials",
+          ".docker/config.json",
+          ".netrc",
+          ".npmrc",
+        ]) {
+          expect(Permission.evaluate("read", file, permissions).effect).toBe("ask")
+        }
+        expect(Permission.evaluate("glob", "**/*.ts", permissions).effect).toBe("allow")
+        expect(Permission.evaluate("shell", "bun test", permissions).effect).toBe(shell)
+        expect(Permission.evaluate("grep", "API_KEY", permissions).effect).toBe("ask")
+        expect(Permission.evaluate("edit", "src/index.ts", permissions).effect).toBe("deny")
+        expect(Permission.evaluate("external_directory", "/outside/*", permissions).effect).toBe("deny")
+        expect(Permission.evaluate("execute", "*", permissions).effect).toBe("deny")
+        expect(Permission.evaluate("subagent", "general", permissions).effect).toBe("deny")
+      }),
+    )
+  }
 
   it.effect("lets general start subagents but not explore", () =>
     Effect.gen(function* () {

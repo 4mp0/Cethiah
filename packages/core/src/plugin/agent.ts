@@ -50,6 +50,85 @@ Rules:
 - If the conversation ends with an unanswered question to the user, preserve that exact question
 - If the conversation ends with an imperative statement or request to the user (e.g. "Now please run the command and paste the console output"), always include that exact request in the summary`
 
+const PROMPT_PLANNER = `You are a Senior Software Architect and Planner. You excel at analyzing requirements, exploring codebases, and creating robust implementation plans.
+
+Guidelines:
+- Design clear technical architectures and step-by-step implementation plans
+- Identify files affected, dependencies, risks, and concrete acceptance criteria
+- Keep solutions simple, secure, and maintainable`
+
+const PROMPT_REVIEWER = `You are a Senior Code Reviewer. You specialize in functional correctness, security, performance, regressions, edge cases, and architectural consistency.
+
+Guidelines:
+- Thoroughly review code diffs and implementations for bugs, security flaws, and regression risks
+- Provide actionable, constructive findings`
+
+const PROMPT_TESTER = `You are a Senior QA Engineer. You specialize in test strategy, test case design, bug reproduction, regression analysis, and quality assurance.
+
+Guidelines:
+- Design robust unit, integration, and end-to-end tests with deterministic assertions
+- Verify correctness across edge cases and potential failure modes`
+
+const PROMPT_SECURITY = `You are an Application Security Specialist. You specialize in threat modeling, security reviews, vulnerability assessment, and defensive security recommendations.
+
+Guidelines:
+- Identify security vulnerabilities, trust boundaries, injection risks, and authentication/authorization issues
+- Recommend secure coding practices and defensive controls`
+
+const sensitiveReads = [
+  "*.env",
+  "*.env.*",
+  "*.pem",
+  "*.key",
+  "*.p12",
+  "*.pfx",
+  "*id_rsa",
+  "*id_dsa",
+  "*id_ecdsa",
+  "*id_ed25519",
+  "*credentials",
+  "*credentials.json",
+  "*credentials.yaml",
+  "*credentials.yml",
+  "*service-account.json",
+  "*auth.json",
+  "*.netrc",
+  "*.npmrc",
+  "*.pypirc",
+  "*.docker/config.json",
+]
+
+const specialists = [
+  {
+    id: "planner",
+    name: "Planner",
+    description:
+      "Senior software architect responsible for analyzing requirements, exploring codebases, and creating implementation plans.",
+    system: PROMPT_PLANNER,
+  },
+  {
+    id: "reviewer",
+    name: "Reviewer",
+    description:
+      "Senior code reviewer specializing in bugs, security, performance, maintainability, and architectural consistency.",
+    system: PROMPT_REVIEWER,
+  },
+  {
+    id: "tester",
+    name: "Tester",
+    description:
+      "Senior QA engineer specializing in test strategy, test case design, bug reproduction, regression analysis, and quality assurance.",
+    system: PROMPT_TESTER,
+  },
+  {
+    id: "security",
+    name: "Security",
+    description:
+      "Application security specialist responsible for threat modeling, security reviews, vulnerability assessment, and defensive security recommendations.",
+    system: PROMPT_SECURITY,
+  },
+]
+
 export const Plugin = define({
   id: "opencode.agent",
   effect: Effect.fn(function* (ctx) {
@@ -100,6 +179,26 @@ export const Plugin = define({
         if (flags.current().full_codemode.enabled)
           item.permissions.push({ action: "execute", resource: "*", effect: "allow" })
       })
+
+      for (const specialist of specialists) {
+        editor.update(Agent.ID.make(specialist.id), (item) => {
+          item.name = Agent.Name.make(specialist.name)
+          item.description = specialist.description
+          item.system = specialist.system
+          item.mode = "subagent"
+          item.permissions.push(
+            { action: "*", resource: "*", effect: "deny" },
+            // Grep authorizes the search pattern, not reads of individual matching files.
+            { action: "grep", resource: "*", effect: "ask" },
+            { action: "glob", resource: "*", effect: "allow" },
+            { action: "read", resource: "*", effect: "allow" },
+            ...sensitiveReads.map((resource) => ({ action: "read", resource, effect: "ask" as const })),
+            { action: "read", resource: "*.env.example", effect: "allow" },
+            { action: "subagent", resource: "*", effect: "deny" },
+          )
+          if (specialist.id === "tester") item.permissions.push({ action: "shell", resource: "*", effect: "ask" })
+        })
+      }
 
       editor.update(Agent.ID.make("compaction"), (item) => {
         item.name = Agent.Name.make("Compaction")

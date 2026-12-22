@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
-APP=opencode
-SOURCE_APP=opencode
+APP=cehiah
+SOURCE_APP=cethiah
 DEFAULT_NPM_REGISTRY="https://registry.npmjs.org"
 
 MUTED='\033[0;2m'
@@ -552,10 +552,11 @@ if [ -n "${GITHUB_ACTIONS-}" ] && [ "${GITHUB_ACTIONS}" == "true" ]; then
 fi
 
 echo -e ""
-echo -e "${MUTED}                    ${NC}             ▄     "
-echo -e "${MUTED}█▀▀█ █▀▀█ █▀▀█ █▀▀▄ ${NC}█▀▀▀ █▀▀█ █▀▀█ █▀▀█"
-echo -e "${MUTED}█░░█ █░░█ █▀▀▀ █░░█ ${NC}█░░░ █░░█ █░░█ █▀▀▀"
-echo -e "${MUTED}▀▀▀▀ █▀▀▀ ▀▀▀▀ ▀  ▀ ${NC}▀▀▀▀ ▀▀▀▀ ▀▀▀▀ ▀▀▀▀"
+echo -e "${MUTED}  ✦          ♡     ${NC}        ✧"
+echo -e "${MUTED}█▀▀▄ █▀▀▀ ▀█▀ █  █ ${NC}▀█▀ ▄▀▀▄ █  █"
+echo -e "${MUTED}█░░░ █▀▀░ ░█░ █▀▀█ ${NC}░█░ █▄▄█ █▀▀█"
+echo -e "${MUTED}▀▀▀▀ ▀▀▀▀  ▀  ▀  ▀ ${NC}▀▀▀ ▀  ▀ ▀  ▀"
+echo -e "${MUTED}     ♡    (˶ᵔ ᵕ ${NC}ᵔ˶)    ♡"
 echo -e ""
 echo -e ""
 echo -e "${MUTED}OpenCode includes free models, to start:${NC}"

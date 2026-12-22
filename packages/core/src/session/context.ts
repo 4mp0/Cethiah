@@ -52,6 +52,8 @@ import { SubagentDepth } from "./subagent-depth.js"
 
 export interface Selection {
   readonly session: SessionSchema.Info
+  /** One attempt only. Never persist this as the user's model selection. */
+  readonly fallback?: Model.Ref
   readonly agent: Agent.Selection & { readonly info: Agent.Info }
   readonly instructions: Instructions.List
   readonly tools: Tool.Snapshot
@@ -77,7 +79,7 @@ export interface Loaded {
  */
 export interface Interface {
   /** Selects the Session, agent, instructions, and tools used by subsequent work. */
-  readonly select: (sessionID: SessionSchema.ID) => Effect.Effect<Selection, AgentNotFoundError>
+  readonly select: (sessionID: SessionSchema.ID, fallback?: Model.Ref) => Effect.Effect<Selection, AgentNotFoundError>
   /** Replay a primary checkpoint without tool or instruction preflight. A skipped native checkpoint returns undefined. */
   readonly replay: (
     sessionID: SessionSchema.ID,
@@ -202,8 +204,11 @@ const layer = Layer.effect(
       return { ...agent, info: agent.info }
     })
 
-    const select = Effect.fn("SessionContext.select")(function* (sessionID: SessionSchema.ID) {
+    const select = Effect.fn("SessionContext.select")(function* (sessionID: SessionSchema.ID, alternate?: Model.Ref) {
       const session = yield* selectSession(sessionID)
+      // Refresh permissions and model-specific tool visibility, but never override a new user pin.
+      const fallback = session.model ? undefined : alternate
+      const target = fallback ? { ...session, model: fallback } : session
       yield* mcpTools.flush
       const agent = yield* selectAgent(session)
       // Session permissions narrow discovery the same way they narrow the tool snapshot.
@@ -211,7 +216,7 @@ const layer = Layer.effect(
       const [selected, hasWebSearch, fullCodeMode, replFlag, opencodeApi, agentsFlag, agentsImplementation] =
         yield* Effect.all(
           [
-            models.select(session, model.available).pipe(Effect.orElseSucceed(() => undefined)),
+            models.select(target, model.available).pipe(Effect.orElseSucceed(() => undefined)),
             websearch.available(),
             flags.enabled("full_codemode"),
             flags.enabled("codemode_repl"),
@@ -223,7 +228,7 @@ const layer = Layer.effect(
         )
       // The flag alone isn't enough: the plugin that runs agent() and llm() registers only if it was on at startup.
       const codeModeAgents = agentsFlag && agentsImplementation !== undefined
-      const fallbackRef = session.model ?? agent.info.model
+      const fallbackRef = target.model ?? agent.info.model
       const policyModel = selected?.info ?? (fallbackRef && Model.Info.default(fallbackRef.providerID, fallbackRef.id))
       const full = fullCodeMode && Tool.codeModeAvailable(policy)
       const mode = {
@@ -265,6 +270,7 @@ const layer = Layer.effect(
       )
       return {
         session,
+        ...(fallback ? { fallback } : {}),
         agent,
         // Ordered from most to least shared across sessions so the baseline stays a reusable
         // prompt-cache prefix: user-level catalog and guidance, then project instructions, then
@@ -319,11 +325,12 @@ const layer = Layer.effect(
     })
 
     const load = Effect.fn("SessionContext.load")(function* (selection: Selection) {
+      const target = selection.fallback ? { ...selection.session, model: selection.fallback } : selection.session
       return {
         session: selection.session,
         agent: selection.agent,
         tools: selection.tools,
-        ...(yield* primary(selection.session, selection.agent, selection.instructions)),
+        ...(yield* primary(target, selection.agent, selection.instructions)),
       }
     })
 
