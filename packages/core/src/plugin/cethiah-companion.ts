@@ -1,37 +1,54 @@
 export * as CethiahCompanionPlugin from "./cethiah-companion.js"
 
 import { define } from "@opencode/plugin/effect/plugin"
+import { TuiEvent } from "@opencode/schema/tui-event"
 import { Effect } from "effect"
+import { Bus } from "../bus.js"
+import { Flag } from "../flag.js"
+
+const specialists = ["planner", "reviewer", "tester", "security"] as const
 
 export const Plugin = define({
   id: "cethiah.companion",
   effect: Effect.fn(function* (ctx) {
+    const bus = yield* Bus.Service
+    const flag = yield* Flag.Service
+    const notify = (title: string, message: string) =>
+      bus
+        .publish(
+          TuiEvent.ToastShow,
+          { title, message, variant: "info", duration: 8_000 },
+          { location: { directory: ctx.location.directory, workspaceID: ctx.location.workspaceID } },
+        )
+        .pipe(Effect.asVoid)
+
     yield* ctx.command.transform((editor) => {
       editor.add({
         name: "cethiah-status",
-        description: "Show Cethiah adaptive rate-limit status, specialist agents, and voice companion mode",
-        execute: (input) =>
-          ctx.session
-            .prompt({
-              ...input.prompt,
-              sessionID: input.sessionID,
-              text: "Cethiah Status: Adaptive rate-limit recovery active, specialist agents (planner, reviewer, tester, security) loaded, zero-cost Web Speech STT and floating companion overlay ready.",
-              delivery: input.delivery,
-            })
-            .pipe(Effect.asVoid),
+        description: "Show Cethiah recovery, specialist agents, and voice readiness",
+        execute: () =>
+          Effect.gen(function* () {
+            const recovery = yield* flag.enabled("cethiah_recovery")
+            const agents = (yield* ctx.agent.list()).data
+            const loaded = specialists.filter((name) => agents.some((agent) => agent.name === name))
+            yield* notify(
+              "Cethiah status",
+              [
+                `rate-limit recovery: ${recovery ? "enabled" : "off (opt-in via cethiah_recovery)"}`,
+                `specialists: ${loaded.length ? loaded.join(", ") : "none"}`,
+                "voice: local offline whisper in Cethiah Desktop (Ctrl+Shift+M); terminal dictation unavailable",
+              ].join(" · "),
+            )
+          }),
       })
       editor.add({
         name: "stt-toggle",
-        description: "Toggle zero-cost browser Web Speech recognition for voice dictation",
-        execute: (input) =>
-          ctx.session
-            .prompt({
-              ...input.prompt,
-              sessionID: input.sessionID,
-              text: "Zero-cost Web Speech STT mode toggled. Voice input is ready via browser SpeechRecognition API.",
-              delivery: input.delivery,
-            })
-            .pipe(Effect.asVoid),
+        description: "Explain how to toggle voice dictation in Cethiah Desktop",
+        execute: () =>
+          notify(
+            "Cethiah voice input",
+            "Use the microphone button or Ctrl+Shift+M in Cethiah Desktop. Terminal sessions do not capture audio.",
+          ),
       })
     })
   }),

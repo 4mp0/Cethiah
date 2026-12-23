@@ -13,6 +13,7 @@ case "${1:-all}" in
   *) echo 'Usage: ./script/build-cethiah.sh [--cli-only|--desktop-only]' >&2; exit 2 ;;
 esac
 if [[ ${1:-} != --desktop-only ]]; then
+  ./script/cethiah-preflight.sh
   HUSKY=0 bun install --frozen-lockfile --ignore-scripts
   (cd packages/cli && OPENCODE_CHANNEL=local bun run build --single --skip-web-ui --skip-install --skip-ripgrep)
 fi

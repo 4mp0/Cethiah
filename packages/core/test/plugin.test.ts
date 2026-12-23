@@ -5,6 +5,7 @@ import path from "path"
 import { Clock, Deferred, Effect, Fiber, Logger, Stream } from "effect"
 import { TestClock } from "effect/testing"
 import { Command } from "@opencode/core/command"
+import { Flag } from "@opencode/core/flag"
 import { Bus } from "@opencode/core/bus"
 import { Credential } from "@opencode/core/credential"
 import { Integration } from "@opencode/core/integration"
@@ -854,5 +855,42 @@ it.effect("unknown event type warnings name the subscribing plugin", () =>
     ])
 
     expect(warnings).toEqual([["ignoring unknown event types", { pluginID: "probe", types: ["test.unknown"] }]])
+  }),
+)
+
+it.live("registers Cethiah commands that report real status and explain desktop dictation", () =>
+  Effect.gen(function* () {
+    const plugins = yield* Plugin.Service
+    const commands = yield* Command.Service
+    const bus = yield* Bus.Service
+    const { CethiahCompanionPlugin } = yield* Effect.promise(() => import("../src/plugin/cethiah-companion.js"))
+    const { TuiEvent } = yield* Effect.promise(() => import("@opencode/schema/tui-event"))
+    const flag = yield* Flag.Service
+    yield* plugins.activate([
+      {
+        id: "cethiah.companion",
+        revision: "1",
+        effect: (ctx) =>
+          CethiahCompanionPlugin.Plugin.effect(ctx).pipe(Effect.provideService(Bus.Service, bus), Effect.provideService(Flag.Service, flag)),
+      },
+    ])
+    yield* plugins.awaitActivation
+    const toasts = yield* Deferred.make<ReadonlyArray<{ title?: string; message: string }>>()
+    yield* bus.subscribe(TuiEvent.ToastShow).pipe(
+      Stream.take(2),
+      Stream.runCollect,
+      Effect.flatMap((events) => Deferred.succeed(toasts, events.map((event) => event.data))),
+      Effect.forkScoped({ startImmediately: true }),
+    )
+    const request = {
+      invocation: { sessionID: SessionSchema.ID.make("ses_cethiah"), prompt: { text: "" }, delivery: "steer" as const },
+    }
+    yield* commands.execute({ ...request, name: "cethiah-status" })
+    yield* commands.execute({ ...request, name: "stt-toggle" })
+    const received = yield* Deferred.await(toasts).pipe(Effect.timeout("1 second"))
+    expect(received[0]?.title).toBe("Cethiah status")
+    expect(received[0]?.message).toContain("rate-limit recovery:")
+    expect(received[0]?.message).toContain("specialists:")
+    expect(received[1]?.message).toContain("Ctrl+Shift+M")
   }),
 )

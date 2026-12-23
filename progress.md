@@ -7,7 +7,7 @@ Last updated: 2026-12-23
 - **Private baseline (Phase 0):** Private Cethiah repository with upstream `v2.6.6` history and remote workflow quarantine.
 - **Adaptive recovery (Phase 1):** Opt-in `cethiah_recovery` fallback, shared cooldowns, endpoint validation, pinned-model preservation, and bounded retries.
 - **Specialist agents (Phase 2):** `planner`, `reviewer`, `tester`, and `security` roles with hardened read/grep/shell/delegation permissions.
-- **Guardrails (Phase 3):** Project-local `cethiah-guardrails` skill documenting privacy, recovery, and preflight requirements.
+- **Guardrails (Phase 3):** Project-local `cethiah-guardrails` skill plus automated `./script/cethiah-preflight.sh` (diff check, script syntax, Core typecheck, recovery/permission/command tests); wired into `script/build-cethiah.sh`.
 - **Offline voice input (Phase 6):** Desktop Linux dictation uses local `whisper.cpp` and a checksum-verified Tiny English model; transcripts stay editable. Synthetic-speech transcription was verified locally.
 - **Branding and installation (Phase 7 / installer):**
   - Native Rust/Rune desktop application builds and launches from the application menu.
@@ -19,9 +19,8 @@ Last updated: 2026-12-23
 ## Unfinished
 
 - **Phase 4 integrations:** GitHub, Linear, Supabase, and custom API automation profiles are not implemented.
-- **Phase 5 developer commands:** `/cethiah-status` and `/stt-toggle` remain unregistered prototypes and are not yet wired into the TUI.
+- **Phase 5 developer commands:** `cethiah-status` (registered, reports real recovery flag, loaded specialist agents, and voice status) and `stt-toggle` (explains desktop microphone shortcut) are registered through the built-in plugin and covered by `plugin.test.ts`.
 - **Phase 7 floating companion:** No always-on-top voice/response bubble window is implemented yet; the current desktop dictation writes into the composer.
-- **Automated preflight enforcement:** Guardrails are documentation/skill guidance rather than a mandatory preflight gate.
 
 ## Validation gaps
 

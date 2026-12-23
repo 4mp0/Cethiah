@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Automated Cethiah preflight checks. Run before finalizing code changes or a build.
+set -euo pipefail
+cd -- "$(dirname -- "$0")/.."
+if ! command -v bun >/dev/null; then
+  export PATH="$HOME/.local/share/cethiah/tools/1.4.4:$PATH"
+fi
+[[ $(bun --version) == 1.4.4 ]] || { echo "Bun 1.4.4 required" >&2; exit 1; }
+
+git diff --check
+for file in install.sh install script/install-voice.sh script/build-cethiah.sh; do
+  bash -n "$file"
+done
+
+# Recovery, specialist permissions, and command registration are the riskiest Cethiah changes.
+cd packages/core
+bun typecheck
+bun run test ./test/model-routing.test.ts ./test/model-cooldown.test.ts ./test/session-runner-retry.test.ts ./test/agent.test.ts ./test/plugin.test.ts ./test/command.test.ts
