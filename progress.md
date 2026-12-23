@@ -2,19 +2,28 @@
 
 Last updated: 2026-12-23
 
+## Completed and verified
+
+- **Private baseline (Phase 0):** Private Cethiah repository with upstream `v2.6.6` history and remote workflow quarantine.
+- **Adaptive recovery (Phase 1):** Opt-in `cethiah_recovery` fallback, shared cooldowns, endpoint validation, pinned-model preservation, and bounded retries.
+- **Specialist agents (Phase 2):** `planner`, `reviewer`, `tester`, and `security` roles with hardened read/grep/shell/delegation permissions.
+- **Guardrails (Phase 3):** Project-local `cethiah-guardrails` skill documenting privacy, recovery, and preflight requirements.
+- **Offline voice input (Phase 6):** Desktop Linux dictation uses local `whisper.cpp` and a checksum-verified Tiny English model; transcripts stay editable. Synthetic-speech transcription was verified locally.
+- **Branding and installation (Phase 7 / installer):**
+  - Native Rust/Rune desktop application builds and launches from the application menu.
+  - Custom Cethiah wordmark replaces OpenCode in the desktop new-session view; TUI uses the user-provided star/heart logo.
+  - English desktop locale, updater fallback, TUI messages, and CLI title are branded Cethiah.
+  - `./install.sh` installs portable CLI and desktop binaries under `~/.local/share/cethiah`, isolated profile environment, voice assets, and XDG desktop/icon entries.
+  - Verified installed `cethiah --version`, GUI launch via `gtk-launch cethiah`, and 368 core tests + 56 TUI tests passing.
+
 ## Unfinished
 
-- No known unfinished work.
+- **Phase 4 integrations:** GitHub, Linear, Supabase, and custom API automation profiles are not implemented.
+- **Phase 5 developer commands:** `/cethiah-status` and `/stt-toggle` remain unregistered prototypes and are not yet wired into the TUI.
+- **Phase 7 floating companion:** No always-on-top voice/response bubble window is implemented yet; the current desktop dictation writes into the composer.
+- **Automated preflight enforcement:** Guardrails are documentation/skill guidance rather than a mandatory preflight gate.
 
 ## Validation gaps
 
-- None.
-
-## Completed recently
-
-- **Phase 0 & 1:** Private Cethiah baseline established from OpenCode `v2.6.6` with shared rate-limit cooldowns, adaptive same-provider model fallback, and cancellation safety.
-- **Phase 2:** Specialist agent swarms configured (`planner`, `reviewer`, `tester`, `security`) with hardened permission policies.
-- **Phase 3 & 4:** Preflight guardrails and integration safety guarantees established.
-- **Phase 5 & 6:** Developer tools, `/cethiah-status`, and zero-cost Speech-to-Text (`SpeechCompanion` + offline Whisper support) implemented.
-- **Phase 7 & Branding:** Floating companion overlay, user custom star/heart ASCII logo, complete Cethiah CLI/TUI rebranding, profile isolation, and robust `./install.sh` installer script.
-- **Verification & Deployment:** All 336+ core tests and TUI presentation/lifecycle tests pass cleanly. Successfully built, installed, verified, and pushed to `https://github.com/4mp0/cethiah.git` on both `dev` and `main` branches.
+- Synthetic-speech offline transcription was tested; a live microphone press-to-dictate flow has not been verified on this machine.
+- Full monorepo `bun run check` was not run; focused Core, TUI, CLI service, and desktop build checks passed.
