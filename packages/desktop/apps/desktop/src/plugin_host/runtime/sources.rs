@@ -54,11 +54,28 @@ pub(crate) fn register_host_chunks() {
 
 #[cfg(disk_builtins)]
 mod disk {
-    use std::path::Path;
+    use std::path::{Path, PathBuf};
     use std::sync::OnceLock;
 
     pub(super) fn root() -> &'static Path {
-        Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../plugins"))
+        static ROOT: OnceLock<PathBuf> = OnceLock::new();
+        ROOT.get_or_init(|| {
+            if let Ok(dir) = std::env::var("CETHIAH_PLUGINS_DIR") {
+                let path = PathBuf::from(dir);
+                if path.is_dir() {
+                    return path;
+                }
+            }
+            if let Ok(exe) = std::env::current_exe() {
+                if let Some(dir) = exe.parent().map(|parent| parent.join("plugins")) {
+                    if dir.is_dir() {
+                        return dir;
+                    }
+                }
+            }
+            PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../plugins"))
+        })
+        .as_path()
     }
 
     /// Built-in `(id, contributions, signals)` scanned lazily from `plugins/` on disk, matching

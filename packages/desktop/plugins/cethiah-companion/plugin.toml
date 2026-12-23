@@ -1,0 +1,8 @@
+#:schema ../plugin.schema.json
+id = "cethiah-companion"
+name = "Cethiah Companion"
+version = "0.1.0"
+contract = "1.15"
+description = "Floating voice-friendly reply bubble for the active Cethiah session"
+entry = "init.js"
+capabilities = ["windows"]

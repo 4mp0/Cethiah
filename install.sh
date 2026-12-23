@@ -33,6 +33,7 @@ install -m755 "$cli" "$stage/opencode-cli"
 printf '%s\n' "$release" > "$stage/opencode-cli.version"
 if [[ $mode == desktop ]]; then
   bash script/install-voice.sh "$stage/voice"
+  cp -R packages/desktop/plugins "$stage/plugins"
   install -m755 "$gui" "$stage/cethiah-desktop"
   install -m644 script/cethiah.svg "$stage/cethiah.svg"
   mkdir -p "$apps" "$data/icons/hicolor/scalable/apps"
