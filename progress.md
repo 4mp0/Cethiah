@@ -15,14 +15,15 @@ Last updated: 2026-12-23
   - English desktop locale, updater fallback, TUI messages, and CLI title are branded Cethiah.
   - `./install.sh` installs portable CLI and desktop binaries under `~/.local/share/cethiah`, isolated profile environment, voice assets, and XDG desktop/icon entries.
   - Verified installed `cethiah --version`, GUI launch via `gtk-launch cethiah`, and 368 core tests + 56 TUI tests passing.
+- **Phase 5 developer commands:** `cethiah-status` (registered, reports real recovery flag, loaded specialist agents, and voice status) and `stt-toggle` (explains desktop microphone shortcut) are registered through the built-in plugin and covered by `plugin.test.ts`.
+- **Floating companion:** `packages/desktop/plugins/cethiah-companion` provides an always-on-top reply bubble (`/companion` or `mod+alt+b`); verified open in the installed native desktop app.
 
 ## Unfinished
 
 - **Phase 4 integrations:** GitHub, Linear, Supabase, and custom API automation profiles are not implemented.
-- **Phase 5 developer commands:** `cethiah-status` (registered, reports real recovery flag, loaded specialist agents, and voice status) and `stt-toggle` (explains desktop microphone shortcut) are registered through the built-in plugin and covered by `plugin.test.ts`.
-- **Phase 7 floating companion:** No always-on-top voice/response bubble window is implemented yet; the current desktop dictation writes into the composer.
 
 ## Validation gaps
 
 - Synthetic-speech offline transcription was tested; a live microphone press-to-dictate flow has not been verified on this machine.
+- Companion bubble creation was verified; a live end-to-end spoken exchange has not been verified.
 - Full monorepo `bun run check` was not run; focused Core, TUI, CLI service, and desktop build checks passed.
