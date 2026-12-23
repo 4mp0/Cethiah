@@ -69,7 +69,10 @@ module.exports = plugin.defineWindow((ctx) => {
         transparent: true,
         render: () => {
             const reply = latestReply();
-            const text = reply === null ? "Speak in the Cethiah composer and the reply will appear here." : reply.text.trim();
+            const text =
+                reply === null
+                    ? "(˶ᵔ ᵕ ᵔ˶) Hi! Speak in the Cethiah composer and the reply will appear here."
+                    : reply.text.trim();
             const shown = text.length > MAX_TEXT ? `${text.slice(0, MAX_TEXT)}…` : text;
             return ui.col(
                 {
@@ -86,8 +89,7 @@ module.exports = plugin.defineWindow((ctx) => {
                 },
                 [
                     ui.row({ w: "full", gap: 8, align: "center" }, [
-                        ui.col({ w: 8, h: 8, radius: 4, fill: "status-success" }),
-                        ui.text("CETHIAH", LABEL),
+                        ui.text("(˶ᵔ ᵕ ᵔ˶)  CETHIAH", LABEL),
                         ui.col({ grow: 1 }),
                         ui.button({
                             key: "cethiah-companion-close",

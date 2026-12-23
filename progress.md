@@ -16,7 +16,8 @@ Last updated: 2026-12-23
   - `./install.sh` installs portable CLI and desktop binaries under `~/.local/share/cethiah`, isolated profile environment, voice assets, and XDG desktop/icon entries.
   - Verified installed `cethiah --version`, GUI launch via `gtk-launch cethiah`, and 368 core tests + 56 TUI tests passing.
 - **Phase 5 developer commands:** `cethiah-status` (registered, reports real recovery flag, loaded specialist agents, and voice status) and `stt-toggle` (explains desktop microphone shortcut) are registered through the built-in plugin and covered by `plugin.test.ts`.
-- **Floating companion:** `packages/desktop/plugins/cethiah-companion` provides an always-on-top reply bubble (`/companion` or `mod+alt+b`); verified open in the installed native desktop app.
+- **Floating companion:** `packages/desktop/plugins/cethiah-companion` provides an always-on-top reply bubble with a cute companion face (`(˶ᵔ ᵕ ᵔ˶)`) in the header and greeting (`/companion` or `mod+alt+b`); plugin files are installed with the desktop app.
+- **Send fix:** local builds now report the release version `2.6.6` instead of a `0.0.0-local` preview, allowing the free model provider to accept prompts; verified with `cethiah run "Say hi in exactly one word."` → `Hi`.
 
 ## Unfinished
 

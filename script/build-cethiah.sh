@@ -15,7 +15,8 @@ esac
 if [[ ${1:-} != --desktop-only ]]; then
   ./script/cethiah-preflight.sh
   HUSKY=0 bun install --frozen-lockfile --ignore-scripts
-  (cd packages/cli && OPENCODE_CHANNEL=local bun run build --single --skip-web-ui --skip-install --skip-ripgrep)
+  version=$(jq -r .version packages/cli/package.json)
+  (cd packages/cli && OPENCODE_CHANNEL=latest OPENCODE_VERSION="$version" bun run build --single --skip-web-ui --skip-install --skip-ripgrep)
 fi
 if [[ ${1:-} != --cli-only ]]; then
   cd packages/desktop
