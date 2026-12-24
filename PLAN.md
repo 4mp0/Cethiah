@@ -122,8 +122,9 @@ Cethiah repository.
 - [ ] Keep compatible data and protocol identifiers until replacement paths
   and migrations are implemented and tested.
 - [ ] Move release, installation, and help copy to Cethiah-owned docs and
-  artifacts. Remove stale translated upstream README files only when replaced
-  or explicitly retired.
+  artifacts.
+- [x] Retire the stale translated upstream README files; the new Cethiah root
+  README no longer links to them.
 - [ ] Audit workflows for actions that publish, deploy, or write to a repo
   other than `4mp0/cethiah`.
 
