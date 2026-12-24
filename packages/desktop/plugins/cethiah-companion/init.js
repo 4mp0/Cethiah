@@ -209,7 +209,7 @@ module.exports = plugin.defineWindow((ctx) => {
                     });
                     surface.Refresh();
                 };
-                children.push(ui.frame(props, [ui.image({ image: character, label: "Cethiah", w: 124, h: 136 })]));
+                children.push(ui.frame(props, [ui.image({ image: character, label: "Cethiah", w: props.w, h: props.h })]));
             }
             if (settings.Get().showStatus && statusLabel) {
                 children.push(ui.frame(
