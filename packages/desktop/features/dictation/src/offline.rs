@@ -288,8 +288,10 @@ pub(crate) fn finish_limit() -> f64 {
 fn transcribe(config: &Config, cmds: &Receiver<Cmd>, wav: Vec<u8>) -> Result<String, Failure> {
     // Keep a worker-side watchdog too: a hidden window may stop ticking. It is deliberately
     // generous and configurable; set it to 0 to disable it. Cancellation is independent.
-    let deadline = (finish_limit() > 0.0)
-        .then(|| Instant::now() + Duration::from_secs_f64(finish_limit()));
+    let watchdog = finish_limit();
+    let deadline = watchdog
+        .is_finite()
+        .then(|| Instant::now() + Duration::from_secs_f64(watchdog));
     let check = |delay| {
         if deadline.is_some_and(|deadline| Instant::now() >= deadline) {
             return Err(Failure::Message(
