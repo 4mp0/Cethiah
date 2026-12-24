@@ -43,6 +43,7 @@ module.exports = plugin.defineWindow((ctx) => {
         idle: Images.Load("character/sprites/idle/frame-000.webp"),
         curious: Images.Load("character/sprites/expressions/curious.webp"),
         happy: Images.Load("character/sprites/expressions/happy.webp"),
+        annoyed: Images.Load("character/sprites/expressions/annoyed.webp"),
     };
     const balloon = Images.FromSvg(BALLOON);
 

@@ -111,3 +111,5 @@ and phase exit criteria are in [docs/stabilization/README.md](docs/stabilization
 
 - Static inspection caught and fixed an initialization-order bug in the pose renderer before acceptance: the controller snapshot is now read before selecting an expression asset. The previous commit's CI was cancelled by rapid successive pushes, so the latest consolidated commit is being used to obtain a complete CI result.
 - Local controller regression checks passed after extending coverage for event-ID reuse across session reset. The exact native plugin build and live rendering remain unverified; the user will perform compositor/device acceptance after implementation is complete.
+
+- Added the annoyed expression pose and wired it into manifest validation and runtime selection. The expression set now includes idle, curious, happy, and annoyed. These are discrete poses; timed blinking and continuous animation are still not implemented.

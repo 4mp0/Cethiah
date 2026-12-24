@@ -68,8 +68,10 @@
     "annoyed": {
       "kind": "sprite",
       "loop": false,
-      "fps": 8,
-      "frames": [],
+      "fps": 1,
+      "frames": [
+        "sprites/expressions/annoyed.webp"
+      ],
       "required": false
     },
     "curious": {
