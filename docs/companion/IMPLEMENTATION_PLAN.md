@@ -172,3 +172,8 @@ Commit `b4b18ab4773e06efaeeb705a1b9278c667b4f7c2` passed all four jobs in [Actio
 The first PR #16 CI run failed asset validation because the existing blink expression is 93×102 while the idle frame is 124×136; the validator correctly requires all frames in a sequence to share a canvas. The proposed three-entry sequence was removed. The manifest now exposes the existing blink art as a single-frame closed-eye pose, and the plugin's timed pose transition restores the idle frame afterward. This uses only committed artwork and does not claim a multi-frame manifest sequence or breathing animation.
 
 The same PR branch also inherited the unresolved offline STT conflict block from dev; it has been replaced with the conflict-free helper already validated on PR #15. The corrected PR revision still requires a fresh CI run. Native packaged rendering, session lifecycle, compositor, and resource acceptance remain open.
+
+
+## Latest source correction — 2026-12-24
+
+The animation-intensity handler now reschedules the completion timer if the user changes the setting during an active blink. This keeps the closed-eye pose duration aligned with the newly selected intensity rather than allowing the previous timer to end it early. The setting description now accurately covers timed expressions and future sprite animation speed. CI runs #51530038113 and #51530165471 are pending/in progress for the latest source revisions; native packaged rendering remains unverified.
