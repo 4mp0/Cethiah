@@ -103,6 +103,7 @@ module.exports = plugin.defineWindow((ctx) => {
         },
         render: () => {
             const children = [];
+            const characterState = characterController.snapshot();
             const selectedPose = characterState.activity === "celebrating" ? "happy" : characterState.mood;
             const selectedAsset = characterAssets[selectedPose] || characterAssets.idle;
             const selectedState = Images.State(selectedAsset);
@@ -110,7 +111,6 @@ module.exports = plugin.defineWindow((ctx) => {
             const character = selectedState.status === "loaded"
                 ? selectedAsset
                 : idleState.status === "loaded" ? characterAssets.idle : null;
-            const characterState = characterController.snapshot();
             const activityLabel = {
                 idle: "",
                 listening: "I'm listening…",
