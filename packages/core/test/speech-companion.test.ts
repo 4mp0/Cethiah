@@ -84,7 +84,7 @@ describe("SpeechCompanion", () => {
 
     recognition?.onend?.()
     expect(ended).toBe(1)
-    expect(companion.start(() => {}).).toBe(true)
+    expect(companion.start(() => {})).toBe(true)
     expect(recognition?.startCalls).toBe(2)
     companion.stop()
   })
