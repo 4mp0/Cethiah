@@ -167,7 +167,7 @@ pub(crate) enum Effect {
 pub(crate) fn finish_limit(d: &Dictation) -> f64 {
     #[cfg(target_os = "linux")]
     if matches!(d.backend.get(), Some(Backend::Offline(_))) {
-        return crate::OFFLINE_FINISH_LIMIT;
+        return crate::offline::finish_limit();
     }
     FINISH_LIMIT
 }
