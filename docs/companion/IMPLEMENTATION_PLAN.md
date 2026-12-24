@@ -1,6 +1,6 @@
 # Cethiah Companion v2 — Character and Implementation Plan
 
-**Status:** Phase 0 audit complete; Phase 1 asset contract and baseline assets implemented (native asset acceptance pending); Phase 2 sprite playback and Phase 3 personality are in progress. Phase 4 event integration is partially implemented; rigging and final acceptance are not started.  
+**Status:** Phase 0 audit complete. Phase 1 asset contract and baseline assets are implemented; CI/native acceptance is pending. Phase 2 sprite runtime is integrated, but reviewed multi-frame artwork is still outstanding. Phase 3 mood/activity, autonomous behavior, and reduced-motion controls are implemented; intensity and remaining customization controls are outstanding. Phase 4 event adapters are integrated; native event acceptance is pending. Phase 5 rigging is deferred pending layered source artwork. Phase 6 final settings, optimization, and acceptance remain open.  
 **Target branch:** `dev`  
 **Architecture:** Integrated native desktop companion  
 **Animation approach:** Hybrid sprite animation + layered 2D rigging
@@ -77,7 +77,7 @@ Provide controls for enable/disable, autonomous behavior, animation intensity/qu
 ### Phase 2 — Sprite animation runtime
 - [x] Implement a manifest-driven lazy image loader and reusable sprite player with looping, one-shot playback, interruption, pause/resume, and disposal.
 - [x] Integrate frame playback with mood/activity pose selection and suspend playback while the companion window is closed.
-- [ ] Add reviewed multi-frame character artwork for idle, breathing, and expression transitions; current shipped states are still single-frame.
+- [ ] Add reviewed multi-frame character artwork for idle, breathing, and expression transitions; current shipped repository states are still single-frame.
 - [ ] Validate animation cadence and rendering cost in the native Linux app.
 - **Exit:** multi-frame idle and expression transitions work deterministically with no stuck state or excessive redraw.
 
@@ -136,3 +136,12 @@ The first complete CI run on commit `16365fec` passed all four jobs. A follow-up
 ## Reduced-motion implementation update — 2026-12-24
 
 A persistent native setting now switches the sprite renderer to a single still frame, cancels blink and autonomous-idle timers, and prevents those timers from being rearmed. Both delayed callbacks re-check the current reduced-motion preference when they execute, so an already-queued callback cannot restore motion or sleepy-idle behavior after the setting is enabled. The autonomous callback also re-checks the preference, feature toggle, window visibility, and controller revision. Disabling reduced motion restores normal scheduling. The setting defaults to off and preserves existing stored preferences. CI and native app acceptance are pending.
+
+
+## Lifecycle follow-up — 2026-12-24
+
+Source review found that opening the companion and changing the routed session reset the controller to idle but did not re-arm autonomous idle scheduling. The plugin now calls the existing guarded scheduler after both transitions, so the persisted preference resumes without waiting for another `session.idle` event. The scheduler still refuses to arm while the window is closed, reduced motion is enabled, the preference is off, or the activity is not idle. CI verification is pending.
+
+## Rigging feasibility spike — 2026-12-24
+
+The current plugin UI contract exposes per-node visual `scale`, `rotate`, `origin`, and `offset` layout properties, so simple layered-image motion is technically plausible with separate transparent layer assets. The inspected contract does not establish a built-in skeletal/Live2D runtime. No rig is being added without approved separated artwork and native performance/packaging evidence; the sprite renderer remains the production path and the rig experiment is deferred rather than introducing an unverified dependency.

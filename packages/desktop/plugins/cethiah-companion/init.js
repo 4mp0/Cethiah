@@ -114,6 +114,8 @@ module.exports = plugin.defineWindow((ctx) => {
         }
         pausedPose = null;
         scheduleBlink(1.2);
+        // Re-arm autonomous idle when the companion becomes visible again.
+        scheduleAutonomousIdle();
     }
 
     const surface = ctx.AddWindow({
@@ -341,7 +343,10 @@ module.exports = plugin.defineWindow((ctx) => {
         isBlinking = false;
         characterController.reset();
         syncCharacterPose();
-        if (Windows.IsOpen(WINDOW_ID)) scheduleBlink(1.5);
+        if (Windows.IsOpen(WINDOW_ID)) {
+            scheduleBlink(1.5);
+            scheduleAutonomousIdle();
+        }
         surface.Refresh();
     });
 

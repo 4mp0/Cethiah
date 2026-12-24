@@ -67,106 +67,13 @@ and phase exit criteria are in [docs/stabilization/README.md](docs/stabilization
 
 ## Cethiah Companion v2
 
-**Phase 1 vertical slice implemented; Phase 2 animation runtime not started.** Work is on `dev`; `main` remains untouched. The CI run for `d253f19` has passed Core preflight, desktop architecture guardrails, and TUI companion regression; the desktop Rust build job is still running at this update.
+**Current state:** Phase 1 asset contract and baseline portrait are implemented; the latest full CI verification is pending. Phase 2 sprite playback is integrated and regression-tested, but the committed character art is still single-frame. Phase 3 mood/activity behavior, autonomous idle, captions, and reduced-motion controls are implemented. Phase 4 verified event adapters are integrated. Phase 5 rigging is deferred pending layered source artwork. Phase 6 optimization and native acceptance remain open. All work targets `dev`; `main` is untouched.
 
-- Added [the implementation plan](docs/companion/IMPLEMENTATION_PLAN.md), including the mandatory visual identity: original Cethiah referenced to Kaguya Shinomiya from *Kaguya-sama: Love Is War*, morena/tan Filipina complexion, predominantly black hair with visible restrained blonde highlights, and consistent identity across all animation frames.
-- Added `packages/desktop/plugins/cethiah-companion/character/manifest.json` defining the hybrid sprite/optional-rig contract and initial animation states.
-- Added the character asset pipeline guide with transparency, naming, consistency, packaging and validation requirements.
-- Added `script/validate-companion-assets.mjs`. It checks the identity lock, required idle frames, safe relative paths, frame timing, and existence of every referenced asset.
-- Generated and added the first transparent 124×136 WebP idle portrait at `character/sprites/idle/frame-000.webp`. It follows the requested black/blonde hair, morena/tan complexion, crimson eyes and red-accented dark uniform. It is a static idle pose, not an animation sequence.
-- Updated the companion plugin to load that packaged asset through the Images service and render it once decoded, retaining the legacy SVG as a decode/package failure fallback.
-- The generated concept sheet contains additional expression poses, but they are not yet integrated as runtime states; they require separate review and consistent frame packaging.
-- Validation: WebP dimensions and alpha channel verified locally. Manifest validator is expected to pass with the committed idle frame, but a full local repository checkout and execution against GitHub's exact tree have not yet been performed. No desktop build or live native rendering claimed.
-- Next: run the manifest validator against the exact checkout, verify desktop plugin packaging and live rendering, then implement sprite state selection/playback and the mood/activity controller. Tool/session event integration follows only after renderer stability.
-
-
-- API audit confirmed the plugin contract exposes `Timeline.Changed`, `Server.OnEvent`, `Sessions.RoutedChanged`, `Store.Value`/`SessionValue`, `Windows.Changed`, `Images.State`/`Release`, and cooperative `task.delay` scheduling. These are supported primitives for the upcoming runtime and adapters; concrete server event names/payloads still need source-level verification before wiring tool reactions.
-- Corrected the root README validator note: the required idle artwork is now committed, so the validator should no longer be described as intentionally failing.
-
-- Phase 2 foundation added: a pure controller keeps mood and activity orthogonal, validates state values, rejects duplicate event IDs, and maps verified `session.execution.*`, `session.tool.*`, and `session.idle` events. The plugin subscribes through the documented `Server.OnEvent("session.")` signal, filters by the currently routed session ID, and resets on `Sessions.RoutedChanged` to prevent cross-session reactions.
-- Added `script/test-companion-controller.mjs`; local Node execution passed all state-transition checks and `node --check` passed for the controller module. The controller is integrated for event state, but the renderer still displays the single shipped idle portrait until additional approved expression frames and the sprite player land.
-- Source verification: event names and payload session IDs were checked against the repository's generated client event types; `Server.OnEvent`, `Sessions.RoutedChanged`, and `Timeline.Changed` are documented plugin contract APIs. This is not a live desktop verification.
-
-
-## GitHub automation expansion
-
-**Second automation milestone implemented on `dev`.**
-
-- Added `.github/workflows/release-notes.yml`: SemVer-style version tags create GitHub Releases with generated notes; manual dispatch supports existing tags. It refuses to overwrite an existing release and does not build or publish binaries.
-- Added `.github/workflows/development-health.yml`: weekly/on-demand read-only health report in the Actions job summary, covering recent workflow outcomes, open and stale PRs, Dependabot PRs, and stale issues.
-- Added `.github/workflows/pr-review-assistant.yml`: metadata/path-based checklist comment for implementation tests, docs, STT, companion, workflow security, sensitive paths, and lockfiles. It does not check out PR code, approve, merge, or claim to be an AI code review.
-- Updated the automation guide and root README.
-- Release workflow guard was corrected to stop when a release already exists.
-- Validation is pending on GitHub Actions for the latest commit. No release was published and no PR was approved or merged by this automation.
-
-- Renderer integration advanced: the companion now reads the controller snapshot during render and displays a concise, state-derived status caption for thinking, working, completion, and mood reactions. Additional verified step/text/tool-input events now refine activity without incorrectly treating each tool success as turn completion. The character portrait itself remains a single idle frame; expression sprite playback is still outstanding.
-
-- Added a persisted `showStatus` companion setting (default on) and a dedicated command to toggle activity/mood captions. The setting uses the documented plugin `Store.Value` persistence contract; it does not alter session or STT settings.
-
-- Removed the old purple comet SVG as the character fallback. Cethiah's committed portrait is now the only character identity rendered; if the asset fails to load, the character area stays empty rather than silently substituting the unrelated legacy mascot. The speech balloon remains an independent SVG UI asset.
-- Hardened controller event deduplication with a bounded 64-ID window and clear-on-session-reset behavior; extended the test to verify a new session can accept a reused event ID after reset.
-- Event schema spot-check confirms `session.execution.started`, `session.step.started`, `session.step.first-token`, `session.text.started`, `session.tool.input.started`, `session.tool.called`, `session.tool.success`, `session.tool.failed`, execution terminal events, and `session.idle` are present in the generated server event inventory. Event filtering is by routed session ID.
-
-- Added the first two expression assets to the runtime: curious and happy/celebrating. The renderer selects these poses from mood/activity state and falls back to the required idle portrait if an expression fails to decode. These are pose changes, not yet frame-by-frame animation; blink/loop playback and additional states remain to implement.
-
-- Static inspection caught and fixed an initialization-order bug in the pose renderer before acceptance: the controller snapshot is now read before selecting an expression asset. The previous commit's CI was cancelled by rapid successive pushes, so the latest consolidated commit is being used to obtain a complete CI result.
-- Local controller regression checks passed after extending coverage for event-ID reuse across session reset. The exact native plugin build and live rendering remain unverified; the user will perform compositor/device acceptance after implementation is complete.
-
-- Added the annoyed expression pose and wired it into manifest validation and runtime selection. The expression set now includes idle, curious, happy, and annoyed. These are discrete poses; timed blinking and continuous animation are still not implemented.
-
-- Added shy and sleepy expression assets and wired them into the manifest and pose selector. The integrated pose set now covers idle, curious, happy, annoyed, shy, and sleepy. Pose assets remain single-frame illustrations; actual blink loops and frame-timed animation remain outstanding.
-
-- Added a configurable autonomous idle behavior: after `session.idle`, Cethiah can enter the sleepy/resting pose after 90 seconds, provided no newer event or user interaction changes the controller revision. The behavior is persisted in plugin settings and can be toggled with the companion idle-behavior command. The idle timer is cancelled on new session events, route changes, setting changes, and window close.
-- Character interaction is now available even when no assistant reply is present; clicking Cethiah triggers a brief shy pose that yields immediately to newer session state.
-
-- Lifecycle hardening: click-reaction timers are now tracked and cancelled on a newer server event, session route change, or window close. Autonomous idle scheduling is only armed while the companion window is open, and its timer is cancelled on close. Removed stale documentation that implied the old comet SVG was still the fallback.
-
-- CI coverage expanded: `script/cethiah-preflight.sh` now runs both `script/validate-companion-assets.mjs` and `script/test-companion-controller.mjs` before the existing Core checks. This turns the character identity/asset contract and deterministic mood/activity state machine into regular CI gates rather than one-off local checks.
-
-- Added a timed blink pose: while the companion window is open and Cethiah is neutral-idle or resting, a short eye-close pose is shown periodically. Blink scheduling pauses during active moods/activities and is cancelled on session changes or window close. This is the first timed animation behavior; broader multi-frame motion remains outstanding.
-
-
-## Companion Phase 2 — lifecycle and settings hardening
-
-- Fixed blink scheduling on companion open and routed-session changes. The scheduler now suspends instead of repeatedly waking while Cethiah is in an active/non-idle state; idle transitions, route changes, and the end of a click reaction re-arm it.
-- Character interaction now cancels any pending blink before applying the shy reaction, preventing a blink pose from overriding a user interaction.
-- Added native Settings › Plugins switches for activity captions and autonomous sleepy-idle behavior. Changes persist through the existing Store settings and update the open companion immediately. The existing command toggles remain available.
-- Corrected stale plugin metadata that still described the removed comet mascot.
-- Verified the plugin API contract for Images.Load/Images.State, ctx.AddSetting, ui.settingsRow, ui.switch, Windows.IsOpen, and cooperative task scheduling before using these APIs. The image service supports GIF/APNG decoding, but the currently committed character states are still separate static WebP poses; no multi-frame character animation is claimed.
-- CI at the time of this milestone: Core preflight, TUI companion regression, and desktop architecture guardrails passed on the latest companion commit. Desktop Rust build checks were still running; see the Actions run before treating the entire pipeline as green.
-- Remaining Phase 2 work: add reviewed multi-frame source artwork and runtime playback, broaden deterministic lifecycle tests, and verify the packaged plugin in the Linux desktop app. STT behavior is outside this companion change.
-
-- Follow-up hardening: mood-only character clicks no longer force the controller activity to idle. Persisted settings are normalized when upgrading from older stored settings, and both the native settings switch and palette command now share the same autonomous-idle scheduling behavior. Manifest fallback policy is explicitly validated as omit-character to prevent mascot substitution.
-
-
-## Companion Phase 2 — manifest-driven sprite playback
-
-- Added a pure sprite player with deterministic frame timing, looping and one-shot sequences, interruption, pause/resume, reset, and disposal. It accepts scheduler functions so timing and cancellation can be regression-tested without desktop mocks.
-- Integrated the player with the character manifest. The idle asset loads first; other pose sequences are lazy-loaded and cached on first use. Pose selection continues to derive from the independent mood/activity controller, with optional states falling back to the required idle portrait.
-- Frame playback is paused while the companion window is closed and restarted on open. New session events, route changes, click reactions, and autonomous state transitions interrupt the previous pose sequence.
-- Added the sprite-player regression test to the automated preflight. Corrected the mood-only controller regression assertion to check activity preservation while the controller is actually in the working state.
-- Important limitation: all currently committed character pose assets are single-frame WebP images. The playback engine is ready for multi-frame manifest entries, but visible breathing/continuous motion still requires reviewed multi-frame artwork. Native desktop rendering remains unverified.
-
-
-## Companion Phase 2 — sprite scheduler race hardening
-
-- The first complete CI run after fixing the preflight executable bit passed all four jobs on `16365fec`: Core preflight, TUI companion regression, desktop architecture guardrails, and desktop Rust build checks.
-- Source review found a cancellation race in the sprite player: a stale callback delivered after cancellation could clear the timer handle belonging to a newer animation generation. The callback now checks its generation before touching the active handle.
-- Expanded the pure sprite-player regression to cover stale callback delivery, cancellation of the newer timer, empty sequences, single-frame sequences, invalid FPS fallback, and invalid scheduler dependencies.
-- This change is submitted for CI verification; native Linux animation/rendering remains pending because the committed artwork is still single-frame.
-
-
-## Companion Phase 3 — reduced-motion preference
-
-- Added a persistent native Settings › Plugins control for reduced motion.
-- When enabled, the renderer uses a single still frame, disables timed blinking, and suspends autonomous sleepy-idle scheduling. Turning it off restores normal scheduling without changing the current mood/activity state.
-- The setting is backward-compatible with existing stored preferences and defaults to off.
-- The change is awaiting CI. Multi-frame artwork and live native Linux acceptance remain open.
-
-
-## Companion Phase 3 — reduced-motion callback race closure
-
-- Hardened the delayed blink callback to re-check reduced-motion state at execution time, not only when scheduling. A callback already queued as the setting changes can no longer start a blink.
-- Hardened the autonomous-idle callback to re-check reduced-motion, autonomous-behavior preference, window visibility, controller revision, and idle activity immediately before applying the sleepy state.
-- This closes the time-of-check/time-of-use gap left by cancelling pending handles alone; cancellation is best-effort, so callbacks must independently validate current state.
-- CI verification is pending for this change. Native desktop behavior and packaged asset rendering remain unverified.
+- Character identity is locked to an original Cethiah inspired by Kaguya Shinomiya: morena/tan Filipina complexion, predominantly black hair with visible restrained blonde highlights, crimson eyes, and the red-accented dark uniform. The asset validator enforces the identity brief, safe paths, required idle frame, and referenced-file existence.
+- The manifest-driven sprite player supports looping and one-shot sequences, interruption, pause/resume, reset, disposal, and stale-callback rejection. Its pure regression suite covers timing, looping, interruption, cancellation races, empty/single-frame sequences, invalid FPS, and scheduler validation.
+- The plugin lazily loads manifest frames, reuses image handles, derives poses from independent mood/activity state, and suspends playback while the window is closed. Session events are filtered to the routed session and route changes reset state.
+- Persistent settings currently cover activity captions, autonomous sleepy-idle behavior, and reduced motion. Reduced motion uses a still frame and prevents blink/autonomous callbacks from reactivating after the preference changes.
+- Latest lifecycle source review found that opening the companion or changing routed sessions reset activity without re-arming autonomous idle. The scheduler is now re-armed after both transitions and remains guarded by visibility, preference, reduced-motion, and idle-state checks. CI verification for this follow-up is pending.
+- The renderer contract exposes image-node scale/rotation/origin/offset transforms, but no verified skeletal rig API. Rigging remains an optional experiment and is deferred until layered source art and native packaging/performance can be validated.
+- Native Linux rendering, packaged asset resolution, real session-switch reactions, compositor behavior, CPU/memory impact, and STT non-regression still require acceptance evidence. CI does not prove those runtime behaviors.
+- Next gates: complete the current CI run; integrate approved multi-frame idle/blink artwork; refine settings and personality; then run the documented native acceptance checklist. Do not mark any phase complete until its exit criteria are met.
