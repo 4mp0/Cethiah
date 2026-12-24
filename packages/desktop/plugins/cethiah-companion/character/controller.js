@@ -5,6 +5,10 @@ const ACTIVITIES = Object.freeze(["idle", "listening", "thinking", "working", "c
 
 const EVENT_TRANSITIONS = Object.freeze({
   "session.execution.started": { mood: "curious", activity: "thinking" },
+  "session.step.started": { mood: null, activity: "thinking" },
+  "session.step.first-token": { mood: "curious", activity: "thinking" },
+  "session.text.started": { mood: null, activity: "thinking" },
+  "session.tool.input.started": { mood: "curious", activity: "working" },
   "session.tool.called": { mood: null, activity: "working" },
   "session.tool.success": { mood: null, activity: "working" },
   "session.tool.failed": { mood: "concerned", activity: "working" },
