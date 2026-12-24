@@ -106,7 +106,7 @@ not a claimed pass.
 
 ## Current milestone
 
-**Phase 2 in progress — native Linux capture and Whisper process reliability. Phase 1 is complete.**
+**Phase 3 in progress — transcript quality and safe delivery. Phases 1 and 2 code verification are complete; live microphone acceptance remains pending.**
 
 The last verified `dev` head before this plan was
 `8f9f8cc16b9cb5a146f81ff7aa24c640e53cac39`. The separate
@@ -121,6 +121,13 @@ merged wholesale. Relevant fixes will be reviewed and ported deliberately.
 - TUI fixture tests cover unsupported browser behavior, natural end, and permission/runtime error feedback.
 - CI passed all three jobs: Core preflight, TUI companion regression (4 tests / 21 assertions), and desktop architecture guardrails. [Run #51494419681](https://github.com/4mp0/cethiah/actions/runs/51494419681).
 - Phase 1 exit criteria are met. This does not certify native Linux microphone capture or Whisper transcription.
+
+### Completed milestone: Phase 2
+
+- Native Whisper transcription now receives a recording-length-aware timeout: 30 seconds plus 1.5 seconds per recorded second, capped at 120 seconds. The machine timeout and worker deadline are aligned so the UI does not cancel the worker prematurely.
+- Added a Linux CI job that runs `cargo check --locked -p opencode-feature-dictation` using the pinned Rust toolchain and desktop system dependencies.
+- CI run #51494896972 passed all four jobs: Core preflight, TUI companion regression, native dictation Rust build, and desktop architecture guardrails.
+- This is code/build verification only. Real PipeWire capture, real Whisper transcription, and live desktop acceptance remain pending.
 
 ### Baseline evidence
 

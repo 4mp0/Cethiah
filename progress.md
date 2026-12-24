@@ -9,6 +9,7 @@ and phase exit criteria are in [docs/stabilization/README.md](docs/stabilization
 
 - Work targets `dev`; `main` is intentionally untouched.
 - Native Linux Whisper dictation is distinct from browser Web Speech recognition.
+- Phase 2 made the native Whisper timeout recording-length-aware (30 seconds plus 1.5 seconds per audio second, capped at 120 seconds). The Linux `cargo check -p opencode-feature-dictation` passed.
 - Desktop live microphone capture, live Whisper output, and a live spoken
   assistant exchange remain unverified.
 - The separate `cethiah-repair` branch has nine commits beyond the previous
