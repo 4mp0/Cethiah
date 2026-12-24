@@ -166,7 +166,7 @@ merged wholesale. Relevant fixes will be reviewed and ported deliberately.
 
 ## Latest acceptance update — 2026-12-24
 
-- PR #15's resolved offline transcription helper passed all four jobs in CI run #51526212943, including the native Rust dictation feature check. This closes the compile/build gate for that branch only; live microphone and transcript-delivery acceptance remain pending.
+- An earlier PR #15 revision passed all four jobs in CI run #51526212943. The current clean PR #15 head is being checked in run #51530025224; its native Rust feature check remains in progress. Live microphone and transcript-delivery acceptance remain pending.
 - The companion PR branch also carried the old conflict block because it was branched from dev; the branch has now been updated with the same conflict-free helper. The first companion CI run failed before that correction; a fresh run is required to verify the corrected branch.
 - Do not close Phase 3 until real editor delivery, caret/selection preservation, no automatic submission, silence/noise, stale editor/session cancellation, and cancellation during inference are verified in the native application.
 
@@ -178,12 +178,12 @@ An attempted inline Rust test module was removed after the desktop architecture 
 
 ## Latest source correction — 2026-12-24
 
-The attempted inline unit-test module was removed because `packages/desktop/AGENTS.md` explicitly prohibits automated tests in this workspace. No exception or test harness was introduced. The clean STT source revision is being checked in run #51530025224; native microphone/editor behavior remains a live acceptance requirement.
+The attempted inline unit-test module was removed because `packages/desktop/AGENTS.md` explicitly prohibits automated tests in this workspace. No exception or test harness was introduced. The clean STT source revision is being checked in run #51530025224; its native Rust feature job is still running. Native microphone/editor behavior remains a live acceptance requirement.
 
 
 ## Clean-source acceptance update — 2026-12-24
 
-- PR #15 clean source revision passed Core preflight, TUI companion regression, and desktop architecture guardrails in CI run [#51530025224](https://github.com/4mp0/cethiah/actions/runs/51530025224). Its native Rust dictation feature check was still running at the latest poll; do not claim the build gate complete until that job succeeds.
+- PR #15 clean source revision passed Core preflight, TUI companion regression, and desktop architecture guardrails in CI run [#51530025224](https://github.com/4mp0/cethiah/actions/runs/51530025224). Its native Rust dictation feature check remains in progress; do not claim the build gate complete until that job succeeds.
 - PR #17's native Rust check ran against base `dev`, which still contains the unresolved conflict block. The clean transcription helper is isolated on PR #15 and also carried by PR #16; docs CI must be rerun after the base is corrected.
 - Desktop workspace tests remain prohibited by `packages/desktop/AGENTS.md`. No inline tests, mocks, or guardrail exceptions were retained.
 - Live microphone capture, Whisper inference, editor insertion/caret preservation, stale-editor cancellation, and no-auto-submit acceptance remain pending.
