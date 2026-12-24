@@ -5,9 +5,9 @@ Read [the downstream guide](CETHIAH.md) before developing or syncing upstream.
 
 ## Cethiah stabilization
 
-**Current milestone:** Phase 1 implementation complete; CI validation is running.
-This phase hardens browser Web Speech recognition lifecycle in Core/TUI; native
-Linux Whisper dictation remains a separate subsequent phase.
+**Current milestone:** Phase 1 complete — browser speech lifecycle stabilized
+and CI verified. Phase 2 (native Linux capture and Whisper process reliability)
+is now active.
 
 The active stabilization plan, phase exit criteria, and validation evidence are
 tracked in [the stabilization README](docs/stabilization/README.md) and

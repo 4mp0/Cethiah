@@ -106,19 +106,21 @@ not a claimed pass.
 
 ## Current milestone
 
-**Phase 1 implementation complete; CI validation is running.**
+**Phase 2 in progress — native Linux capture and Whisper process reliability. Phase 1 is complete.**
 
 The last verified `dev` head before this plan was
 `8f9f8cc16b9cb5a146f81ff7aa24c640e53cac39`. The separate
 `cethiah-repair` branch contains nine additional commits and is not being
 merged wholesale. Relevant fixes will be reviewed and ported deliberately.
 
-### Phase 1 implementation evidence
+### Completed milestone: Phase 1
 
 - Core browser speech adapter now uses typed Web Speech interfaces, rejects unsupported or duplicate starts, surfaces start/runtime/stop errors, and resets on natural recognition end.
 - Core regression tests cover unsupported browsers, transcript forwarding, configuration, start failures, runtime errors, stop failures, and restart after end.
 - TUI companion now derives listening state from accepted start and the recognition end callback; it does not offer a premature restart while a failed recognition session is still ending.
 - TUI fixture tests cover unsupported browser behavior, natural end, and permission/runtime error feedback.
+- CI passed all three jobs: Core preflight, TUI companion regression (4 tests / 21 assertions), and desktop architecture guardrails. [Run #51494419681](https://github.com/4mp0/cethiah/actions/runs/51494419681).
+- Phase 1 exit criteria are met. This does not certify native Linux microphone capture or Whisper transcription.
 
 ### Baseline evidence
 
