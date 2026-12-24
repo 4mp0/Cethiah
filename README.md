@@ -3,6 +3,21 @@
 Private derivative of [OpenCode v2.6.6](https://github.com/anomalyco/opencode/releases/tag/v2.6.6).
 Read [the downstream guide](CETHIAH.md) before developing or syncing upstream.
 
+## GitHub development automation
+
+The repository's [GitHub automation guide](docs/development/GITHUB_AUTOMATION.md)
+documents the development workflows:
+
+- CI runs on pushes and pull requests targeting `dev`, with a weekly scheduled
+  verification run and manual dispatch.
+- Pull requests receive existing `bug`, `enhancement`, or `documentation`
+  labels based on their title and changed paths.
+- Dependabot checks JavaScript, Rust, and GitHub Actions dependencies weekly.
+- Dependency updates are grouped where safe; all PRs still require CI and review.
+
+All active development automation targets `dev`. The `main` branch remains
+untouched.
+
 ## Cethiah stabilization
 
 **Current milestone:** Phase 3 active — transcript quality and safe delivery.
@@ -95,8 +110,8 @@ OpenCode is also available as a desktop application. Download it from [opencode.
 | --------------------- | ---------------------------------- |
 | macOS (Apple Silicon) | `opencode-desktop-mac-arm64.dmg`   |
 | macOS (Intel)         | `opencode-desktop-mac-x64.dmg`     |
-| Windows               | `opencode-desktop-win-x64.exe`     |
-| Linux                 | `.deb`, `.rpm`, or `.AppImage`     |
+| Windows               | `opencode-desktop-win-x64.exe`    |
+| Linux                 | `.deb`, `.rpm`, or `.AppImage`   |
 
 ```bash
 # macOS (Homebrew)
