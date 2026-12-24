@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "character": {
+    "id": "cethiah",
+    "displayName": "Cethiah",
+    "visualBrief": {
+      "primaryReference": "Kaguya Shinomiya from Kaguya-sama: Love Is War",
+      "originalCharacter": true,
+      "complexion": "morena/tan Filipina",
+      "hair": {
+        "base": "black",
+        "accent": "blonde",
+        "balance": "predominantly black with restrained, clearly visible blonde highlights"
+      },
+      "consistency": "Preserve the same face, proportions, hair arrangement, complexion, eye design, outfit, and accessories across all assets and animation states."
+    },
+    "assetPolicy": {
+      "background": "transparent",
+      "preferredFormats": ["webp", "png"],
+      "fallback": "static-placeholder",
+      "noUnapprovedIdentityDrift": true
+    }
+  },
+  "renderer": {
+    "mode": "hybrid",
+    "spriteRendererRequired": true,
+    "rigRendererOptional": true,
+    "rigRendererGate": "Do not enable until the current Rune/plugin rendering contract, Linux packaging, licensing, and performance have been validated.",
+    "defaultState": "idle"
+  },
+  "states": {
+    "idle": { "kind": "sprite", "loop": true, "fps": 8, "frames": [], "required": true },
+    "blink": { "kind": "sprite", "loop": false, "fps": 12, "frames": [], "required": false },
+    "greeting": { "kind": "sprite", "loop": false, "fps": 10, "frames": [], "required": false },
+    "happy": { "kind": "sprite", "loop": false, "fps": 10, "frames": [], "required": false },
+    "annoyed": { "kind": "sprite", "loop": false, "fps": 8, "frames": [], "required": false },
+    "curious": { "kind": "sprite", "loop": false, "fps": 8, "frames": [], "required": false },
+    "sleepy": { "kind": "sprite", "loop": true, "fps": 6, "frames": [], "required": false },
+    "thinking": { "kind": "sprite", "loop": true, "fps": 8, "frames": [], "required": false },
+    "working": { "kind": "sprite", "loop": true, "fps": 8, "frames": [], "required": false },
+    "concerned": { "kind": "sprite", "loop": false, "fps": 8, "frames": [], "required": false },
+    "celebrating": { "kind": "sprite", "loop": false, "fps": 12, "frames": [], "required": false }
+  },
+  "rig": {
+    "enabled": false,
+    "layers": ["body", "hair-back", "clothing", "face", "eyes", "eyelids", "mouth", "hair-front", "accessories"],
+    "parameters": ["head-rotation-x", "head-rotation-y", "eye-look-x", "eye-look-y", "blink", "mouth-open", "hair-sway"],
+    "fallback": "sprite"
+  }
+}
