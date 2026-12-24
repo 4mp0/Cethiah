@@ -93,7 +93,7 @@ const layer = Layer.effect(
     const kv = yield* KV.Service
     const decodeResults = Schema.decodeUnknownEffect(Schema.Array(Result))
     const cooldowns = new Map<ID, { until: number; error: RequestError }>()
-    const preferred = new Map<Session.ID | undefined, { provider?: ID }>()
+    const preferred = new Map<Session.ID | undefined, { provider?: ID; selection?: Selection }>()
     yield* Effect.addFinalizer(() => Effect.sync(() => preferred.clear()))
     yield* bus.subscribe([SessionEvent.Deleted, SessionEvent.Moved]).pipe(
       Stream.runForEach((event) =>
@@ -189,20 +189,27 @@ const layer = Layer.effect(
       }),
       query: Effect.fn("WebSearch.query")(function* (input, options) {
         const choice = input.providerID ? undefined : yield* selection()
+        const automatic = input.providerID === undefined && choice !== false
         let provider = input.providerID
           ? yield* requireProvider(state.get().providers, input.providerID)
           : yield* defaultProvider(choice)
         if (!provider) return yield* new ProviderRequiredError()
         // Keep the cell for this query so deletion/movement cannot reinsert an in-flight session's entry.
         const affinity = preferred.get(options?.sessionID) ?? { provider: undefined }
-        if (choice === "random") {
+        if (automatic) {
+          if (affinity.selection !== choice) {
+            affinity.provider = undefined
+            affinity.selection = choice
+          }
           preferred.set(options?.sessionID, affinity)
-          provider = randomProvider(yield* Clock.currentTimeMillis, affinity) ?? provider
+          if (choice === "random") provider = randomProvider(yield* Clock.currentTimeMillis, affinity) ?? provider
+          else if (affinity.provider === undefined) affinity.provider = provider.id
+          else provider = randomProvider(yield* Clock.currentTimeMillis, affinity) ?? provider
         }
         const attempted = new Set<ID>()
         while (true) {
           if (options?.onProvider) yield* options.onProvider({ id: provider.id, name: provider.name })
-          let cooldown = choice === "random" ? cooldowns.get(provider.id) : undefined
+          let cooldown = automatic ? cooldowns.get(provider.id) : undefined
           if (!cooldown || cooldown.until <= (yield* Clock.currentTimeMillis)) {
             attempted.add(provider.id)
             const result = yield* provider
@@ -212,7 +219,7 @@ const layer = Layer.effect(
             const cause = result.failure
             const error = new RequestError({ providerID: provider.id, cause })
             const now = yield* Clock.currentTimeMillis
-            const until = choice === "random" ? failoverUntil(cause, now) : undefined
+            const until = automatic ? failoverUntil(cause, now) : undefined
             if (until === undefined) return yield* error
             cooldown = { until, error }
             cooldowns.set(provider.id, cooldown)
@@ -228,7 +235,7 @@ const layer = Layer.effect(
 const QUOTA_COOLDOWN = 15 * 60_000
 const TRANSIENT_COOLDOWN = 60_000
 
-// Rate limits, used-up quotas and provider-reported errors all move a random search to another provider. The session
+// Rate limits, used-up quotas and provider-reported errors move automatic searches to another provider. The session
 // then keeps the new provider; auth failures (401/403) stay visible instead.
 function failoverUntil(cause: unknown, now: number) {
   if (Schema.is(WebSearchMcp.ToolError)(cause)) return now + QUOTA_COOLDOWN
