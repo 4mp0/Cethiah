@@ -154,3 +154,11 @@ merged wholesale. Relevant fixes will be reviewed and ported deliberately.
 - A prior CI run on the repair branch passed Core preflight, TUI regression, and
   desktop architecture guardrails. That does not validate the current `dev`
   head.
+
+
+## Phase 3 follow-up — 2026-12-24
+
+- Resolved an unresolved merge-conflict block in the native offline transcription helper on branch `fix/stt-merge-conflict`, commit `0bc62e452dc92b89a9a8773ab605978820ffc8f7`; see [PR #15](https://github.com/4mp0/cethiah/pull/15).
+- The shared helper now accepts an optional deadline. Full transcription uses the configurable worker watchdog (including the documented zero-to-disable behavior); partial transcription retains its short bounded deadline. Cancellation remains independent.
+- CI run [#51526212943](https://github.com/4mp0/cethiah/actions/runs/51526212943): Core preflight, TUI regression, and desktop architecture guardrails passed; the native Rust dictation build was still running when recorded. No build pass is claimed yet.
+- Phase 3 exit criteria remain open: verify transcript cleanup and validation, correct editor/draft insertion, caret and selection preservation, no automatic submission, stale editor/session cancellation, silence/noise handling, and cancellation during inference. Live microphone and Whisper acceptance remain pending.
