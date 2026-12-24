@@ -102,6 +102,8 @@ module.exports = plugin.defineWindow((ctx) => {
         frameless: true,
         transparent: true,
         onClose: () => {
+            if (idleTask) task.cancel(idleTask);
+            idleTask = null;
             expireAfterReading(null);
             preview = { mode: "new", since: Date.now() };
         },
