@@ -100,3 +100,5 @@ and phase exit criteria are in [docs/stabilization/README.md](docs/stabilization
 - Validation is pending on GitHub Actions for the latest commit. No release was published and no PR was approved or merged by this automation.
 
 - Renderer integration advanced: the companion now reads the controller snapshot during render and displays a concise, state-derived status caption for thinking, working, completion, and mood reactions. Additional verified step/text/tool-input events now refine activity without incorrectly treating each tool success as turn completion. The character portrait itself remains a single idle frame; expression sprite playback is still outstanding.
+
+- Added a persisted `showStatus` companion setting (default on) and a dedicated command to toggle activity/mood captions. The setting uses the documented plugin `Store.Value` persistence contract; it does not alter session or STT settings.
