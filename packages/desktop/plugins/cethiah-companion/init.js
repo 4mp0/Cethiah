@@ -34,6 +34,8 @@ module.exports = plugin.defineWindow((ctx) => {
     const Sessions = ctx.GetService("Sessions");
     const Store = ctx.GetService("Store");
     const settings = Store.Value("companion.settings", { showStatus: true, autonomousBehavior: true });
+    const storedSettings = settings.Get() || {};
+    settings.Set({ ...storedSettings, showStatus: storedSettings.showStatus !== false, autonomousBehavior: storedSettings.autonomousBehavior !== false });
     let idleTask = null;
     let reactionTask = null;
     let blinkTask = null;
@@ -163,7 +165,7 @@ module.exports = plugin.defineWindow((ctx) => {
                     if (blinkTask) task.cancel(blinkTask);
                     blinkTask = null;
                     isBlinking = false;
-                    characterController.set({ mood: "shy", activity: "idle" });
+                    characterController.set({ mood: "shy" });
                     if (reactionTask) task.cancel(reactionTask);
                     const reactionRevision = characterController.snapshot().revision;
                     reactionTask = task.delay(1.8, () => {
@@ -173,6 +175,7 @@ module.exports = plugin.defineWindow((ctx) => {
                         characterController.set({ mood: "neutral" });
                         surface.Refresh();
                         scheduleBlink(1.5);
+                        scheduleAutonomousIdle();
                     });
                     surface.Refresh();
                 };
@@ -225,6 +228,21 @@ module.exports = plugin.defineWindow((ctx) => {
         });
     }
 
+    function scheduleAutonomousIdle() {
+        if (idleTask) task.cancel(idleTask);
+        idleTask = null;
+        if (!settings.Get().autonomousBehavior || !Windows.IsOpen(WINDOW_ID)) return;
+        const idleRevision = characterController.snapshot().revision;
+        if (characterController.snapshot().activity !== "idle") return;
+        idleTask = task.delay(90, () => {
+            idleTask = null;
+            const current = characterController.snapshot();
+            if (current.revision !== idleRevision || current.activity !== "idle") return;
+            characterController.set({ mood: "sleepy", activity: "resting" });
+            surface.Refresh();
+        });
+    }
+
     // Translate documented server events for the currently routed session.
     // Tool completion does not end assistant activity; execution-level events do.
     function routedSessionId() {
@@ -243,16 +261,7 @@ module.exports = plugin.defineWindow((ctx) => {
         blinkTask = null;
         isBlinking = false;
         const changed = characterController.applyServerEvent(event);
-        if (event.type === "session.idle" && settings.Get().autonomousBehavior && Windows.IsOpen(WINDOW_ID)) {
-            const idleRevision = characterController.snapshot().revision;
-            idleTask = task.delay(90, () => {
-                idleTask = null;
-                const current = characterController.snapshot();
-                if (current.revision !== idleRevision || current.activity !== "idle") return;
-                characterController.set({ mood: "sleepy", activity: "resting" });
-                surface.Refresh();
-            });
-        }
+        if (event.type === "session.idle") scheduleAutonomousIdle();
         const current = characterController.snapshot();
         if (current.activity === "idle" || current.activity === "resting") scheduleBlink(4.5);
         if (changed) surface.Refresh();
@@ -300,21 +309,13 @@ module.exports = plugin.defineWindow((ctx) => {
                 checked: !!settings.Get().autonomousBehavior,
                 onChange: (event) => {
                     const current = settings.Get();
-                    const enabled = !!event.checked;
-                    settings.Set({ ...current, autonomousBehavior: enabled });
-                    if (idleTask) task.cancel(idleTask);
-                    idleTask = null;
-                    surface.Refresh();
-                    if (enabled && Windows.IsOpen(WINDOW_ID) && characterController.snapshot().activity === "idle") {
-                        const idleRevision = characterController.snapshot().revision;
-                        idleTask = task.delay(90, () => {
-                            idleTask = null;
-                            const latest = characterController.snapshot();
-                            if (latest.revision !== idleRevision || latest.activity !== "idle") return;
-                            characterController.set({ mood: "sleepy", activity: "resting" });
-                            surface.Refresh();
-                        });
+                    settings.Set({ ...current, autonomousBehavior: !!event.checked });
+                    if (event.checked) scheduleAutonomousIdle();
+                    else {
+                        if (idleTask) task.cancel(idleTask);
+                        idleTask = null;
                     }
+                    surface.Refresh();
                 },
             }),
         ),
@@ -328,10 +329,13 @@ module.exports = plugin.defineWindow((ctx) => {
         group: "Cethiah",
         section: "general",
         run: () => {
-            const current = settings.Get();
-            settings.Set({ ...current, autonomousBehavior: !current.autonomousBehavior });
-            if (idleTask) task.cancel(idleTask);
-            idleTask = null;
+            const enabled = !settings.Get().autonomousBehavior;
+            settings.Set({ ...settings.Get(), autonomousBehavior: enabled });
+            if (enabled) scheduleAutonomousIdle();
+            else {
+                if (idleTask) task.cancel(idleTask);
+                idleTask = null;
+            }
             surface.Refresh();
             return null;
         },

@@ -20,7 +20,7 @@
         "webp",
         "png"
       ],
-      "fallback": "static-placeholder",
+      "fallback": "omit-character",
       "noUnapprovedIdentityDrift": true,
       "assetProvenance": "AI-generated original Cethiah concept artwork, reviewed against the character brief."
     }

@@ -16,6 +16,8 @@ assert.equal(c.applyServerEvent({ id: "e3", type: "session.execution.succeeded",
 assert.deepEqual([c.snapshot().mood, c.snapshot().activity], ["happy", "celebrating"]);
 assert.equal(c.set({ mood: "bogus" }), false);
 assert.equal(c.set({ activity: "bogus" }), false);
+assert.equal(c.set({ mood: "shy" }), true);
+assert.equal(c.snapshot().activity, "working", "mood-only reactions must preserve current activity");
 assert.equal(c.reset(), true);
 assert.deepEqual([c.snapshot().mood, c.snapshot().activity], ["neutral", "idle"]);
 assert.equal(c.applyServerEvent({ id: "e1", type: "session.execution.started", data: { sessionID: "s2" } }), true);

@@ -29,6 +29,9 @@ if (visual?.hair?.base !== "black" || visual?.hair?.accent !== "blonde") {
   fail("hair must be predominantly black with blonde accents");
 }
 if (manifest.renderer?.mode !== "hybrid") fail("renderer.mode must remain hybrid");
+if (manifest.character?.assetPolicy?.fallback !== "omit-character") {
+  fail("assetPolicy.fallback must omit the character instead of substituting an unrelated mascot");
+}
 
 const states = manifest.states ?? {};
 if (!Array.isArray(states.idle?.frames) || states.idle.frames.length === 0) {
