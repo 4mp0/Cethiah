@@ -1,6 +1,6 @@
 # Cethiah Companion v2 — Character and Implementation Plan
 
-**Status:** Phase 0 audit complete. Phase 1 asset contract and baseline assets are implemented and CI-validated; packaged native rendering acceptance is pending. Phase 2 sprite runtime is integrated, but reviewed multi-frame artwork is still outstanding. Phase 3 mood/activity, autonomous behavior, reduced-motion, and persistent character-scale controls are implemented; intensity and remaining customization controls are outstanding. Phase 4 event adapters are integrated; native event acceptance is pending. Phase 5 rigging is deferred pending layered source artwork. Phase 6 final settings, optimization, and acceptance remain open.  
+**Status:** Phase 0 audit complete. Phase 1 asset contract and baseline assets are implemented and CI-validated; packaged native rendering acceptance is pending. Phase 2 sprite runtime is integrated. PR #16 adds a three-frame blink transition from existing idle/blink assets and a persistent animation-intensity setting; CI and native acceptance are pending. Continuous idle/breathing motion remains outstanding because the repository has only one idle frame. Phase 3 mood/activity, autonomous behavior, reduced-motion, and persistent character-scale controls are implemented; PR #16 adds animation intensity. Phase 4 event adapters are integrated; native event acceptance is pending. Phase 5 rigging is deferred pending layered source artwork. Phase 6 final settings, optimization, and acceptance remain open.  
 **Target branch:** `dev`  
 **Architecture:** Integrated native desktop companion  
 **Animation approach:** Hybrid sprite animation + layered 2D rigging
@@ -157,3 +157,11 @@ The companion asset validator now inspects PNG/WebP headers instead of checking 
 ## CI verification checkpoint — 2026-12-24
 
 Commit `b4b18ab4773e06efaeeb705a1b9278c667b4f7c2` passed all four jobs in [Actions run #51516841125](https://github.com/4mp0/cethiah/actions/runs/51516841125): Core preflight (including PNG/WebP metadata parser tests and companion asset validation), TUI companion regression, desktop architecture guardrails, and Desktop Rust build checks (including the native dictation feature check). This verifies the checked-in code and CI gates only. Packaged native companion rendering, real session-event reactions, compositor behavior, resource use, multi-frame artwork, and STT hardware acceptance remain open.
+
+
+## Acceptance update — 2026-12-24
+
+- PR [#16](https://github.com/4mp0/cethiah/pull/16) adds a real three-frame blink transition by reusing the existing idle portrait as the open-eye frames and the existing blink expression as the closed-eye frame. Manifest FPS and frame count determine the sequence duration; the native animation-intensity setting scales both playback and completion timing.
+- The existing character art still does not contain multiple idle/breathing frames. Do not mark continuous idle animation complete or fabricate it by repeating identical images. New frames must be reviewed for identity consistency, alpha, canvas size, anchor, and packaged resolution.
+- Current persistent settings: captions, reduced motion, autonomous idle behavior, character scale; animation intensity is proposed in PR #16. Speech, sound, and arbitrary position controls remain deferred until supported native services and UX are verified.
+- Native packaged rendering, actual session-event reactions, session switching, close/reopen/tray lifecycle, CPU/memory measurements, and STT non-regression remain unverified. CI cannot replace these live acceptance checks.
