@@ -117,3 +117,8 @@ and phase exit criteria are in [docs/stabilization/README.md](docs/stabilization
 ## STT test coverage follow-up — 2026-12-24
 
 An attempted inline Rust regression module was rejected by the desktop architecture guardrail, which explicitly prohibits automated tests in this workspace. Those tests were removed; no test framework or guardrail exception was added. The implementation remains subject to the existing native build check, while behavior requiring a running desktop remains on the acceptance checklist.
+
+
+## Latest source correction — 2026-12-24
+
+The rejected inline Rust test module has been removed in accordance with `packages/desktop/AGENTS.md`; the architecture guardrail remains unchanged. The STT and companion branches now have clean source revisions in CI runs #51530025224 and #51530038113. The final companion UI-description revision is queued in run #51530165471. The companion also now reschedules the active blink completion timer if animation intensity changes mid-blink, preventing the pose duration from drifting from the selected setting. Results remain pending.
