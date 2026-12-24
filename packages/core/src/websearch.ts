@@ -226,15 +226,20 @@ const layer = Layer.effect(
 )
 
 const QUOTA_COOLDOWN = 15 * 60_000
+const TRANSIENT_COOLDOWN = 60_000
 
 // Rate limits, used-up quotas and provider-reported errors all move a random search to another provider. The session
 // then keeps the new provider; auth failures (401/403) stay visible instead.
 function failoverUntil(cause: unknown, now: number) {
   if (Schema.is(WebSearchMcp.ToolError)(cause)) return now + QUOTA_COOLDOWN
-  if (!HttpClientError.isHttpClientError(cause)) return
-  const status = cause.response?.status
-  if (status === 429) return now + cooldownMillis(cause.response?.headers["retry-after"], now)
-  if (status === 402 || status === 432) return now + QUOTA_COOLDOWN
+  if (HttpClientError.isHttpClientError(cause)) {
+    const status = cause.response?.status
+    if (status === 429) return now + cooldownMillis(cause.response?.headers["retry-after"], now)
+    if (status === 402 || status === 432) return now + QUOTA_COOLDOWN
+    if (status === 408 || status !== undefined && status >= 500) return now + TRANSIENT_COOLDOWN
+    return
+  }
+  if (cause instanceof Error && /request timed out$/i.test(cause.message)) return now + TRANSIENT_COOLDOWN
 }
 
 function cooldownMillis(value: string | undefined, now: number) {

@@ -191,6 +191,28 @@ describe("WebSearch", () => {
     }),
   )
 
+  it.effect("fails over on provider timeouts and server errors with random", () =>
+    Effect.gen(function* () {
+      const exa = yield* register("exa")
+      const parallel = yield* register("parallel")
+      const websearch = yield* WebSearch.Service
+      yield* websearch.select("random")
+      const first = yield* websearch.query({ query: "first" })
+      const timedOut = first.providerID === exa.providerID ? exa : parallel
+      const replacement = first.providerID === exa.providerID ? parallel : exa
+
+      timedOut.failure.cause = new Error("web_search_exa request timed out")
+      expect((yield* websearch.query({ query: "timeout" })).providerID).toBe(replacement.providerID)
+      timedOut.failure.cause = undefined
+      yield* TestClock.adjust("60 seconds")
+
+      replacement.failure.cause = TestWebSearch.httpError(503)
+      expect((yield* websearch.query({ query: "unavailable" })).providerID).toBe(timedOut.providerID)
+      expect(timedOut.calls).toEqual([{ query: "first" }, { query: "timeout" }, { query: "unavailable" }])
+      expect(replacement.calls).toEqual([{ query: "timeout" }, { query: "unavailable" }])
+    }),
+  )
+
   it.effect("reselects when a concurrent query cools down the provider while progress is pending", () =>
     Effect.gen(function* () {
       const exa = yield* register("exa")
@@ -295,7 +317,7 @@ describe("WebSearch", () => {
       const first = yield* websearch.query({ query: "first" })
       const provider = first.providerID === exa.providerID ? exa : parallel
       yield* Effect.forEach(
-        [TestWebSearch.httpError(401), TestWebSearch.httpError(500), new Error("timeout")],
+        [TestWebSearch.httpError(401), TestWebSearch.httpError(403), new Error("provider failure")],
         (cause) =>
           Effect.gen(function* () {
             provider.failure.cause = cause
