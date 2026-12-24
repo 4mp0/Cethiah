@@ -125,3 +125,8 @@ These pose changes are not a multi-frame sprite animation system. The host Image
 ## Current implementation update — 2026-12-24 (sprite playback)
 
 A manifest-driven lazy image loader and pure sprite player are now integrated. The player supports looping and one-shot sequences, frame timing from the manifest, interruption when a new pose takes priority, pause/resume when the companion window closes or opens, and disposal. The current packaged states still contain single-frame WebP assets, so this is a functioning playback engine awaiting multi-frame artwork—not a claim that breathing or continuous character motion is already visible.
+
+
+## Scheduler race review — 2026-12-24
+
+The first complete CI run on commit `16365fec` passed all four jobs. A follow-up source review identified and corrected a timer-handle race: a callback from a cancelled animation generation must return before clearing the current generation's handle. Regression coverage now exercises stale callback delivery, current-handle cancellation, empty/single-frame sequences, invalid FPS fallback, and invalid scheduler dependencies. The follow-up is awaiting its own CI run. Multi-frame art and native Linux acceptance remain open.

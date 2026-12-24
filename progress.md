@@ -146,3 +146,11 @@ and phase exit criteria are in [docs/stabilization/README.md](docs/stabilization
 - Frame playback is paused while the companion window is closed and restarted on open. New session events, route changes, click reactions, and autonomous state transitions interrupt the previous pose sequence.
 - Added the sprite-player regression test to the automated preflight. Corrected the mood-only controller regression assertion to check activity preservation while the controller is actually in the working state.
 - Important limitation: all currently committed character pose assets are single-frame WebP images. The playback engine is ready for multi-frame manifest entries, but visible breathing/continuous motion still requires reviewed multi-frame artwork. Native desktop rendering remains unverified.
+
+
+## Companion Phase 2 — sprite scheduler race hardening
+
+- The first complete CI run after fixing the preflight executable bit passed all four jobs on `16365fec`: Core preflight, TUI companion regression, desktop architecture guardrails, and desktop Rust build checks.
+- Source review found a cancellation race in the sprite player: a stale callback delivered after cancellation could clear the timer handle belonging to a newer animation generation. The callback now checks its generation before touching the active handle.
+- Expanded the pure sprite-player regression to cover stale callback delivery, cancellation of the newer timer, empty sequences, single-frame sequences, invalid FPS fallback, and invalid scheduler dependencies.
+- This change is submitted for CI verification; native Linux animation/rendering remains pending because the committed artwork is still single-frame.

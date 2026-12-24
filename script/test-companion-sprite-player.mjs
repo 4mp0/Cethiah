@@ -61,4 +61,25 @@ assert.deepEqual(shown.at(-1), ["blink-0", 0]);
 player.dispose();
 assert.equal(player.snapshot().frame, null);
 assert.equal(player.snapshot().playing, false);
-console.log("[companion-sprite-player] Playback, looping, interruption, pause/resume, and disposal checks passed.");
+
+// A scheduler can deliver a callback after cancellation. It must not erase
+// the newer sequence's active handle or prevent that handle being cancelled.
+state = player.play({ frames: ["stale-0", "stale-1"], fps: 4, loop: true });
+const stale = pending.at(-1);
+state = player.play({ frames: ["current-0", "current-1"], fps: 10, loop: true });
+const current = pending.at(-1);
+assert.equal(stale.cancelled, true);
+stale.callback();
+assert.equal(player.snapshot().frame, "current-0");
+player.pause();
+assert.equal(current.cancelled, true, "stale callbacks must not detach the current timer handle");
+assert.equal(player.snapshot().playing, false);
+
+// Empty and single-frame sequences are stable, non-playing states.
+state = player.play({ frames: [], fps: 0 });
+assert.deepEqual([state.frame, state.frameCount, state.playing], [null, 0, false]);
+state = player.play({ frames: ["still"], fps: -1 });
+assert.deepEqual([state.frame, state.frameCount, state.fps, state.playing], ["still", 1, 1, false]);
+assert.equal(player.resume().playing, false);
+assert.throws(() => createSpritePlayer({ schedule: null, cancel, onFrame() {} }), TypeError);
+console.log("[companion-sprite-player] Playback, stale callback rejection, empty/single-frame handling, looping, interruption, pause/resume, and disposal checks passed.");

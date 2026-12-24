@@ -31,8 +31,10 @@ function createSpritePlayer({ schedule, cancel, onFrame }) {
 
     function scheduleNext(token) {
         handle = schedule(1 / fps, () => {
-            handle = null;
+            // A cancelled callback may still be delivered by a scheduler race.
+            // Reject it before clearing the handle for the current generation.
             if (disposed || token !== generation || !playing) return;
+            handle = null;
             if (index + 1 < frames.length) index += 1;
             else if (loop) index = 0;
             else {
