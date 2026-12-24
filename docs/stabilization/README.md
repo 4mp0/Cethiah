@@ -162,3 +162,10 @@ merged wholesale. Relevant fixes will be reviewed and ported deliberately.
 - The shared helper now accepts an optional deadline. Full transcription uses the configurable worker watchdog (including the documented zero-to-disable behavior); partial transcription retains its short bounded deadline. Cancellation remains independent.
 - CI run [#51526212943](https://github.com/4mp0/cethiah/actions/runs/51526212943): Core preflight, TUI regression, and desktop architecture guardrails passed; the native Rust dictation build was still running when recorded. No build pass is claimed yet.
 - Phase 3 exit criteria remain open: verify transcript cleanup and validation, correct editor/draft insertion, caret and selection preservation, no automatic submission, stale editor/session cancellation, silence/noise handling, and cancellation during inference. Live microphone and Whisper acceptance remain pending.
+
+
+## Latest acceptance update — 2026-12-24
+
+- PR #15's resolved offline transcription helper passed all four jobs in CI run #51526212943, including the native Rust dictation feature check. This closes the compile/build gate for that branch only; live microphone and transcript-delivery acceptance remain pending.
+- The companion PR branch also carried the old conflict block because it was branched from dev; the branch has now been updated with the same conflict-free helper. The first companion CI run failed before that correction; a fresh run is required to verify the corrected branch.
+- Do not close Phase 3 until real editor delivery, caret/selection preservation, no automatic submission, silence/noise, stale editor/session cancellation, and cancellation during inference are verified in the native application.
