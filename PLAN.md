@@ -1,7 +1,7 @@
 # Cethiah assessment and implementation plan
 
-**Updated:** 2026-12-24  
-**Integration branch:** `dev`  
+**Updated:** 2026-12-24
+**Integration branch:** `dev`
 **Repository:** private `4mp0/cethiah`
 
 This file is the working roadmap for Cethiah. Keep it current as work lands;
@@ -42,16 +42,17 @@ Cethiah repository.
   preview, conservative merge, rollback record, safe-field allowlist, redacted
   MCP values, and disabled imported MCP servers. Focused CLI tests were added,
   but execution is blocked in the clean worktree because workspace dependencies
-  are not installed. PR [#22](https://github.com/4mp0/cethiah/pull/22) is open.
-- **Companion:** PR [#24](https://github.com/4mp0/cethiah/pull/24) adds compact and reply-sized windows,
+  are not installed. Its standalone PR was closed at the user's request; this
+  branch carries the implementation and adds its focused test to preflight.
+- **Companion:** the direct integration branch adds compact and reply-sized windows,
   display-aware roaming, a window bounds API, and a six-cell atlas made from
   existing character frames. Those atlas cells are static poses, not newly
   generated multi-frame artwork. The desktop build is in progress; Linux
   compositor behavior has not yet been smoke-tested.
 - **Skills and web search:** the native browser tool issue was addressed in
   earlier pushed work; confirm its PR/CI status during integration.
-- **WSL:** PR [#25](https://github.com/4mp0/cethiah/pull/25) removes the
-  helper's fetch of OpenCode's installer. Automatic WSL CLI installation is disabled
+- **WSL:** the direct integration branch removes the helper's fetch of
+  OpenCode's installer. Automatic WSL CLI installation is disabled
   until Cethiah has a distributable CLI artifact; manual setup is explained in
   the English WSL UI.
 
@@ -89,9 +90,11 @@ Cethiah repository.
   desktop is available.
 - [ ] Install the workspace dependencies in the settings worktree when
   resources allow, then run the profile test and relevant TUI/CLI checks.
-- [ ] Check CI and mergeability for PRs #21, #22, and the companion PR. Resolve
-  failures, update branches if needed, then merge each verified PR into `dev`.
-- [ ] Confirm the PR head commits are present on `origin/dev` after merging.
+- [x] Close the standalone feature PRs at the user's request and collect their
+  commits on one branch based on the latest `origin/dev`.
+- [ ] Push the integrated branch directly to `origin/dev` and inspect the new
+  push checks; fix any failures directly on `dev`.
+- [ ] Confirm all feature commits are present on `origin/dev` after the push.
 
 ### P1 — finish companion artwork and interaction
 
@@ -158,13 +161,13 @@ CARGO_BUILD_JOBS=1 CARGO_TARGET_DIR=/path/to/shared/desktop-target \
 
 Do not run another Cargo build while this attempt is active.
 
-## PR and merge tracking
+## Direct push tracking
 
 - [x] PR #21 merged into `dev` for web search fallback.
-- [x] PR #22 pushed for settings backup and GitHub sync.
-- [x] Companion branch and PR #24 pushed; desktop verification remains.
-- [x] WSL branch and PR #25 pushed; Cethiah's own WSL CLI artifact remains a
-  tracked dependency before automatic install can return.
-- [ ] Merge each feature after checks pass; verify `dev` contains each merge.
+- [x] PRs #22, #23, #24, and #25 closed at the user's request.
+- [x] Their commits are collected on the integrated `direct-dev` branch.
+- [ ] Push `direct-dev` to `origin/dev`; verify the commit on GitHub.
+- [ ] Cethiah's own WSL CLI artifact remains a tracked dependency before
+  automatic install can return.
 - [ ] Do not force-push `dev`, merge a failed build, or claim a live Linux
   acceptance test that was not run.
