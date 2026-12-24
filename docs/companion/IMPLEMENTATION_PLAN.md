@@ -165,3 +165,10 @@ Commit `b4b18ab4773e06efaeeb705a1b9278c667b4f7c2` passed all four jobs in [Actio
 - The existing character art still does not contain multiple idle/breathing frames. Do not mark continuous idle animation complete or fabricate it by repeating identical images. New frames must be reviewed for identity consistency, alpha, canvas size, anchor, and packaged resolution.
 - Current persistent settings: captions, reduced motion, autonomous idle behavior, character scale; animation intensity is proposed in PR #16. Speech, sound, and arbitrary position controls remain deferred until supported native services and UX are verified.
 - Native packaged rendering, actual session-event reactions, session switching, close/reopen/tray lifecycle, CPU/memory measurements, and STT non-regression remain unverified. CI cannot replace these live acceptance checks.
+
+
+## Latest acceptance update — 2026-12-24
+
+The first PR #16 CI run failed asset validation because the existing blink expression is 93×102 while the idle frame is 124×136; the validator correctly requires all frames in a sequence to share a canvas. The proposed three-entry sequence was removed. The manifest now exposes the existing blink art as a single-frame closed-eye pose, and the plugin's timed pose transition restores the idle frame afterward. This uses only committed artwork and does not claim a multi-frame manifest sequence or breathing animation.
+
+The same PR branch also inherited the unresolved offline STT conflict block from dev; it has been replaced with the conflict-free helper already validated on PR #15. The corrected PR revision still requires a fresh CI run. Native packaged rendering, session lifecycle, compositor, and resource acceptance remain open.
