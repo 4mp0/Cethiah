@@ -1,0 +1,161 @@
+# Cethiah assessment and implementation plan
+
+**Updated:** 2026-12-24  
+**Integration branch:** `dev`  
+**Repository:** private `4mp0/cethiah`
+
+This file is the working roadmap for Cethiah. Keep it current as work lands;
+check off an item only after the change and its verification are complete.
+
+## Assessment
+
+Cethiah has a broad TypeScript, Rust, desktop, and TUI codebase. The current
+branch already contains a companion state engine, sprite manifest, web search,
+GitHub settings backup work, and CI automation. The recent user priorities are
+to make the companion feel like a small interactive desktop character, keep
+its animation transitions clean, make settings portable without leaking
+secrets, eliminate confusing search billing failures, and keep all work in the
+Cethiah repository.
+
+### Repository separation
+
+- The GitHub repository is private, reports `fork: false`, and has no mirror
+  URL. `origin` points to `git@github.com:4mp0/cethiah.git`.
+- The local `upstream` Git remote was removed. This stops routine fetches from
+  the OpenCode repository. No upstream push URL was configured.
+- Root package metadata, security reporting, README copy, and contributor
+  guidance were updated to point at Cethiah.
+- Cethiah is derived from MIT-licensed OpenCode v2.6.6. Preserve `LICENSE` and
+  source copyright notices. Runtime compatibility identifiers such as
+  `opencode` package names, config paths, APIs, and Rust crate names are not Git
+  remotes; replacing them requires a planned compatibility migration.
+- Do not add an upstream remote, upstream publishing workflow, or upstream
+  webhook. Audit any future workflow changes for outbound repository writes.
+
+### Current feature state
+
+- **Web search:** automatic searches now move to another provider after quota
+  and temporary errors, including HTTP 402; explicit provider queries and auth
+  errors remain pinned. Focused tests and core TypeScript checks passed. PR
+  [#21](https://github.com/4mp0/cethiah/pull/21) is open.
+- **Settings backup:** local import/export and private GitHub sync have a
+  preview, conservative merge, rollback record, safe-field allowlist, redacted
+  MCP values, and disabled imported MCP servers. Focused CLI tests were added,
+  but execution is blocked in the clean worktree because workspace dependencies
+  are not installed. PR [#22](https://github.com/4mp0/cethiah/pull/22) is open.
+- **Companion:** the current branch adds compact and reply-sized windows,
+  display-aware roaming, a window bounds API, and a six-cell atlas made from
+  existing character frames. Those atlas cells are static poses, not newly
+  generated multi-frame artwork. The desktop build is in progress; Linux
+  compositor behavior has not yet been smoke-tested.
+- **Skills and web search:** the native browser tool issue was addressed in
+  earlier pushed work; confirm its PR/CI status during integration.
+
+## What you are trying to implement
+
+1. Keep Cethiah as the app the user launches, with the companion as a real
+   desktop feature rather than opening an unrelated upstream or coding-agent
+   build.
+2. Let the character express clear states and emotions while preserving the
+   original design. Keep transitions stable when session state changes.
+3. Keep the idle companion compact and transparent; expand only to fit a reply,
+   then shrink after it expires. Let it roam within display work areas and
+   respond to clicks.
+4. Make settings portable across devices with local backups and private GitHub
+   sync. Exclude API keys, OAuth credentials, and MCP environment values by
+   default.
+5. Make web search recover from provider billing/quota failures without
+   displaying confusing raw HTTP 402 errors when an alternate provider works.
+6. Keep the repository, branches, PRs, build instructions, and security
+   reporting under Cethiah's private GitHub repo. Manage PRs through review,
+   checks, and merge so the user does not have to manually integrate them.
+7. Keep desktop rebuilds within the ThinkPad's memory budget.
+
+## Recommended order
+
+### P0 — finish the current integration
+
+- [ ] Finish the constrained desktop build on `cethiah-animation`; record the
+  exact command and result here.
+- [ ] Run the desktop guardrails after the build. If they or the desktop build
+  fail, repair the branch and push the fix.
+- [ ] Smoke-test Cethiah on Linux: compact idle window, reply expansion and
+  shrink, click interaction, state changes, display bounds, and roaming.
+- [ ] Open and verify the companion PR. Attach focused screenshots or a short
+  recording if the desktop is available.
+- [ ] Install the workspace dependencies in the settings worktree when
+  resources allow, then run the profile test and relevant TUI/CLI checks.
+- [ ] Check CI and mergeability for PRs #21, #22, and the companion PR. Resolve
+  failures, update branches if needed, then merge each verified PR into `dev`.
+- [ ] Confirm the PR head commits are present on `origin/dev` after merging.
+
+### P1 — finish companion artwork and interaction
+
+- [ ] Generate new multi-frame idle, listening, thinking/working, success,
+  resting, and emotional sequences after image-generation access is available.
+- [ ] Keep the existing character identity locked in the asset pipeline; review
+  each new sheet against the original face, hair, complexion, and proportions.
+- [ ] Add playback coverage for state transitions, cancellation, reduced motion,
+  and reply visibility. Ensure a stale animation cannot overwrite a newer
+  state.
+- [ ] Review roaming with multiple displays, work-area insets, very small
+  screens, and reduced-motion settings.
+- [ ] Rebuild and launch the packaged Cethiah app with its bundled CLI and
+  companion assets once the verified desktop PR lands.
+
+### P1 — verify settings backup and sync
+
+- [ ] Run CLI profile tests and package type checks from the correct package
+  directories after dependencies are installed.
+- [ ] Exercise export, preview, import, conflict handling, rollback, and
+  GitHub optimistic concurrency with a disposable private repo.
+- [ ] Confirm profile payloads contain no provider auth, OAuth files, MCP env
+  values, or local absolute paths.
+- [ ] Review what plugin references and custom Markdown should sync; keep the
+  preview explicit when content could contain prose secrets.
+
+### P2 — separate product identity from compatibility names
+
+- [ ] Inventory `opencode` identifiers by category: executable/service names,
+  config paths, package and crate names, API wire contracts, docs, and product
+  branding.
+- [ ] Keep compatible data and protocol identifiers until replacement paths
+  and migrations are implemented and tested.
+- [ ] Move release, installation, and help copy to Cethiah-owned docs and
+  artifacts. Remove stale translated upstream README files only when replaced
+  or explicitly retired.
+- [ ] Audit workflows for actions that publish, deploy, or write to a repo
+  other than `4mp0/cethiah`.
+
+### P2 — sustainable desktop builds
+
+- [ ] Keep a documented low-memory command with one Cargo job and low process
+  priority. Measure peak resident memory and elapsed time on the ThinkPad.
+- [ ] Reuse the desktop target directory for incremental builds; avoid parallel
+  desktop builds and clear target data only when disk pressure requires it.
+- [ ] Decide whether the project needs a dedicated local build script that
+  constrains jobs and reports which stage failed.
+
+## Rebuild guidance
+
+For a memory-limited machine, run one low-priority build from `packages/desktop`
+and reuse the same `CARGO_TARGET_DIR` across worktrees when safe. The current
+verified build attempt uses:
+
+```sh
+CARGO_BUILD_JOBS=1 CARGO_TARGET_DIR=/path/to/shared/desktop-target \
+  cargo build --profile dev-fast -p opencode-desktop \
+  --no-default-features --features knobs \
+  --config 'profile.dev-fast.package.rune-runtime.opt-level=0'
+```
+
+Do not run another Cargo build while this attempt is active.
+
+## PR and merge tracking
+
+- [x] PR #21 pushed for web search fallback.
+- [x] PR #22 pushed for settings backup and GitHub sync.
+- [ ] Companion branch pushed; PR creation and desktop verification remain.
+- [ ] Merge each feature after checks pass; verify `dev` contains each merge.
+- [ ] Do not force-push `dev`, merge a failed build, or claim a live Linux
+  acceptance test that was not run.
