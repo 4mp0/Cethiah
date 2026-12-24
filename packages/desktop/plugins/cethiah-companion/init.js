@@ -70,7 +70,7 @@ module.exports = plugin.defineWindow((ctx) => {
             breathingScale = 1;
             return;
         }
-        const generation = breathingGeneration;
+        const generation = ++breathingGeneration;
         breathingTask = task.delay(delaySeconds, () => {
             if (generation !== breathingGeneration) return;
             breathingTask = null;
