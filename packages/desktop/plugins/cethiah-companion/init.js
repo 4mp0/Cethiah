@@ -151,6 +151,26 @@ module.exports = plugin.defineWindow((ctx) => {
             const children = [];
             const assetState = Images.State(characterAsset);
             const character = assetState.status === "loaded" ? characterAsset : mascot();
+            const characterState = characterController.snapshot();
+            const activityLabel = {
+                idle: "",
+                listening: "I'm listening…",
+                thinking: "Thinking…",
+                working: "Working…",
+                celebrating: "All done!",
+                resting: "Taking a breather…",
+            }[characterState.activity] || "";
+            const moodLabel = {
+                neutral: "",
+                happy: "",
+                curious: "Hmm?",
+                annoyed: "Hmph!",
+                shy: "…",
+                sleepy: "Zzz…",
+                affectionate: "♡",
+                concerned: "Oh?",
+            }[characterState.mood] || "";
+            const statusLabel = activityLabel || moodLabel;
             const reply = latestReply();
             const shownReply = visible(reply);
             if (character) {
@@ -165,6 +185,12 @@ module.exports = plugin.defineWindow((ctx) => {
                     };
                 }
                 children.push(ui.frame(props, [ui.image({ image: character, label: "Cethiah", w: 124, h: 136 })]));
+            }
+            if (statusLabel) {
+                children.push(ui.frame(
+                    { w: 124, h: 22, pin: { left: 0, bottom: 0 } },
+                    [ui.text(statusLabel, { ...BODY, size: 10, color: "#241d42", weight: "bold" })],
+                ));
             }
             const paper = shownReply && balloon();
             expireAfterReading(paper ? reply : null);
