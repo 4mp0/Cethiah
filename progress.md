@@ -98,3 +98,5 @@ and phase exit criteria are in [docs/stabilization/README.md](docs/stabilization
 - Updated the automation guide and root README.
 - Release workflow guard was corrected to stop when a release already exists.
 - Validation is pending on GitHub Actions for the latest commit. No release was published and no PR was approved or merged by this automation.
+
+- Renderer integration advanced: the companion now reads the controller snapshot during render and displays a concise, state-derived status caption for thinking, working, completion, and mood reactions. Additional verified step/text/tool-input events now refine activity without incorrectly treating each tool success as turn completion. The character portrait itself remains a single idle frame; expression sprite playback is still outstanding.
