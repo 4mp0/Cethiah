@@ -2,6 +2,17 @@
 
 Last updated: 2026-12-24
 
+## GitHub automation milestone
+
+**Milestone added — automated development maintenance on `dev`.**
+
+- Added weekly Dependabot update groups for JavaScript/npm (root Bun-managed workspace), Rust (`packages/desktop`), and GitHub Actions.
+- Added pull-request triage that applies existing `bug`, `enhancement`, and `documentation` labels from title prefixes and changed paths. The metadata-only `pull_request_target` workflow does not check out or execute PR code.
+- Added a weekly scheduled run to the existing four-job Cethiah CI workflow, in addition to push, pull-request, and manual triggers.
+- Reworked the PR template to request exact verification evidence, risk/rollback notes, and explicit disclosure of unverified hardware/provider behavior.
+- Documented behavior and security boundaries in [docs/development/GITHUB_AUTOMATION.md](docs/development/GITHUB_AUTOMATION.md).
+- These automation files were committed to `dev`; they have not yet completed a fresh Actions validation run. Dependabot's first scan/PRs are also pending. No auto-merge or auto-close behavior was enabled.
+
 ## Stabilization milestone
 
 **Phase 3 active — transcript quality and safe delivery. Phases 1 and 2 code verification are complete; live microphone acceptance remains pending.** The active plan
@@ -66,4 +77,3 @@ and phase exit criteria are in [docs/stabilization/README.md](docs/stabilization
 - A generated concept image was reviewed but is not being shipped as production artwork: it does not yet meet the complexion/identity acceptance bar consistently across a complete animation set. No false claim of approved art or animation is being made.
 - Next: produce a consistent approved idle/expression set, validate its alpha and identity, add it to the plugin package, and only then wire manifest-backed rendering. After the vertical slice is verified, proceed to sprite playback and mood/activity state logic.
 - Validation: repository source and image-loading contract inspected. The validator passed `node --check` in an isolated runtime fixture and correctly rejected the current manifest because its required idle frame list is empty (expected gate failure). This was not a full repository checkout. No build, packaged asset loading, or live desktop acceptance claimed.
-
