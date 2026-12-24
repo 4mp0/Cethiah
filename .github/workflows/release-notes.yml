@@ -46,10 +46,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh release view "$tag" >/dev/null 2>&1 && {
-            echo "A release already exists for $tag; refusing to overwrite it."
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "A release already exists for $tag; refusing to overwrite it." >&2
             exit 1
-          } || true
+          fi
           gh release create "$tag" \
             --repo "$GITHUB_REPOSITORY" \
             --verify-tag \
