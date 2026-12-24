@@ -175,4 +175,4 @@ The deterministic mood/activity controller is covered by `node script/test-compa
 
 ## STT test coverage follow-up — 2026-12-24
 
-STT PR #15 now adds Rust regression tests for transcript cleanup and the audio ceiling boundary. CI run #51529758853 is running against that latest revision; no result is claimed until it completes.
+An attempted inline Rust test module was removed because the desktop architecture explicitly prohibits automated tests in this workspace. The existing native build and live microphone/editor acceptance remain the verification gates.
