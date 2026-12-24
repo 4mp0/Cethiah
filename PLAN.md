@@ -50,6 +50,10 @@ Cethiah repository.
   compositor behavior has not yet been smoke-tested.
 - **Skills and web search:** the native browser tool issue was addressed in
   earlier pushed work; confirm its PR/CI status during integration.
+- **WSL:** PR [#25](https://github.com/4mp0/cethiah/pull/25) removes the
+  helper's fetch of OpenCode's installer. Automatic WSL CLI installation is disabled
+  until Cethiah has a distributable CLI artifact; manual setup is explained in
+  the English WSL UI.
 
 ## What you are trying to implement
 
@@ -127,6 +131,8 @@ Cethiah repository.
   README no longer links to them.
 - [ ] Audit workflows for actions that publish, deploy, or write to a repo
   other than `4mp0/cethiah`.
+- [ ] Publish a Cethiah-owned CLI artifact and wire WSL setup to that artifact
+  before re-enabling automatic installation.
 
 ### P2 — sustainable desktop builds
 
@@ -157,6 +163,8 @@ Do not run another Cargo build while this attempt is active.
 - [x] PR #21 pushed for web search fallback.
 - [x] PR #22 pushed for settings backup and GitHub sync.
 - [x] Companion branch and PR #24 pushed; desktop verification remains.
+- [x] WSL branch and PR #25 pushed; Cethiah's own WSL CLI artifact remains a
+  tracked dependency before automatic install can return.
 - [ ] Merge each feature after checks pass; verify `dev` contains each merge.
 - [ ] Do not force-push `dev`, merge a failed build, or claim a live Linux
   acceptance test that was not run.
