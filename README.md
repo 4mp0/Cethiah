@@ -176,3 +176,8 @@ The deterministic mood/activity controller is covered by `node script/test-compa
 ## STT test coverage follow-up — 2026-12-24
 
 An attempted inline Rust test module was removed because the desktop architecture explicitly prohibits automated tests in this workspace. The existing native build and live microphone/editor acceptance remain the verification gates.
+
+
+## Latest source correction — 2026-12-24
+
+The attempted inline Rust test module was removed to comply with the desktop workspace's explicit no-automated-tests rule. The latest STT and companion source revisions are being checked by CI runs #51530025224, #51530038113, and #51530165471. The companion blink timer now reschedules when intensity changes mid-blink. Native runtime acceptance remains outstanding.
