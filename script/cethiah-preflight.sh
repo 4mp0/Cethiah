@@ -18,6 +18,10 @@ for file in install.sh install script/install-voice.sh script/build-cethiah.sh; 
   bash -n "$file"
 done
 
+# Settings profile import/export and secret filtering.
+cd packages/cli
+bun run test test/profile.test.ts
+
 # Recovery, specialist permissions, and command registration are the riskiest Cethiah changes.
 cd packages/core
 bun typecheck
