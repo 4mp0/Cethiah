@@ -1,6 +1,6 @@
 # Cethiah character asset pipeline
 
-The canonical visual specification is in [IMPLEMENTATION_PLAN.md](../../../../docs/companion/IMPLEMENTATION_PLAN.md) and the machine-readable contract is [manifest.json](manifest.json).
+The canonical visual specification is in [IMPLEMENTATION_PLAN.md](../../../../../docs/companion/IMPLEMENTATION_PLAN.md) and the machine-readable contract is [manifest.json](manifest.json).
 
 ## Identity lock
 
