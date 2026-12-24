@@ -35,11 +35,12 @@ module.exports = plugin.defineWindow((ctx) => {
     const Store = ctx.GetService("Store");
     const settings = Store.Value("companion.settings", { showStatus: true, autonomousBehavior: true });
     let idleTask = null;
+    let reactionTask = null;
     const characterController = createController();
 
-    // The required idle frame is packaged beside the manifest. Keep the
-    // legacy SVG available as a resilient fallback if decoding or packaging
-    // fails; Images.State is read during render to observe async completion.
+    // The required idle frame and expression poses are packaged beside the
+    // manifest. A failed expression falls back to the idle portrait; if idle
+    // also fails, the character is omitted rather than replaced by another mascot.
     const characterAssets = {
         idle: Images.Load("character/sprites/idle/frame-000.webp"),
         curious: Images.Load("character/sprites/expressions/curious.webp"),
@@ -103,7 +104,9 @@ module.exports = plugin.defineWindow((ctx) => {
         transparent: true,
         onClose: () => {
             if (idleTask) task.cancel(idleTask);
+            if (reactionTask) task.cancel(reactionTask);
             idleTask = null;
+            reactionTask = null;
             expireAfterReading(null);
             preview = { mode: "new", since: Date.now() };
         },
@@ -150,8 +153,10 @@ module.exports = plugin.defineWindow((ctx) => {
                             : { mode: "show", id: reply.id, since: Date.now() };
                     }
                     characterController.set({ mood: "shy", activity: "idle" });
+                    if (reactionTask) task.cancel(reactionTask);
                     const reactionRevision = characterController.snapshot().revision;
-                    task.delay(1.8, () => {
+                    reactionTask = task.delay(1.8, () => {
+                        reactionTask = null;
                         const current = characterController.snapshot();
                         if (current.revision !== reactionRevision || current.mood !== "shy") return;
                         characterController.set({ mood: "neutral" });
@@ -196,9 +201,11 @@ module.exports = plugin.defineWindow((ctx) => {
         const sessionId = routedSessionId();
         if (!sessionId || !event || !event.data || event.data.sessionID !== sessionId) return;
         if (idleTask) task.cancel(idleTask);
+        if (reactionTask) task.cancel(reactionTask);
         idleTask = null;
+        reactionTask = null;
         const changed = characterController.applyServerEvent(event);
-        if (event.type === "session.idle" && settings.Get().autonomousBehavior) {
+        if (event.type === "session.idle" && settings.Get().autonomousBehavior && Windows.IsOpen(WINDOW_ID)) {
             const idleRevision = characterController.snapshot().revision;
             idleTask = task.delay(90, () => {
                 idleTask = null;
@@ -213,7 +220,9 @@ module.exports = plugin.defineWindow((ctx) => {
 
     Sessions.RoutedChanged.Connect(() => {
         if (idleTask) task.cancel(idleTask);
+        if (reactionTask) task.cancel(reactionTask);
         idleTask = null;
+        reactionTask = null;
         characterController.reset();
         surface.Refresh();
     });
