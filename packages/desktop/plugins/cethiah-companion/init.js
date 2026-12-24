@@ -143,6 +143,14 @@ module.exports = plugin.defineWindow((ctx) => {
                         preview = shownReply
                             ? { mode: "new", since: Date.now() }
                             : { mode: "show", id: reply.id, since: Date.now() };
+                        characterController.set({ mood: "shy" });
+                        const reactionRevision = characterController.snapshot().revision;
+                        task.delay(1.8, () => {
+                            const current = characterController.snapshot();
+                            if (current.revision !== reactionRevision || current.mood !== "shy") return;
+                            characterController.set({ mood: "neutral" });
+                            surface.Refresh();
+                        });
                         surface.Refresh();
                     };
                 }
