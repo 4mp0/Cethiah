@@ -122,3 +122,12 @@ An attempted inline Rust regression module was rejected by the desktop architect
 ## Latest source correction — 2026-12-24
 
 The rejected inline Rust test module has been removed in accordance with `packages/desktop/AGENTS.md`; the architecture guardrail remains unchanged. The STT and companion branches now have clean source revisions in CI runs #51530025224 and #51530038113. The final companion UI-description revision is queued in run #51530165471. The companion also now reschedules the active blink completion timer if animation intensity changes mid-blink, preventing the pose duration from drifting from the selected setting. Results remain pending.
+
+
+## Companion and STT acceptance update — 2026-12-24
+
+- Companion PR #16 latest source revision passed all four jobs in CI run [#51530165471](https://github.com/4mp0/cethiah/actions/runs/51530165471), including Core preflight, TUI regression, desktop architecture guardrails, and native Rust dictation feature build.
+- Animation intensity (0.5×–1.5×) is persistent. It scales sprite playback cadence and the duration of timed expressions; changing it during a blink reschedules the completion timer. The existing blink art is a single still image, not a multi-frame animation.
+- Clean STT PR #15 source revision passed Core preflight, TUI regression, and architecture guardrails in run [#51530025224](https://github.com/4mp0/cethiah/actions/runs/51530025224); native Rust feature check was still running at last poll.
+- Documentation PR #17's Rust check failed because base `dev` still contains the original unresolved conflict markers; the clean fix is in PR #15 and carried in PR #16. Re-run docs CI after the base branch is repaired.
+- Native microphone/Whisper/editor acceptance, packaged companion rendering, session reaction verification, compositor lifecycle, and performance measurements remain unverified. No automated tests were added under `packages/desktop`, in accordance with its explicit architecture rule.
