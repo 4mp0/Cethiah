@@ -298,8 +298,11 @@ module.exports = plugin.defineWindow((ctx) => {
     function resolveCharacterPose() {
         const current = characterController.snapshot();
         if (isBlinking) return "blink";
-        // Prefer a dedicated mood when it has artwork, then give activity
-        // states a visible expression instead of changing only the caption.
+        // Preserve deliberate reactions (especially the click-to-greet shy
+        // pose) even while an OpenCode activity is still in progress.
+        if (["happy", "annoyed", "shy", "affectionate"].includes(current.mood)) return current.mood;
+        // Give activity states a visible expression instead of changing only
+        // the caption when the current mood is neutral or transitional.
         if (current.activity === "celebrating") return "happy";
         if (current.activity === "resting") return "sleepy";
         if (current.activity === "working") return current.mood === "concerned" ? "curious" : "annoyed";
