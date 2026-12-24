@@ -19,6 +19,7 @@ const EVENT_TRANSITIONS = Object.freeze({
 });
 
 function createController(initial = {}) {
+  const seenEventIds = new Set();
   let state = {
     mood: MOODS.includes(initial.mood) ? initial.mood : "neutral",
     activity: ACTIVITIES.includes(initial.activity) ? initial.activity : "idle",
@@ -36,17 +37,26 @@ function createController(initial = {}) {
   }
   function applyServerEvent(event) {
     if (!event || typeof event.type !== "string" || !event.data || typeof event.data !== "object") return false;
-    if (event.id && event.id === state.lastEventId) return false;
+    if (event.id && seenEventIds.has(event.id)) return false;
     const transition = EVENT_TRANSITIONS[event.type];
     if (!transition) return false;
     const patch = {};
     if (transition.mood) patch.mood = transition.mood;
     if (transition.activity) patch.activity = transition.activity;
     const changed = set(patch);
-    if (event.id) state = { ...state, lastEventId: event.id };
+    if (event.id) {
+      seenEventIds.add(event.id);
+      state = { ...state, lastEventId: event.id };
+      if (seenEventIds.size > 64) seenEventIds.delete(seenEventIds.values().next().value);
+    }
     return changed;
   }
-  function reset() { return set({ mood: "neutral", activity: "idle" }); }
+  function reset() {
+    seenEventIds.clear();
+    const changed = set({ mood: "neutral", activity: "idle" });
+    state = { ...state, lastEventId: null };
+    return changed;
+  }
   return Object.freeze({ snapshot, set, applyServerEvent, reset });
 }
 
