@@ -154,3 +154,11 @@ and phase exit criteria are in [docs/stabilization/README.md](docs/stabilization
 - Source review found a cancellation race in the sprite player: a stale callback delivered after cancellation could clear the timer handle belonging to a newer animation generation. The callback now checks its generation before touching the active handle.
 - Expanded the pure sprite-player regression to cover stale callback delivery, cancellation of the newer timer, empty sequences, single-frame sequences, invalid FPS fallback, and invalid scheduler dependencies.
 - This change is submitted for CI verification; native Linux animation/rendering remains pending because the committed artwork is still single-frame.
+
+
+## Companion Phase 3 — reduced-motion preference
+
+- Added a persistent native Settings › Plugins control for reduced motion.
+- When enabled, the renderer uses a single still frame, disables timed blinking, and suspends autonomous sleepy-idle scheduling. Turning it off restores normal scheduling without changing the current mood/activity state.
+- The setting is backward-compatible with existing stored preferences and defaults to off.
+- The change is awaiting CI. Multi-frame artwork and live native Linux acceptance remain open.

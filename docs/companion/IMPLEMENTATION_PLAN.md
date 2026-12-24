@@ -84,7 +84,8 @@ Provide controls for enable/disable, autonomous behavior, animation intensity/qu
 ### Phase 3 — Personality engine
 - [x] Implement independent mood/activity, deterministic session reactions, interruptible click reactions, and configurable autonomous idle behavior.
 - [x] Expose persistent caption and autonomous-idle settings.
-- [ ] Add reduced-motion and animation-intensity controls; finish enable/disable, scale/position, speech, sound, and preview controls only where supported and justified.
+- [x] Add a reduced-motion control that disables frame loops, blinking, and autonomous idle behavior.
+- [ ] Add animation-intensity controls; finish enable/disable, scale/position, speech, sound, and preview controls only where supported and justified.
 - **Exit:** behavior is interruptible, configurable, testable, and does not spam reactions.
 
 ### Phase 4 — OpenCode event integration
@@ -130,3 +131,8 @@ A manifest-driven lazy image loader and pure sprite player are now integrated. T
 ## Scheduler race review — 2026-12-24
 
 The first complete CI run on commit `16365fec` passed all four jobs. A follow-up source review identified and corrected a timer-handle race: a callback from a cancelled animation generation must return before clearing the current generation's handle. Regression coverage now exercises stale callback delivery, current-handle cancellation, empty/single-frame sequences, invalid FPS fallback, and invalid scheduler dependencies. The follow-up is awaiting its own CI run. Multi-frame art and native Linux acceptance remain open.
+
+
+## Reduced-motion implementation update — 2026-12-24
+
+A persistent native setting now switches the sprite renderer to a single still frame, cancels blink and autonomous-idle timers, and prevents those timers from being rearmed. Disabling reduced motion restores normal scheduling. The setting defaults to off and preserves existing stored preferences. CI and native app acceptance are pending.

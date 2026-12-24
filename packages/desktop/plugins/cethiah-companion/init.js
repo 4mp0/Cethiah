@@ -35,9 +35,9 @@ module.exports = plugin.defineWindow((ctx) => {
     const Server = ctx.GetService("Server");
     const Sessions = ctx.GetService("Sessions");
     const Store = ctx.GetService("Store");
-    const settings = Store.Value("companion.settings", { showStatus: true, autonomousBehavior: true });
+    const settings = Store.Value("companion.settings", { showStatus: true, autonomousBehavior: true, reducedMotion: false });
     const storedSettings = settings.Get() || {};
-    settings.Set({ ...storedSettings, showStatus: storedSettings.showStatus !== false, autonomousBehavior: storedSettings.autonomousBehavior !== false });
+    settings.Set({ ...storedSettings, showStatus: storedSettings.showStatus !== false, autonomousBehavior: storedSettings.autonomousBehavior !== false, reducedMotion: storedSettings.reducedMotion === true });
     let idleTask = null;
     let reactionTask = null;
     let blinkTask = null;
@@ -250,11 +250,12 @@ module.exports = plugin.defineWindow((ctx) => {
             activeCharacterFrame = null;
             return;
         }
-        const visibleFrames = Windows.IsOpen(WINDOW_ID) ? sequence.frames : sequence.frames.slice(0, 1);
+        const reducedMotion = settings.Get().reducedMotion === true;
+        const visibleFrames = Windows.IsOpen(WINDOW_ID) && !reducedMotion ? sequence.frames : sequence.frames.slice(0, 1);
         spritePlayer.play({
             frames: visibleFrames,
             fps: sequence.fps,
-            loop: Windows.IsOpen(WINDOW_ID) && sequence.loop,
+            loop: Windows.IsOpen(WINDOW_ID) && !reducedMotion && sequence.loop,
         });
     }
 
@@ -263,7 +264,7 @@ module.exports = plugin.defineWindow((ctx) => {
     function scheduleBlink(delaySeconds = 4.5) {
         if (blinkTask) task.cancel(blinkTask);
         blinkTask = null;
-        if (!Windows.IsOpen(WINDOW_ID)) return;
+        if (!Windows.IsOpen(WINDOW_ID) || settings.Get().reducedMotion === true) return;
         blinkTask = task.delay(delaySeconds, () => {
             blinkTask = null;
             if (!Windows.IsOpen(WINDOW_ID)) return;
@@ -288,7 +289,7 @@ module.exports = plugin.defineWindow((ctx) => {
     function scheduleAutonomousIdle() {
         if (idleTask) task.cancel(idleTask);
         idleTask = null;
-        if (!settings.Get().autonomousBehavior || !Windows.IsOpen(WINDOW_ID)) return;
+        if (!settings.Get().autonomousBehavior || settings.Get().reducedMotion === true || !Windows.IsOpen(WINDOW_ID)) return;
         const idleRevision = characterController.snapshot().revision;
         if (characterController.snapshot().activity !== "idle") return;
         idleTask = task.delay(90, () => {
@@ -355,6 +356,38 @@ module.exports = plugin.defineWindow((ctx) => {
                 onChange: view.Handler((event) => {
                     const current = settings.Get();
                     settings.Set({ ...current, showStatus: event.checked === true });
+                    surface.Refresh();
+                }),
+            }),
+        ),
+    });
+
+    ctx.AddSetting({
+        id: "reduced-motion",
+        title: "Reduce motion",
+        description: "Use still poses and disable blinking and autonomous idle animation.",
+        render: (view) => ui.settingsRow(
+            { id: "reduced-motion", title: "Reduce motion", description: "Stop animated frame playback, blinking, and autonomous sleepy-idle reactions." },
+            ui.switch({
+                key: "cethiah-reduced-motion",
+                label: "Reduce motion",
+                checked: settings.Get().reducedMotion === true,
+                onChange: view.Handler((event) => {
+                    const current = settings.Get();
+                    const enabled = event.checked === true;
+                    settings.Set({ ...current, reducedMotion: enabled });
+                    if (enabled) {
+                        if (blinkTask) task.cancel(blinkTask);
+                        if (idleTask) task.cancel(idleTask);
+                        blinkTask = null;
+                        idleTask = null;
+                        isBlinking = false;
+                    }
+                    syncCharacterPose(true);
+                    if (!enabled) {
+                        scheduleBlink(1.5);
+                        scheduleAutonomousIdle();
+                    }
                     surface.Refresh();
                 }),
             }),
