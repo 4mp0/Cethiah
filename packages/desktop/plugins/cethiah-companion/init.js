@@ -69,10 +69,10 @@ module.exports = plugin.defineWindow((ctx) => {
     const Timeline = ctx.GetService("Timeline");
     const Windows = ctx.GetService("Windows");
 
-    // The character manifest intentionally has no shipped frames yet. Do not
-    // load a guessed path: a missing plugin asset would add a permanent failed
-    // image dependency. Keep the established fallback until approved artwork
-    // is checked in and referenced by the manifest.
+    // The required idle frame is packaged beside the manifest. Keep the
+    // legacy SVG available as a resilient fallback if decoding or packaging
+    // fails; Images.State is read during render to observe async completion.
+    const characterAsset = Images.Load("character/sprites/idle/frame-000.webp");
     // One lazy handle per drawing. Never put session text into SVG markup.
     function sprite(svg) {
         let image;
@@ -145,7 +145,8 @@ module.exports = plugin.defineWindow((ctx) => {
         },
         render: () => {
             const children = [];
-            const character = mascot();
+            const assetState = Images.State(characterAsset);
+            const character = assetState.status === "loaded" ? characterAsset : mascot();
             const reply = latestReply();
             const shownReply = visible(reply);
             if (character) {
