@@ -63,6 +63,7 @@ module.exports = plugin.defineWindow((ctx) => {
     const idleAsset = idleSequence && idleSequence.frames[0] ? idleSequence.frames[0] : null;
     let activeCharacterFrame = idleAsset;
     let activePose = null;
+    let pausedPose = null;
     let spritePlayer = null;
     const balloon = Images.FromSvg(BALLOON);
 
@@ -106,7 +107,12 @@ module.exports = plugin.defineWindow((ctx) => {
             return;
         }
         Windows.Open(WINDOW_ID);
-        syncCharacterPose(true);
+        if (pausedPose !== null && pausedPose === activePose && pausedPose === resolveCharacterPose()) {
+            spritePlayer.resume();
+        } else {
+            syncCharacterPose(true);
+        }
+        pausedPose = null;
         scheduleBlink(1.2);
     }
 
@@ -127,6 +133,7 @@ module.exports = plugin.defineWindow((ctx) => {
             reactionTask = null;
             blinkTask = null;
             isBlinking = false;
+            pausedPose = activePose;
             if (spritePlayer) spritePlayer.pause();
             expireAfterReading(null);
             preview = { mode: "new", since: Date.now() };

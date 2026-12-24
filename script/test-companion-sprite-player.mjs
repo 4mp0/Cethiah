@@ -15,10 +15,13 @@ function cancel(handle) {
     handle.cancelled = true;
 }
 function tick() {
-    const handle = pending.shift();
-    assert.ok(handle, "expected a scheduled frame");
-    if (!handle.cancelled) handle.callback();
-    return handle;
+    while (pending.length > 0) {
+        const handle = pending.shift();
+        if (handle.cancelled) continue;
+        handle.callback();
+        return handle;
+    }
+    assert.fail("expected a scheduled frame");
 }
 
 const player = createSpritePlayer({ schedule, cancel, onFrame: (frame, index) => shown.push([frame, index]) });
