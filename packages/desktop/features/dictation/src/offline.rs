@@ -276,8 +276,11 @@ fn check_limit(start: Instant, bytes: usize) -> Result<(), Failure> {
 }
 
 fn transcribe(config: &Config, cmds: &Receiver<Cmd>, wav: Vec<u8>) -> Result<String, Failure> {
-    // Keep a worker-side deadline too: a hidden window may stop ticking.
-    let deadline = Instant::now() + Duration::from_secs_f64(crate::FINISH_LIMIT);
+    // Keep a worker-side deadline too: a hidden window may stop ticking. Longer takes need
+    // proportionally more CPU time on low-end machines; the state machine uses the same 120 s cap.
+    let audio_seconds = (wav.len() - HEADER) as f64 / BYTES_PER_SECOND as f64;
+    let timeout = (30.0 + audio_seconds * 1.5).min(crate::OFFLINE_FINISH_LIMIT);
+    let deadline = Instant::now() + Duration::from_secs_f64(timeout);
     let check = |delay| {
         if Instant::now() >= deadline {
             return Err(Failure::Message(
