@@ -4,7 +4,6 @@ const MOODS = Object.freeze(["neutral", "happy", "curious", "annoyed", "shy", "s
 const ACTIVITIES = Object.freeze(["idle", "listening", "thinking", "working", "celebrating", "resting"]);
 
 const EVENT_TRANSITIONS = Object.freeze({
-  "session.inbox.enqueued": { mood: "curious", activity: "thinking" },
   "session.execution.started": { mood: "curious", activity: "thinking" },
   "session.step.started": { mood: null, activity: "thinking" },
   "session.step.first-token": { mood: "curious", activity: "thinking" },
@@ -16,16 +15,16 @@ const EVENT_TRANSITIONS = Object.freeze({
   "session.execution.succeeded": { mood: "happy", activity: "celebrating" },
   "session.execution.failed": { mood: "concerned", activity: "idle" },
   "session.execution.interrupted": { mood: "neutral", activity: "idle" },
-  "session.idle": { mood: "neutral", activity: "idle" },
+  "session.idle": { mood: null, activity: "idle" },
 });
 
 function createController(initial = {}) {
-  const seenEventIds = new Set();
+  const pendingUserInboxIds = new Set();
+  const finishedUserInboxIds = new Set();
   let state = {
     mood: MOODS.includes(initial.mood) ? initial.mood : "neutral",
     activity: ACTIVITIES.includes(initial.activity) ? initial.activity : "idle",
     revision: 0,
-    lastEventId: null,
   };
   function snapshot() { return { ...state }; }
   function set(patch) {
@@ -38,27 +37,44 @@ function createController(initial = {}) {
   }
   function applyServerEvent(event) {
     if (!event || typeof event.type !== "string" || !event.data || typeof event.data !== "object") return false;
-    if (event.id && seenEventIds.has(event.id)) return false;
-    // Only an actual user prompt should trigger the companion's response;
-    // synthetic, compaction, and move inbox items are internal operations.
-    if (event.type === "session.inbox.enqueued" && event.data.item?.type !== "user") return false;
+
+    if (event.type === "session.inbox.enqueued") {
+      // Synthetic, compaction, and move inbox items are internal operations.
+      if (event.data.item?.type !== "user") return false;
+      const inboxID = event.data.inboxID;
+      if (typeof inboxID !== "string" || pendingUserInboxIds.has(inboxID) || finishedUserInboxIds.has(inboxID)) return false;
+      pendingUserInboxIds.add(inboxID);
+      const activity = state.activity === "idle" || state.activity === "resting" ? "listening" : state.activity;
+      return set({ mood: "curious", activity });
+    }
+
+    if (event.type === "session.inbox.delivered" || event.type === "session.inbox.cancelled") {
+      if (typeof event.data.inboxID !== "string" || !pendingUserInboxIds.has(event.data.inboxID)) return false;
+      pendingUserInboxIds.delete(event.data.inboxID);
+      finishedUserInboxIds.add(event.data.inboxID);
+      if (finishedUserInboxIds.size > 64) finishedUserInboxIds.delete(finishedUserInboxIds.values().next().value);
+      if (event.type === "session.inbox.cancelled" && pendingUserInboxIds.size === 0 && state.activity === "listening") {
+        return set({ mood: "neutral", activity: "idle" });
+      }
+      if (event.type === "session.inbox.delivered" && state.activity === "listening") {
+        return set({ mood: "curious", activity: "thinking" });
+      }
+      return false;
+    }
+
     const transition = EVENT_TRANSITIONS[event.type];
     if (!transition) return false;
     const patch = {};
     if (transition.mood) patch.mood = transition.mood;
     if (transition.activity) patch.activity = transition.activity;
+    if (transition.activity === "idle" && pendingUserInboxIds.size > 0) patch.activity = "listening";
     const changed = set(patch);
-    if (event.id) {
-      seenEventIds.add(event.id);
-      state = { ...state, lastEventId: event.id };
-      if (seenEventIds.size > 64) seenEventIds.delete(seenEventIds.values().next().value);
-    }
     return changed;
   }
   function reset() {
-    seenEventIds.clear();
+    pendingUserInboxIds.clear();
+    finishedUserInboxIds.clear();
     const changed = set({ mood: "neutral", activity: "idle" });
-    state = { ...state, lastEventId: null };
     return changed;
   }
   return Object.freeze({ snapshot, set, applyServerEvent, reset });
