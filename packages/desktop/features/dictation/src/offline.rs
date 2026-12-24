@@ -281,7 +281,7 @@ pub(crate) fn finish_limit() -> f64 {
     std::env::var("CETHIAH_STT_WATCHDOG_SECS")
         .ok()
         .and_then(|value| value.parse::<u64>().ok())
-        .map(|seconds| seconds as f64)
+        .map(|seconds| if seconds == 0 { f64::INFINITY } else { seconds as f64 })
         .unwrap_or(600.0)
 }
 
