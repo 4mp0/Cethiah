@@ -81,3 +81,26 @@ and phase exit criteria are in [docs/stabilization/README.md](docs/stabilization
 
 
 - **Asset contract hardening verified:** the validator now inspects PNG/WebP dimensions and alpha metadata, rejects unsupported/corrupt headers and non-transparent frames, and enforces matching canvas sizes within each state. Pure parser regression tests cover PNG, WebP VP8X/VP8L, opaque images, and unsupported formats. This change passed Core preflight in CI run [#51516841125](https://github.com/4mp0/cethiah/actions/runs/51516841125).
+
+
+## Active acceptance work — 2026-12-24
+
+### STT Phase 3
+
+- Resolved the committed merge-conflict markers in `packages/desktop/features/dictation/src/offline.rs` on branch `fix/stt-merge-conflict`, commit `0bc62e452dc92b89a9a8773ab605978820ffc8f7`; PR [#15](https://github.com/4mp0/cethiah/pull/15) targets `dev`.
+- The conflict resolution preserves the configurable worker watchdog and cancellation-aware shared transcription helper; the partial-transcription call supplies its bounded partial deadline.
+- CI run [#51526212943](https://github.com/4mp0/cethiah/actions/runs/51526212943): Core preflight, TUI companion regression, and desktop architecture guardrails passed. Native Rust dictation build remained in progress at the time of this update. STT Phase 3 is not accepted until that build passes and supported transcript-delivery checks are recorded.
+- Live microphone/Whisper hardware acceptance, editor/caret behavior, silence/noise, cancellation, and route-switch acceptance remain pending.
+
+### Companion animation and settings
+
+- PR [#16](https://github.com/4mp0/cethiah/pull/16), branch `feature/companion-existing-asset-blink`, adds a three-frame blink sequence using only the existing idle portrait and blink expression, with timing derived from manifest frame count and effective FPS.
+- The same PR adds a persistent native Animation intensity slider (0.5×–1.5×) and applies the setting consistently to playback speed and blink completion timing.
+- Source was fetched back from the branch to verify the manifest has three frame entries, the setting is normalized/clamped, and the slider is wired. No CI run had been reported for PR #16 at this update.
+- The repository still has only one idle portrait frame. Continuous idle/breathing animation cannot be claimed complete; it requires additional reviewed multi-frame artwork. Native packaged rendering, animation cadence, compositor behavior, and resource use remain pending.
+
+### Settings, native integration, and performance gates
+
+- Existing persistent settings on `dev`: activity captions, reduced motion, autonomous idle behavior, and character scale (0.75×–1.25×). PR #16 adds animation intensity.
+- Speech, sound, and free-form window positioning controls remain unimplemented because their native service/API support has not been established in the inspected plugin contract. Do not expose nonfunctional controls.
+- Native session reactions, session switching, close/reopen, tray handoff, stale callback handling, missing/corrupt asset fallback, CPU/memory impact, and STT non-regression require live/packaged acceptance; source inspection and CI do not prove them.
