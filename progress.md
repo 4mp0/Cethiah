@@ -116,4 +116,4 @@ and phase exit criteria are in [docs/stabilization/README.md](docs/stabilization
 
 ## STT test coverage follow-up — 2026-12-24
 
-STT regression coverage was expanded on PR #15 with Rust unit tests for complete audio-annotation removal, unmatched annotation openers, music-symbol spacing, and the 64 MiB audio ceiling. CI run #51529758853 is running against this test revision; results are not yet claimed.
+An attempted inline Rust regression module was rejected by the desktop architecture guardrail, which explicitly prohibits automated tests in this workspace. Those tests were removed; no test framework or guardrail exception was added. The implementation remains subject to the existing native build check, while behavior requiring a running desktop remains on the acceptance checklist.
