@@ -41,8 +41,9 @@ updates:
       timezone: Asia/Manila
     open-pull-requests-limit: 5
     groups:
-      github-actions:
-        patterns:
-          - "*"
+      actions-minor-and-patch:
+        update-types:
+          - minor
+          - patch
     commit-message:
       prefix: "ci(actions)"
