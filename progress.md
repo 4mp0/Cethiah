@@ -115,3 +115,6 @@ and phase exit criteria are in [docs/stabilization/README.md](docs/stabilization
 - Added the annoyed expression pose and wired it into manifest validation and runtime selection. The expression set now includes idle, curious, happy, and annoyed. These are discrete poses; timed blinking and continuous animation are still not implemented.
 
 - Added shy and sleepy expression assets and wired them into the manifest and pose selector. The integrated pose set now covers idle, curious, happy, annoyed, shy, and sleepy. Pose assets remain single-frame illustrations; actual blink loops and frame-timed animation remain outstanding.
+
+- Added a configurable autonomous idle behavior: after `session.idle`, Cethiah can enter the sleepy/resting pose after 90 seconds, provided no newer event or user interaction changes the controller revision. The behavior is persisted in plugin settings and can be toggled with the companion idle-behavior command. The idle timer is cancelled on new session events, route changes, setting changes, and window close.
+- Character interaction is now available even when no assistant reply is present; clicking Cethiah triggers a brief shy pose that yields immediately to newer session state.
