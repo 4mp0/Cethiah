@@ -14,18 +14,18 @@ export function DialogCethiahCompanion(props: { readonly onClose: () => void }) 
   function toggleListen() {
     if (listening()) {
       companion.stop()
-      setListening(false)
       return
     }
     setError("")
-    setListening(true)
-    companion.start(
+    const started = companion.start(
       (text) => setTranscript(text),
       (reason) => {
-        setError(reason instanceof Error ? reason.message : String(reason))
+        setError(reason.message)
         setListening(false)
       },
+      () => setListening(false),
     )
+    setListening(started)
   }
 
   onCleanup(() => companion.stop())
