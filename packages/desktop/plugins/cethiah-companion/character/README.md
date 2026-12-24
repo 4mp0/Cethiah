@@ -50,6 +50,7 @@ character/
 - Name frames with zero-padded sequence numbers (for example `frame-000.png`).
 - Do not use contact sheets as runtime animation assets.
 - Record frame rate, loop mode, frame order and state fallback in the manifest.
+- A state may use either `frames` (one file per frame) or `sheet` (a row-major atlas). Sheet metadata uses `image`, `frameWidth`, `frameHeight`, `columns`, and `count`; optional `sheetWidth` and `sheetHeight` describe padded sheets.
 - Keep source artwork separate from derived/optimized runtime files.
 - Do not add placeholder filenames to a manifest as if the files exist. Empty frame arrays mean the state is not yet shipped.
 
@@ -80,6 +81,28 @@ The first Cethiah idle portrait is an AI-generated original concept based on the
 - `sprites/expressions/happy.webp` — happy mood and celebration activity.
 
 These are individual transparent pose assets, not a multi-frame animation. The runtime selects them from the independent mood/activity state; missing or failed expression assets fall back to the required idle portrait.
+
+## Sprite sheet states
+
+The runtime accepts a sheet in place of a `frames` list. Frames are read left to right, then top to bottom, and each cell is clipped to its own viewport. For example:
+
+```json
+"thinking": {
+  "kind": "sprite",
+  "loop": true,
+  "fps": 8,
+  "sheet": {
+    "image": "sprites/thinking.webp",
+    "frameWidth": 124,
+    "frameHeight": 136,
+    "columns": 4,
+    "count": 12
+  },
+  "required": false
+}
+```
+
+This plays 12 cells at 8 frames per second and loops. The sheet image must be in the plugin's `character/` directory; all cells should use the same canvas and baseline. Existing one-file-per-frame states remain supported. Current shipped art is still single-frame portraits; no multi-frame Cethiah sheet has been supplied yet.
 
 - `sprites/expressions/annoyed.webp` — annoyed mood.
 

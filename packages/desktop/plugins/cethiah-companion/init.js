@@ -116,10 +116,24 @@ module.exports = plugin.defineWindow((ctx) => {
     const sequenceCache = Object.create(null);
     function loadSequence(name) {
         const spec = characterManifest.states && characterManifest.states[name];
-        if (!spec || !Array.isArray(spec.frames) || spec.frames.length === 0) return null;
+        if (!spec) return null;
         if (!sequenceCache[name]) {
+            const sheet = spec.sheet;
+            const sheetImage = sheet && typeof sheet.image === "string" ? Images.Load("character/" + sheet.image) : null;
+            const frames = sheet && typeof sheet.image === "string" && sheet.columns > 0 && sheet.frameWidth > 0 && sheet.frameHeight > 0
+                ? Array.from({ length: Math.max(0, Math.floor(sheet.count || 0)) }, (_, index) => ({
+                    image: sheetImage,
+                    x: (index % sheet.columns) * sheet.frameWidth,
+                    y: Math.floor(index / sheet.columns) * sheet.frameHeight,
+                    width: sheet.frameWidth,
+                    height: sheet.frameHeight,
+                    sheetWidth: sheet.sheetWidth || sheet.columns * sheet.frameWidth,
+                    sheetHeight: sheet.sheetHeight || Math.ceil(sheet.count / sheet.columns) * sheet.frameHeight,
+                }))
+                : Array.isArray(spec.frames) ? spec.frames.map((frame) => ({ image: Images.Load("character/" + frame) })) : [];
+            if (frames.length === 0) return null;
             sequenceCache[name] = {
-                frames: spec.frames.map((frame) => Images.Load("character/" + frame)),
+                frames,
                 fps: spec.fps,
                 loop: spec.loop !== false,
             };
@@ -133,6 +147,17 @@ module.exports = plugin.defineWindow((ctx) => {
     let pausedPose = null;
     let spritePlayer = null;
     const balloon = Images.FromSvg(BALLOON);
+
+    function renderCharacterFrame(frame, width, height, opacity = 1, label) {
+        if (frame.x === undefined) {
+            return ui.image({ image: frame.image, label, w: width, h: height, pin: { left: 0, top: 0 }, opacity });
+        }
+        const scale = width / frame.width;
+        return ui.frame(
+            { w: width, h: height, pin: { left: 0, top: 0 }, clip: true, opacity },
+            [ui.image({ image: frame.image, label, w: frame.sheetWidth * scale, h: frame.sheetHeight * scale, pin: { left: -frame.x * scale, top: -frame.y * scale } })],
+        );
+    }
 
 
     // Don't expose a restored conversation when the desktop starts. Clicking
@@ -211,9 +236,9 @@ module.exports = plugin.defineWindow((ctx) => {
             const children = [];
             const characterState = characterController.snapshot();
             const selectedAsset = activeCharacterFrame || idleAsset;
-            const selectedState = selectedAsset ? Images.State(selectedAsset) : null;
+            const selectedState = selectedAsset ? Images.State(selectedAsset.image) : null;
             const idleState = idleAsset
-                ? (selectedAsset === idleAsset ? selectedState : Images.State(idleAsset))
+                ? (selectedAsset === idleAsset ? selectedState : Images.State(idleAsset.image))
                 : null;
             const character = selectedState && selectedState.status === "loaded"
                 ? selectedAsset
@@ -225,7 +250,7 @@ module.exports = plugin.defineWindow((ctx) => {
                 const progress = Math.min(1, (Date.now() - poseTransition.startedAt) / (POSE_CROSSFADE_SECONDS * 1000));
                 if (progress === 1) {
                     poseTransition = null;
-                } else if (Images.State(poseTransition.from).status === "loaded") {
+                } else if (Images.State(poseTransition.from.image).status === "loaded") {
                     previousCharacter = poseTransition.from;
                     characterOpacity = progress;
                 } else {
@@ -286,9 +311,9 @@ module.exports = plugin.defineWindow((ctx) => {
                 };
                 const images = [];
                 if (previousCharacter) {
-                    images.push(ui.image({ image: previousCharacter, w: props.w, h: props.h, pin: { left: 0, top: 0 }, opacity: 1 - characterOpacity }));
+                images.push(renderCharacterFrame(previousCharacter, props.w, props.h, 1 - characterOpacity));
                 }
-                images.push(ui.image({ image: character, label: "Cethiah", w: props.w, h: props.h, pin: { left: 0, top: 0 }, opacity: characterOpacity }));
+                images.push(renderCharacterFrame(character, props.w, props.h, characterOpacity, "Cethiah"));
                 children.push(ui.frame(props, images));
             }
             if (settings.Get().showStatus && statusLabel) {
