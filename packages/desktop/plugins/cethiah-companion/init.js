@@ -303,7 +303,11 @@ module.exports = plugin.defineWindow((ctx) => {
             isBlinking = true;
             syncCharacterPose();
             surface.Refresh();
-            blinkTask = task.delay(0.16, () => {
+            const blinkSequence = loadSequence("blink");
+            const blinkDuration = blinkSequence && blinkSequence.fps > 0
+                ? blinkSequence.frames.length / blinkSequence.fps
+                : 0.16;
+            blinkTask = task.delay(blinkDuration, () => {
                 if (generation !== blinkGeneration) return;
                 blinkTask = null;
                 isBlinking = false;
