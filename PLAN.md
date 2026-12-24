@@ -43,7 +43,7 @@ Cethiah repository.
   MCP values, and disabled imported MCP servers. Focused CLI tests were added,
   but execution is blocked in the clean worktree because workspace dependencies
   are not installed. PR [#22](https://github.com/4mp0/cethiah/pull/22) is open.
-- **Companion:** the current branch adds compact and reply-sized windows,
+- **Companion:** PR [#24](https://github.com/4mp0/cethiah/pull/24) adds compact and reply-sized windows,
   display-aware roaming, a window bounds API, and a six-cell atlas made from
   existing character frames. Those atlas cells are static poses, not newly
   generated multi-frame artwork. The desktop build is in progress; Linux
@@ -81,8 +81,8 @@ Cethiah repository.
   fail, repair the branch and push the fix.
 - [ ] Smoke-test Cethiah on Linux: compact idle window, reply expansion and
   shrink, click interaction, state changes, display bounds, and roaming.
-- [ ] Open and verify the companion PR. Attach focused screenshots or a short
-  recording if the desktop is available.
+- [ ] Verify PR #24. Attach focused screenshots or a short recording if the
+  desktop is available.
 - [ ] Install the workspace dependencies in the settings worktree when
   resources allow, then run the profile test and relevant TUI/CLI checks.
 - [ ] Check CI and mergeability for PRs #21, #22, and the companion PR. Resolve
@@ -155,7 +155,7 @@ Do not run another Cargo build while this attempt is active.
 
 - [x] PR #21 pushed for web search fallback.
 - [x] PR #22 pushed for settings backup and GitHub sync.
-- [ ] Companion branch pushed; PR creation and desktop verification remain.
+- [x] Companion branch and PR #24 pushed; desktop verification remains.
 - [ ] Merge each feature after checks pass; verify `dev` contains each merge.
 - [ ] Do not force-push `dev`, merge a failed build, or claim a live Linux
   acceptance test that was not run.
