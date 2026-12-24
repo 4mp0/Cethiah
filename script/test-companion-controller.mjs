@@ -17,8 +17,8 @@ assert.deepEqual([c.snapshot().mood, c.snapshot().activity], ["happy", "celebrat
 assert.equal(c.set({ mood: "bogus" }), false);
 assert.equal(c.set({ activity: "bogus" }), false);
 assert.equal(c.reset(), true);
+assert.deepEqual([c.snapshot().mood, c.snapshot().activity], ["neutral", "idle"]);
 assert.equal(c.applyServerEvent({ id: "e1", type: "session.execution.started", data: { sessionID: "s2" } }), true);
 assert.deepEqual([c.snapshot().mood, c.snapshot().activity], ["curious", "thinking"]);
-assert.deepEqual([c.snapshot().mood, c.snapshot().activity], ["neutral", "idle"]);
 assert.ok(MOODS.includes("affectionate") && ACTIVITIES.includes("listening"));
 console.log("[companion-controller] All state transition checks passed.");
