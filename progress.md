@@ -104,3 +104,11 @@ and phase exit criteria are in [docs/stabilization/README.md](docs/stabilization
 - Existing persistent settings on `dev`: activity captions, reduced motion, autonomous idle behavior, and character scale (0.75×–1.25×). PR #16 adds animation intensity.
 - Speech, sound, and free-form window positioning controls remain unimplemented because their native service/API support has not been established in the inspected plugin contract. Do not expose nonfunctional controls.
 - Native session reactions, session switching, close/reopen, tray handoff, stale callback handling, missing/corrupt asset fallback, CPU/memory impact, and STT non-regression require live/packaged acceptance; source inspection and CI do not prove them.
+
+
+## Latest acceptance update — 2026-12-24
+
+- STT PR #15: all four jobs passed in CI run #51526212943, including the native Rust dictation feature check. This resolves the build gate for the conflict-marker fix; live microphone/Whisper, editor/caret insertion, cancellation under real inference, and no-auto-submit behavior remain to be accepted on a running desktop.
+- Companion PR #16: its first CI run #51527004976 failed for two specific reasons: the branch still contained the old STT conflict block from dev, and the proposed three-frame blink sequence violated the manifest validator's same-canvas rule (idle 124×136; blink expression 93×102). The PR branch has now been updated with the verified STT helper and a single-frame blink pose. A fresh CI run is still required; do not report that branch as green yet.
+- The current art supports a short closed-eye pose followed by a return to the idle image, not a three-frame manifest animation or continuous breathing. Additional reviewed art is needed for idle motion.
+- No native packaged rendering, compositor, real session-switch, microphone, or performance acceptance was run in this environment. These remain explicit blockers.
