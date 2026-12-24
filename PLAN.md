@@ -37,7 +37,7 @@ Cethiah repository.
 - **Web search:** automatic searches now move to another provider after quota
   and temporary errors, including HTTP 402; explicit provider queries and auth
   errors remain pinned. Focused tests and core TypeScript checks passed. PR
-  [#21](https://github.com/4mp0/cethiah/pull/21) is open.
+  [#21](https://github.com/4mp0/cethiah/pull/21) is merged into `dev`.
 - **Settings backup:** local import/export and private GitHub sync have a
   preview, conservative merge, rollback record, safe-field allowlist, redacted
   MCP values, and disabled imported MCP servers. Focused CLI tests were added,
@@ -160,7 +160,7 @@ Do not run another Cargo build while this attempt is active.
 
 ## PR and merge tracking
 
-- [x] PR #21 pushed for web search fallback.
+- [x] PR #21 merged into `dev` for web search fallback.
 - [x] PR #22 pushed for settings backup and GitHub sync.
 - [x] Companion branch and PR #24 pushed; desktop verification remains.
 - [x] WSL branch and PR #25 pushed; Cethiah's own WSL CLI artifact remains a
