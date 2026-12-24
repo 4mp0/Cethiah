@@ -51,8 +51,12 @@ in a listening state after recognition has ended or failed.
 
 **Goal:** Make microphone capture and local Whisper process handling reliable.
 
-- Audit PipeWire startup, device selection, EOF, stop, cancel, timeout, and
+- Audit PipeWire startup, device selection, EOF, stop, cancel, watchdog, and
   child-process cleanup.
+- Do not impose a wall-clock recording cutoff. Bound in-memory capture by a
+  documented byte ceiling and keep cancellation responsive.
+- Give local Whisper a generous configurable watchdog; `CETHIAH_STT_WATCHDOG_SECS`
+  defaults to 600 seconds and `0` disables the deadline.
 - Verify WAV header/sample format, bounded buffering, and cancellation while
   capture or inference is active.
 - Improve actionable errors without leaking audio or transcript content.
@@ -106,7 +110,7 @@ not a claimed pass.
 
 ## Current milestone
 
-**Phase 3 in progress — transcript quality and safe delivery. Phases 1 and 2 code verification are complete; live microphone acceptance remains pending.**
+**Phase 3 in progress — transcript quality and safe delivery. The STT recording/time-budget redesign is implemented on `dev`; build and live microphone acceptance are pending.**
 
 The last verified `dev` head before this plan was
 `8f9f8cc16b9cb5a146f81ff7aa24c640e53cac39`. The separate
@@ -124,7 +128,7 @@ merged wholesale. Relevant fixes will be reviewed and ported deliberately.
 
 ### Completed milestone: Phase 2
 
-- Native Whisper transcription now receives a recording-length-aware timeout: 30 seconds plus 1.5 seconds per recorded second, capped at 120 seconds. The machine timeout and worker deadline are aligned so the UI does not cancel the worker prematurely.
+- Native Linux recording no longer stops at 60 seconds. Capture is user-stopped or cancelled, with a 64 MiB in-memory audio ceiling (approximately 17 minutes of stereo PCM) to prevent unbounded allocation. This is a buffer safety bound, not an elapsed-time budget. Whisper's former recording-scaled 120-second cap is replaced with a configurable watchdog: `CETHIAH_STT_WATCHDOG_SECS` defaults to 600 seconds; set it to `0` to disable the deadline. The UI state machine and worker share this watchdog setting, and Escape cancellation remains independent.
 - Added a Linux CI job that runs `cargo check --locked -p opencode-feature-dictation` using the pinned Rust toolchain and desktop system dependencies.
 - CI run #51494896972 passed all four jobs: Core preflight, TUI companion regression, native dictation Rust build, and desktop architecture guardrails.
 - This is code/build verification only. Real PipeWire capture, real Whisper transcription, and live desktop acceptance remain pending.
