@@ -67,7 +67,7 @@ Provide controls for enable/disable, autonomous behavior, animation intensity/qu
 - **Exit:** this plan exists on `dev`; `main` remains untouched.
 
 ### Phase 1 — Character asset contract and pipeline
-- [x] Define machine-readable character/animation manifest and asset naming/validation rules.
+- [x] Define machine-readable character/animation manifest and asset naming/validation rules, including image-header dimension/alpha validation.
 - [x] Lock visual specification to the non-negotiable character brief above.
 - [x] Verify asset resolution and supported image formats from the plugin contract.
 - [x] Produce and validate a small baseline set before expanding to all states.
@@ -145,3 +145,8 @@ Source review found that opening the companion and changing the routed session r
 ## Rigging feasibility spike — 2026-12-24
 
 The current plugin UI contract exposes per-node visual `scale`, `rotate`, `origin`, and `offset` layout properties, so simple layered-image motion is technically plausible with separate transparent layer assets. The inspected contract does not establish a built-in skeletal/Live2D runtime. No rig is being added without approved separated artwork and native performance/packaging evidence; the sprite renderer remains the production path and the rig experiment is deferred rather than introducing an unverified dependency.
+
+
+## Asset validator hardening — 2026-12-24
+
+The companion asset validator now inspects PNG/WebP headers instead of checking only path existence. It rejects unsupported/corrupt image headers, missing alpha transparency, and inconsistent frame canvas dimensions within a state. A pure regression test covers PNG alpha, WebP VP8X/VP8L dimensions and alpha metadata, opaque WebP, and unsupported formats. This strengthens the CI asset contract; it does not replace visual identity review or packaged native rendering acceptance.

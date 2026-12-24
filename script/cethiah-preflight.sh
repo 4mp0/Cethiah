@@ -8,6 +8,7 @@ fi
 [[ $(bun --version) == 1.4.4 ]] || { echo "Bun 1.4.4 required" >&2; exit 1; }
 
 # Companion identity/assets and pure state-machine regression checks.
+bun script/test-companion-image-info.mjs
 bun script/validate-companion-assets.mjs
 bun script/test-companion-controller.mjs
 bun script/test-companion-sprite-player.mjs

@@ -64,6 +64,7 @@ Separate layers only after the final character design is approved. Keep the rig 
 - [ ] Complexion reads morena/tan Filipina.
 - [ ] Canvas dimensions and anchors match within each animation.
 - [ ] Alpha channel is valid and edges have no unwanted matte.
+- [ ] Every frame decodes as PNG/WebP with valid dimensions; frames within one sequence share a canvas size.
 - [ ] Frame sequence and timing match the manifest.
 - [ ] Asset paths resolve in the packaged desktop plugin, not only in a development checkout.
 - [ ] Missing optional states fall back safely to idle/static art.

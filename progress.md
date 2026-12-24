@@ -77,3 +77,6 @@ and phase exit criteria are in [docs/stabilization/README.md](docs/stabilization
 - The renderer contract exposes image-node scale/rotation/origin/offset transforms, but no verified skeletal rig API. Rigging remains an optional experiment and is deferred until layered source art and native packaging/performance can be validated.
 - Native Linux rendering, packaged asset resolution, real session-switch reactions, compositor behavior, CPU/memory impact, and STT non-regression still require acceptance evidence. CI does not prove those runtime behaviors.
 - Next gates: complete the current CI run; integrate approved multi-frame idle/blink artwork; refine settings and personality; then run the documented native acceptance checklist. Do not mark any phase complete until its exit criteria are met.
+
+
+- **Asset contract hardening prepared:** the validator now inspects PNG/WebP dimensions and alpha metadata, rejects unsupported/corrupt headers and non-transparent frames, and enforces matching canvas sizes within each state. Pure parser regression tests cover PNG, WebP VP8X/VP8L, opaque images, and unsupported formats. This change is queued for the next CI cycle.

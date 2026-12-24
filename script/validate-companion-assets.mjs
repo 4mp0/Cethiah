@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-import { access, readFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
+import { inspectImage } from "./companion-image-info.mjs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -44,19 +45,27 @@ for (const [stateName, state] of Object.entries(states)) {
     continue;
   }
   if (!Number.isFinite(state.fps) || state.fps <= 0) fail(`states.${stateName}.fps must be positive`);
+  let stateDimensions = null;
   for (const frame of state.frames) {
     if (typeof frame !== "string" || !frame.trim()) {
       fail(`states.${stateName} contains an invalid frame path`);
       continue;
     }
-    if (path.isAbsolute(frame) || frame.split(/[\\/]/).includes("..")) {
+    if (path.isAbsolute(frame) || frame.split(/[\\\\/]/).includes("..")) {
       fail(`states.${stateName} frame path must stay inside character/: ${frame}`);
       continue;
     }
     try {
-      await access(path.join(characterRoot, frame));
-    } catch {
-      fail(`states.${stateName} references a missing asset: ${frame}`);
+      const bytes = await readFile(path.join(characterRoot, frame));
+      const info = inspectImage(bytes);
+      if (!info.hasAlpha) fail(`states.${stateName} frame has no alpha transparency: ${frame}`);
+      if (stateDimensions && (info.width !== stateDimensions.width || info.height !== stateDimensions.height)) {
+        fail(`states.${stateName} frames must share canvas dimensions (${frame}: ${info.width}x${info.height}, expected ${stateDimensions.width}x${stateDimensions.height})`);
+      } else if (!stateDimensions) {
+        stateDimensions = { width: info.width, height: info.height };
+      }
+    } catch (error) {
+      fail(`states.${stateName} has an invalid or unreadable image ${frame}: ${error.message}`);
     }
   }
 }
