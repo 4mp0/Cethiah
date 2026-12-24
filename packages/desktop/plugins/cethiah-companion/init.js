@@ -9,6 +9,7 @@ const characterManifest = require("./character/manifest.json");
 const WINDOW_ID = "companion";
 const MAX_TEXT = 700;
 const REPLY_SECONDS = 8;
+const DEFAULT_BLINK_INTERVAL_SECONDS = 4.5;
 const POSE_FALLBACKS = Object.freeze({ concerned: "curious", affectionate: "happy" });
 
 const BALLOON = `<svg xmlns="http://www.w3.org/2000/svg" width="504" height="296" viewBox="0 0 252 148">
@@ -38,7 +39,7 @@ module.exports = plugin.defineWindow((ctx) => {
     const Store = ctx.GetService("Store");
     const settings = Store.Value("companion.settings", { showStatus: true, autonomousBehavior: true, reducedMotion: false });
     const storedSettings = settings.Get() || {};
-    settings.Set({ ...storedSettings, showStatus: storedSettings.showStatus !== false, autonomousBehavior: storedSettings.autonomousBehavior !== false, reducedMotion: storedSettings.reducedMotion === true, characterScale: Number.isFinite(storedSettings.characterScale) ? Math.max(0.75, Math.min(1.25, storedSettings.characterScale)) : 1, animationIntensity: Number.isFinite(storedSettings.animationIntensity) ? Math.max(0.5, Math.min(1.5, storedSettings.animationIntensity)) : 1 });
+    settings.Set({ ...storedSettings, showStatus: storedSettings.showStatus !== false, autonomousBehavior: storedSettings.autonomousBehavior !== false, reducedMotion: storedSettings.reducedMotion === true, blinkIntervalSeconds: Number.isFinite(storedSettings.blinkIntervalSeconds) ? Math.max(2.5, Math.min(8, storedSettings.blinkIntervalSeconds)) : DEFAULT_BLINK_INTERVAL_SECONDS, characterScale: Number.isFinite(storedSettings.characterScale) ? Math.max(0.75, Math.min(1.25, storedSettings.characterScale)) : 1, animationIntensity: Number.isFinite(storedSettings.animationIntensity) ? Math.max(0.5, Math.min(1.5, storedSettings.animationIntensity)) : 1 });
     let idleTask = null;
     let reactionTask = null;
     let reactionGeneration = 0;
@@ -330,6 +331,11 @@ module.exports = plugin.defineWindow((ctx) => {
 
     syncCharacterPose(true);
 
+    function getBlinkIntervalSeconds() {
+        const value = settings.Get().blinkIntervalSeconds;
+        return Number.isFinite(value) ? Math.max(2.5, Math.min(8, value)) : DEFAULT_BLINK_INTERVAL_SECONDS;
+    }
+
     function scheduleBlinkEnd() {
         if (blinkTask) task.cancel(blinkTask);
         const generation = blinkGeneration;
@@ -346,11 +352,11 @@ module.exports = plugin.defineWindow((ctx) => {
             isBlinking = false;
             syncCharacterPose();
             surface.Refresh();
-            scheduleBlink(4.5);
+            scheduleBlink(getBlinkIntervalSeconds());
         });
     }
 
-    function scheduleBlink(delaySeconds = 4.5) {
+    function scheduleBlink(delaySeconds = getBlinkIntervalSeconds()) {
         cancelBlink();
         if (!Windows.IsOpen(WINDOW_ID) || settings.Get().reducedMotion === true) return;
         const generation = blinkGeneration;
@@ -526,6 +532,29 @@ module.exports = plugin.defineWindow((ctx) => {
                         scheduleBlinkEnd();
                     }
                     syncCharacterPose(true);
+                    surface.Refresh();
+                }),
+            }),
+        ),
+    });
+
+    ctx.AddSetting({
+        id: "blink-interval",
+        title: "Blink frequency",
+        description: "Adjust how often Cethiah blinks while idle.",
+        render: (view) => ui.settingsRow(
+            { id: "blink-interval", title: "Blink frequency", description: "Set the idle blink interval from 2.5 to 8 seconds." },
+            ui.slider({
+                value: getBlinkIntervalSeconds(),
+                min: 2.5,
+                max: 8,
+                step: 0.5,
+                showValue: true,
+                onChange: view.Handler((event) => {
+                    if (!event || !Number.isFinite(event.numberValue)) return;
+                    const blinkIntervalSeconds = Math.round(Math.max(2.5, Math.min(8, event.numberValue)) * 2) / 2;
+                    settings.Set({ ...settings.Get(), blinkIntervalSeconds });
+                    if (Windows.IsOpen(WINDOW_ID)) scheduleBlink(1);
                     surface.Refresh();
                 }),
             }),
