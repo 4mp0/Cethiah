@@ -1,0 +1,49 @@
+"use strict";
+
+const MOODS = Object.freeze(["neutral", "happy", "curious", "annoyed", "shy", "sleepy", "affectionate", "concerned"]);
+const ACTIVITIES = Object.freeze(["idle", "listening", "thinking", "working", "celebrating", "resting"]);
+
+const EVENT_TRANSITIONS = Object.freeze({
+  "session.execution.started": { mood: "curious", activity: "thinking" },
+  "session.tool.called": { mood: null, activity: "working" },
+  "session.tool.success": { mood: null, activity: "working" },
+  "session.tool.failed": { mood: "concerned", activity: "working" },
+  "session.execution.succeeded": { mood: "happy", activity: "celebrating" },
+  "session.execution.failed": { mood: "concerned", activity: "idle" },
+  "session.execution.interrupted": { mood: "neutral", activity: "idle" },
+  "session.idle": { mood: "neutral", activity: "idle" },
+});
+
+function createController(initial = {}) {
+  let state = {
+    mood: MOODS.includes(initial.mood) ? initial.mood : "neutral",
+    activity: ACTIVITIES.includes(initial.activity) ? initial.activity : "idle",
+    revision: 0,
+    lastEventId: null,
+  };
+  function snapshot() { return { ...state }; }
+  function set(patch) {
+    const mood = patch.mood === undefined ? state.mood : patch.mood;
+    const activity = patch.activity === undefined ? state.activity : patch.activity;
+    if (!MOODS.includes(mood) || !ACTIVITIES.includes(activity)) return false;
+    if (mood === state.mood && activity === state.activity) return false;
+    state = { ...state, mood, activity, revision: state.revision + 1 };
+    return true;
+  }
+  function applyServerEvent(event) {
+    if (!event || typeof event.type !== "string" || !event.data || typeof event.data !== "object") return false;
+    if (event.id && event.id === state.lastEventId) return false;
+    const transition = EVENT_TRANSITIONS[event.type];
+    if (!transition) return false;
+    const patch = {};
+    if (transition.mood) patch.mood = transition.mood;
+    if (transition.activity) patch.activity = transition.activity;
+    const changed = set(patch);
+    if (event.id) state = { ...state, lastEventId: event.id };
+    return changed;
+  }
+  function reset() { return set({ mood: "neutral", activity: "idle" }); }
+  return Object.freeze({ snapshot, set, applyServerEvent, reset });
+}
+
+module.exports = { MOODS, ACTIVITIES, createController };

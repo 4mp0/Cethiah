@@ -2,6 +2,7 @@
 
 const plugin = require("@opencode/plugin");
 const ui = require("@opencode/ui");
+const { createController } = require("./character/controller.js");
 
 const WINDOW_ID = "companion";
 const MAX_TEXT = 700;
@@ -68,6 +69,9 @@ module.exports = plugin.defineWindow((ctx) => {
     const Images = ctx.GetService("Images");
     const Timeline = ctx.GetService("Timeline");
     const Windows = ctx.GetService("Windows");
+    const Server = ctx.GetService("Server");
+    const Sessions = ctx.GetService("Sessions");
+    const characterController = createController();
 
     // The required idle frame is packaged beside the manifest. Keep the
     // legacy SVG available as a resilient fallback if decoding or packaging

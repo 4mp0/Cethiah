@@ -1,0 +1,22 @@
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+const require = createRequire(import.meta.url);
+const { createController, MOODS, ACTIVITIES } = require("../packages/desktop/plugins/cethiah-companion/character/controller.js");
+
+const c = createController();
+assert.deepEqual([c.snapshot().mood, c.snapshot().activity], ["neutral", "idle"]);
+assert.equal(c.set({ mood: "happy", activity: "working" }), true);
+assert.deepEqual([c.snapshot().mood, c.snapshot().activity], ["happy", "working"]);
+assert.equal(c.applyServerEvent({ id: "e1", type: "session.tool.called", data: { sessionID: "s1" } }), false);
+assert.deepEqual([c.snapshot().mood, c.snapshot().activity], ["happy", "working"]);
+assert.equal(c.applyServerEvent({ id: "e1", type: "session.execution.failed", data: { sessionID: "s1" } }), false);
+assert.equal(c.applyServerEvent({ id: "e2", type: "session.tool.failed", data: { sessionID: "s1" } }), true);
+assert.deepEqual([c.snapshot().mood, c.snapshot().activity], ["concerned", "working"]);
+assert.equal(c.applyServerEvent({ id: "e3", type: "session.execution.succeeded", data: { sessionID: "s1" } }), true);
+assert.deepEqual([c.snapshot().mood, c.snapshot().activity], ["happy", "celebrating"]);
+assert.equal(c.set({ mood: "bogus" }), false);
+assert.equal(c.set({ activity: "bogus" }), false);
+assert.equal(c.reset(), true);
+assert.deepEqual([c.snapshot().mood, c.snapshot().activity], ["neutral", "idle"]);
+assert.ok(MOODS.includes("affectionate") && ACTIVITIES.includes("listening"));
+console.log("[companion-controller] All state transition checks passed.");
