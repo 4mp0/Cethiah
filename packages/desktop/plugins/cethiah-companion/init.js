@@ -40,6 +40,7 @@ module.exports = plugin.defineWindow((ctx) => {
     settings.Set({ ...storedSettings, showStatus: storedSettings.showStatus !== false, autonomousBehavior: storedSettings.autonomousBehavior !== false, reducedMotion: storedSettings.reducedMotion === true, characterScale: Number.isFinite(storedSettings.characterScale) ? Math.max(0.75, Math.min(1.25, storedSettings.characterScale)) : 1 });
     let idleTask = null;
     let reactionTask = null;
+    let reactionGeneration = 0;
     let blinkTask = null;
     let isBlinking = false;
     let blinkGeneration = 0;
@@ -56,6 +57,12 @@ module.exports = plugin.defineWindow((ctx) => {
         idleGeneration += 1;
         if (idleTask) task.cancel(idleTask);
         idleTask = null;
+    }
+
+    function cancelReaction() {
+        reactionGeneration += 1;
+        if (reactionTask) task.cancel(reactionTask);
+        reactionTask = null;
     }
 
     const characterController = createController();
@@ -145,9 +152,8 @@ module.exports = plugin.defineWindow((ctx) => {
         transparent: true,
         onClose: () => {
             cancelAutonomousIdle();
-            if (reactionTask) task.cancel(reactionTask);
+            cancelReaction();
             cancelBlink();
-            reactionTask = null;
             blinkTask = null;
             isBlinking = false;
             pausedPose = activePose;
@@ -202,9 +208,11 @@ module.exports = plugin.defineWindow((ctx) => {
                     isBlinking = false;
                     characterController.set({ mood: "shy" });
                     syncCharacterPose();
-                    if (reactionTask) task.cancel(reactionTask);
+                    cancelReaction();
+                    const generation = reactionGeneration;
                     const reactionRevision = characterController.snapshot().revision;
                     reactionTask = task.delay(1.8, () => {
+                        if (generation !== reactionGeneration) return;
                         reactionTask = null;
                         const current = characterController.snapshot();
                         if (current.revision !== reactionRevision || current.mood !== "shy") return;
@@ -338,9 +346,8 @@ module.exports = plugin.defineWindow((ctx) => {
         const sessionId = routedSessionId();
         if (!sessionId || !event || !event.data || event.data.sessionID !== sessionId) return;
         cancelAutonomousIdle();
-        if (reactionTask) task.cancel(reactionTask);
+        cancelReaction();
         cancelBlink();
-        reactionTask = null;
         blinkTask = null;
         isBlinking = false;
         const changed = characterController.applyServerEvent(event);
@@ -353,9 +360,8 @@ module.exports = plugin.defineWindow((ctx) => {
 
     Sessions.RoutedChanged.Connect(() => {
         cancelAutonomousIdle();
-        if (reactionTask) task.cancel(reactionTask);
+        cancelReaction();
         cancelBlink();
-        reactionTask = null;
         blinkTask = null;
         isBlinking = false;
         characterController.reset();
