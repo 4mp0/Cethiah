@@ -4,6 +4,7 @@ const MOODS = Object.freeze(["neutral", "happy", "curious", "annoyed", "shy", "s
 const ACTIVITIES = Object.freeze(["idle", "listening", "thinking", "working", "celebrating", "resting"]);
 
 const EVENT_TRANSITIONS = Object.freeze({
+  "session.inbox.enqueued": { mood: "curious", activity: "thinking" },
   "session.execution.started": { mood: "curious", activity: "thinking" },
   "session.step.started": { mood: null, activity: "thinking" },
   "session.step.first-token": { mood: "curious", activity: "thinking" },
@@ -38,6 +39,9 @@ function createController(initial = {}) {
   function applyServerEvent(event) {
     if (!event || typeof event.type !== "string" || !event.data || typeof event.data !== "object") return false;
     if (event.id && seenEventIds.has(event.id)) return false;
+    // Only an actual user prompt should trigger the companion's response;
+    // synthetic, compaction, and move inbox items are internal operations.
+    if (event.type === "session.inbox.enqueued" && event.data.item?.type !== "user") return false;
     const transition = EVENT_TRANSITIONS[event.type];
     if (!transition) return false;
     const patch = {};

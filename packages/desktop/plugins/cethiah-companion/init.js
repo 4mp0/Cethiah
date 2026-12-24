@@ -9,6 +9,8 @@ const characterManifest = require("./character/manifest.json");
 const WINDOW_ID = "companion";
 const MAX_TEXT = 700;
 const REPLY_SECONDS = 8;
+const DEFAULT_BLINK_INTERVAL_SECONDS = 4.5;
+const POSE_FALLBACKS = Object.freeze({ concerned: "curious", affectionate: "happy" });
 
 const BALLOON = `<svg xmlns="http://www.w3.org/2000/svg" width="504" height="296" viewBox="0 0 252 148">
     <path fill="#fffbee" stroke="#241d42" stroke-width="3.5" stroke-linejoin="round"
@@ -37,7 +39,7 @@ module.exports = plugin.defineWindow((ctx) => {
     const Store = ctx.GetService("Store");
     const settings = Store.Value("companion.settings", { showStatus: true, autonomousBehavior: true, reducedMotion: false });
     const storedSettings = settings.Get() || {};
-    settings.Set({ ...storedSettings, showStatus: storedSettings.showStatus !== false, autonomousBehavior: storedSettings.autonomousBehavior !== false, reducedMotion: storedSettings.reducedMotion === true, characterScale: Number.isFinite(storedSettings.characterScale) ? Math.max(0.75, Math.min(1.25, storedSettings.characterScale)) : 1 });
+    settings.Set({ ...storedSettings, showStatus: storedSettings.showStatus !== false, autonomousBehavior: storedSettings.autonomousBehavior !== false, reducedMotion: storedSettings.reducedMotion === true, blinkIntervalSeconds: Number.isFinite(storedSettings.blinkIntervalSeconds) ? Math.max(2.5, Math.min(8, storedSettings.blinkIntervalSeconds)) : DEFAULT_BLINK_INTERVAL_SECONDS, characterScale: Number.isFinite(storedSettings.characterScale) ? Math.max(0.75, Math.min(1.25, storedSettings.characterScale)) : 1, animationIntensity: Number.isFinite(storedSettings.animationIntensity) ? Math.max(0.5, Math.min(1.5, storedSettings.animationIntensity)) : 1 });
     let idleTask = null;
     let reactionTask = null;
     let reactionGeneration = 0;
@@ -45,12 +47,45 @@ module.exports = plugin.defineWindow((ctx) => {
     let isBlinking = false;
     let blinkGeneration = 0;
     let idleGeneration = 0;
+    let breathingTask = null;
+    let breathingGeneration = 0;
+    let breathingScale = 1;
 
     function cancelBlink() {
         blinkGeneration += 1;
         if (blinkTask) task.cancel(blinkTask);
         blinkTask = null;
         isBlinking = false;
+    }
+
+    function cancelBreathing() {
+        breathingGeneration += 1;
+        if (breathingTask) task.cancel(breathingTask);
+        breathingTask = null;
+        breathingScale = 1;
+    }
+
+    function scheduleBreathing(delaySeconds = 1.6) {
+        if (breathingTask) task.cancel(breathingTask);
+        if (!Windows.IsOpen(WINDOW_ID) || settings.Get().reducedMotion === true) {
+            breathingTask = null;
+            breathingScale = 1;
+            return;
+        }
+        const generation = ++breathingGeneration;
+        breathingTask = task.delay(delaySeconds, () => {
+            if (generation !== breathingGeneration) return;
+            breathingTask = null;
+            if (!Windows.IsOpen(WINDOW_ID) || settings.Get().reducedMotion === true) {
+                breathingScale = 1;
+                return;
+            }
+            // A restrained visual pulse keeps the still portrait from feeling
+            // inert while we wait for reviewed multi-frame breathing artwork.
+            breathingScale = breathingScale === 1 ? 1.012 : 1;
+            surface.Refresh();
+            scheduleBreathing(1.6);
+        });
     }
 
     function cancelAutonomousIdle() {
@@ -137,6 +172,7 @@ module.exports = plugin.defineWindow((ctx) => {
         }
         pausedPose = null;
         scheduleBlink(1.2);
+        scheduleBreathing();
         // Re-arm autonomous idle when the companion becomes visible again.
         scheduleAutonomousIdle();
     }
@@ -151,6 +187,7 @@ module.exports = plugin.defineWindow((ctx) => {
         frameless: true,
         transparent: true,
         onClose: () => {
+            cancelBreathing();
             cancelAutonomousIdle();
             cancelReaction();
             cancelBlink();
@@ -195,7 +232,7 @@ module.exports = plugin.defineWindow((ctx) => {
             const shownReply = visible(reply);
             if (character) {
                 const characterScale = settings.Get().characterScale || 1;
-                const props = { w: 124 * characterScale, h: 136 * characterScale, pin: { right: 0, bottom: 0 } };
+                const props = { w: 124 * characterScale, h: 136 * characterScale, scale: breathingScale, origin: { x: 0.5, y: 1 }, pin: { right: 0, bottom: 0 } };
                 props.label = reply ? (shownReply ? "Hide reply" : "Show latest reply") : "Interact with Cethiah";
                 props.onPress = () => {
                     if (reply) {
@@ -261,17 +298,24 @@ module.exports = plugin.defineWindow((ctx) => {
 
     function resolveCharacterPose() {
         const current = characterController.snapshot();
-        return isBlinking ? "blink"
-            : current.activity === "celebrating" ? "happy"
-            : current.activity === "resting" ? "sleepy"
-            : current.mood;
+        if (isBlinking) return "blink";
+        // Preserve deliberate reactions (especially the click-to-greet shy
+        // pose) even while an OpenCode activity is still in progress.
+        if (["happy", "annoyed", "shy", "affectionate"].includes(current.mood)) return current.mood;
+        // Give activity states a visible expression instead of changing only
+        // the caption when the current mood is neutral or transitional.
+        if (current.activity === "celebrating") return "happy";
+        if (current.activity === "resting") return "sleepy";
+        if (current.activity === "working") return current.mood === "concerned" ? "curious" : "annoyed";
+        if (current.activity === "listening" || current.activity === "thinking") return "curious";
+        return current.mood;
     }
 
     function syncCharacterPose(force = false) {
         const pose = resolveCharacterPose();
         if (!force && pose === activePose) return;
         activePose = pose;
-        const sequence = loadSequence(pose) || idleSequence;
+        const sequence = loadSequence(pose) || loadSequence(POSE_FALLBACKS[pose]) || idleSequence;
         if (!sequence || sequence.frames.length === 0) {
             activeCharacterFrame = null;
             return;
@@ -280,14 +324,39 @@ module.exports = plugin.defineWindow((ctx) => {
         const visibleFrames = Windows.IsOpen(WINDOW_ID) && !reducedMotion ? sequence.frames : sequence.frames.slice(0, 1);
         spritePlayer.play({
             frames: visibleFrames,
-            fps: sequence.fps,
+            fps: sequence.fps * (settings.Get().animationIntensity || 1),
             loop: Windows.IsOpen(WINDOW_ID) && !reducedMotion && sequence.loop,
         });
     }
 
     syncCharacterPose(true);
 
-    function scheduleBlink(delaySeconds = 4.5) {
+    function getBlinkIntervalSeconds() {
+        const value = settings.Get().blinkIntervalSeconds;
+        return Number.isFinite(value) ? Math.max(2.5, Math.min(8, value)) : DEFAULT_BLINK_INTERVAL_SECONDS;
+    }
+
+    function scheduleBlinkEnd() {
+        if (blinkTask) task.cancel(blinkTask);
+        const generation = blinkGeneration;
+        const blinkSequence = loadSequence("blink");
+        const blinkFps = blinkSequence && blinkSequence.fps > 0
+            ? blinkSequence.fps * (settings.Get().animationIntensity || 1)
+            : 0;
+        const blinkDuration = blinkFps > 0
+            ? blinkSequence.frames.length / blinkFps
+            : 0.16;
+        blinkTask = task.delay(blinkDuration, () => {
+            if (generation !== blinkGeneration) return;
+            blinkTask = null;
+            isBlinking = false;
+            syncCharacterPose();
+            surface.Refresh();
+            scheduleBlink(getBlinkIntervalSeconds());
+        });
+    }
+
+    function scheduleBlink(delaySeconds = getBlinkIntervalSeconds()) {
         cancelBlink();
         if (!Windows.IsOpen(WINDOW_ID) || settings.Get().reducedMotion === true) return;
         const generation = blinkGeneration;
@@ -303,14 +372,7 @@ module.exports = plugin.defineWindow((ctx) => {
             isBlinking = true;
             syncCharacterPose();
             surface.Refresh();
-            blinkTask = task.delay(0.16, () => {
-                if (generation !== blinkGeneration) return;
-                blinkTask = null;
-                isBlinking = false;
-                syncCharacterPose();
-                surface.Refresh();
-                scheduleBlink(4.5);
-            });
+            scheduleBlinkEnd();
         });
     }
 
@@ -410,6 +472,7 @@ module.exports = plugin.defineWindow((ctx) => {
                     settings.Set({ ...current, reducedMotion: enabled });
                     if (enabled) {
                         cancelBlink();
+                        cancelBreathing();
                         cancelAutonomousIdle();
                         blinkTask = null;
                         isBlinking = false;
@@ -417,6 +480,7 @@ module.exports = plugin.defineWindow((ctx) => {
                     syncCharacterPose(true);
                     if (!enabled) {
                         scheduleBlink(1.5);
+                        scheduleBreathing();
                         scheduleAutonomousIdle();
                     }
                     surface.Refresh();
@@ -441,6 +505,56 @@ module.exports = plugin.defineWindow((ctx) => {
                     if (!event || !Number.isFinite(event.numberValue)) return;
                     const characterScale = Math.round(Math.max(0.75, Math.min(1.25, event.numberValue)) * 20) / 20;
                     settings.Set({ ...settings.Get(), characterScale });
+                    surface.Refresh();
+                }),
+            }),
+        ),
+    });
+
+    ctx.AddSetting({
+        id: "animation-intensity",
+        title: "Animation intensity",
+        description: "Adjust the speed of timed expressions and future sprite animations.",
+        render: (view) => ui.settingsRow(
+            { id: "animation-intensity", title: "Animation intensity", description: "Adjust animation speed from subtle to lively." },
+            ui.slider({
+                value: settings.Get().animationIntensity || 1,
+                min: 0.5,
+                max: 1.5,
+                step: 0.1,
+                showValue: true,
+                onChange: view.Handler((event) => {
+                    if (!event || !Number.isFinite(event.numberValue)) return;
+                    const animationIntensity = Math.round(Math.max(0.5, Math.min(1.5, event.numberValue)) * 10) / 10;
+                    settings.Set({ ...settings.Get(), animationIntensity });
+                    if (isBlinking) {
+                        blinkGeneration += 1;
+                        scheduleBlinkEnd();
+                    }
+                    syncCharacterPose(true);
+                    surface.Refresh();
+                }),
+            }),
+        ),
+    });
+
+    ctx.AddSetting({
+        id: "blink-interval",
+        title: "Blink frequency",
+        description: "Adjust how often Cethiah blinks while idle.",
+        render: (view) => ui.settingsRow(
+            { id: "blink-interval", title: "Blink frequency", description: "Set the idle blink interval from 2.5 to 8 seconds." },
+            ui.slider({
+                value: getBlinkIntervalSeconds(),
+                min: 2.5,
+                max: 8,
+                step: 0.5,
+                showValue: true,
+                onChange: view.Handler((event) => {
+                    if (!event || !Number.isFinite(event.numberValue)) return;
+                    const blinkIntervalSeconds = Math.round(Math.max(2.5, Math.min(8, event.numberValue)) * 2) / 2;
+                    settings.Set({ ...settings.Get(), blinkIntervalSeconds });
+                    if (Windows.IsOpen(WINDOW_ID)) scheduleBlink(1);
                     surface.Refresh();
                 }),
             }),

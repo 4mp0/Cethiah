@@ -45,7 +45,7 @@
     "blink": {
       "kind": "sprite",
       "loop": false,
-      "fps": 6,
+      "fps": 8,
       "frames": [
         "sprites/expressions/blink.webp"
       ],

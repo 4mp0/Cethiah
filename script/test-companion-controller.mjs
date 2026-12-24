@@ -27,5 +27,8 @@ assert.equal(c.applyServerEvent({ id: "e3", type: "session.tool.input.started", 
 assert.deepEqual([c.snapshot().mood, c.snapshot().activity], ["curious", "working"]);
 assert.equal(c.applyServerEvent({ id: "e4", type: "session.tool.success", data: { sessionID: "s2" } }), false);
 assert.equal(c.snapshot().activity, "working");
+assert.equal(c.applyServerEvent({ id: "e5", type: "session.inbox.enqueued", data: { sessionID: "s2", item: { type: "synthetic" } } }), false, "internal inbox items must not trigger a user reaction");
+assert.equal(c.applyServerEvent({ id: "e6", type: "session.inbox.enqueued", data: { sessionID: "s2", item: { type: "user" } } }), true, "a queued user prompt should trigger a visible thinking reaction");
+assert.deepEqual([c.snapshot().mood, c.snapshot().activity], ["curious", "thinking"]);
 assert.ok(MOODS.includes("affectionate") && ACTIVITIES.includes("listening"));
 console.log("[companion-controller] All state transition checks passed.");
