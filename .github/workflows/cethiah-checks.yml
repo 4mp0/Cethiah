@@ -49,7 +49,7 @@ jobs:
         run: bun test test/component/dialog-cethiah-companion.test.tsx
 
   desktop-dictation-build:
-    name: Native dictation Rust build
+    name: Desktop Rust build checks
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
@@ -71,7 +71,9 @@ jobs:
             libdbus-1-dev libudev-dev libssl-dev
       - name: Check native dictation feature
         working-directory: packages/desktop
-        run: cargo check --locked -p opencode-feature-dictation
+        run: |
+          cargo check --locked -p opencode-feature-dictation
+          cargo check --locked -p opencode-desktop --no-default-features
 
   desktop-guardrails:
     name: Desktop architecture guardrails
