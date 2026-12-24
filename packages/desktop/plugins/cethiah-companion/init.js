@@ -9,6 +9,7 @@ const characterManifest = require("./character/manifest.json");
 const WINDOW_ID = "companion";
 const MAX_TEXT = 700;
 const REPLY_SECONDS = 8;
+const POSE_FALLBACKS = Object.freeze({ concerned: "curious", affectionate: "happy" });
 
 const BALLOON = `<svg xmlns="http://www.w3.org/2000/svg" width="504" height="296" viewBox="0 0 252 148">
     <path fill="#fffbee" stroke="#241d42" stroke-width="3.5" stroke-linejoin="round"
@@ -306,7 +307,7 @@ module.exports = plugin.defineWindow((ctx) => {
         const pose = resolveCharacterPose();
         if (!force && pose === activePose) return;
         activePose = pose;
-        const sequence = loadSequence(pose) || idleSequence;
+        const sequence = loadSequence(pose) || loadSequence(POSE_FALLBACKS[pose]) || idleSequence;
         if (!sequence || sequence.frames.length === 0) {
             activeCharacterFrame = null;
             return;
