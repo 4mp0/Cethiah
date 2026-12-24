@@ -71,3 +71,11 @@ Separate layers only after the final character design is approved. Keep the rig 
 ## First shipped asset
 
 The first Cethiah idle portrait is an AI-generated original concept based on the locked brief. It uses predominantly black hair with blonde face-framing highlights, a morena/tan complexion, crimson eyes, and a black uniform with white collar and red ribbon. The 124×136 WebP has a real alpha channel. It is intentionally a single static idle frame; expression variants from the source concept are not yet shipped as runtime assets.
+
+
+## Expression poses
+
+- `sprites/expressions/curious.webp` — curious mood.
+- `sprites/expressions/happy.webp` — happy mood and celebration activity.
+
+These are individual transparent pose assets, not a multi-frame animation. The runtime selects them from the independent mood/activity state; missing or failed expression assets fall back to the required idle portrait.

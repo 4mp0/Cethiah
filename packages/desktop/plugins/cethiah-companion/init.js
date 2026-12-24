@@ -39,7 +39,11 @@ module.exports = plugin.defineWindow((ctx) => {
     // The required idle frame is packaged beside the manifest. Keep the
     // legacy SVG available as a resilient fallback if decoding or packaging
     // fails; Images.State is read during render to observe async completion.
-    const characterAsset = Images.Load("character/sprites/idle/frame-000.webp");
+    const characterAssets = {
+        idle: Images.Load("character/sprites/idle/frame-000.webp"),
+        curious: Images.Load("character/sprites/expressions/curious.webp"),
+        happy: Images.Load("character/sprites/expressions/happy.webp"),
+    };
     const balloon = Images.FromSvg(BALLOON);
 
 
@@ -99,8 +103,13 @@ module.exports = plugin.defineWindow((ctx) => {
         },
         render: () => {
             const children = [];
-            const assetState = Images.State(characterAsset);
-            const character = assetState.status === "loaded" ? characterAsset : null;
+            const selectedPose = characterState.activity === "celebrating" ? "happy" : characterState.mood;
+            const selectedAsset = characterAssets[selectedPose] || characterAssets.idle;
+            const selectedState = Images.State(selectedAsset);
+            const idleState = selectedAsset === characterAssets.idle ? selectedState : Images.State(characterAssets.idle);
+            const character = selectedState.status === "loaded"
+                ? selectedAsset
+                : idleState.status === "loaded" ? characterAssets.idle : null;
             const characterState = characterController.snapshot();
             const activityLabel = {
                 idle: "",

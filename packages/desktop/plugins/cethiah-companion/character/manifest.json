@@ -59,8 +59,10 @@
     "happy": {
       "kind": "sprite",
       "loop": false,
-      "fps": 10,
-      "frames": [],
+      "fps": 1,
+      "frames": [
+        "sprites/expressions/happy.webp"
+      ],
       "required": false
     },
     "annoyed": {
@@ -73,8 +75,10 @@
     "curious": {
       "kind": "sprite",
       "loop": false,
-      "fps": 8,
-      "frames": [],
+      "fps": 1,
+      "frames": [
+        "sprites/expressions/curious.webp"
+      ],
       "required": false
     },
     "sleepy": {
