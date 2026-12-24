@@ -150,3 +150,8 @@ The current plugin UI contract exposes per-node visual `scale`, `rotate`, `origi
 ## Asset validator hardening — 2026-12-24
 
 The companion asset validator now inspects PNG/WebP headers instead of checking only path existence. It rejects unsupported/corrupt image headers, missing alpha transparency, and inconsistent frame canvas dimensions within a state. A pure regression test covers PNG alpha, WebP VP8X/VP8L dimensions and alpha metadata, opaque WebP, and unsupported formats. This strengthens the CI asset contract; it does not replace visual identity review or packaged native rendering acceptance.
+
+
+## CI verification checkpoint — 2026-12-24
+
+Commit `b4b18ab4773e06efaeeb705a1b9278c667b4f7c2` passed all four jobs in [Actions run #51516841125](https://github.com/4mp0/cethiah/actions/runs/51516841125): Core preflight (including PNG/WebP metadata parser tests and companion asset validation), TUI companion regression, desktop architecture guardrails, and Desktop Rust build checks (including the native dictation feature check). This verifies the checked-in code and CI gates only. Packaged native companion rendering, real session-event reactions, compositor behavior, resource use, multi-frame artwork, and STT hardware acceptance remain open.
