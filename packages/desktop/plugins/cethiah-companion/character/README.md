@@ -81,3 +81,6 @@ The first Cethiah idle portrait is an AI-generated original concept based on the
 These are individual transparent pose assets, not a multi-frame animation. The runtime selects them from the independent mood/activity state; missing or failed expression assets fall back to the required idle portrait.
 
 - `sprites/expressions/annoyed.webp` — annoyed mood.
+
+- `sprites/expressions/shy.webp` — shy mood.
+- `sprites/expressions/sleepy.webp` — sleepy mood.

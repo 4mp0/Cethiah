@@ -86,8 +86,10 @@
     "sleepy": {
       "kind": "sprite",
       "loop": true,
-      "fps": 6,
-      "frames": [],
+      "fps": 1,
+      "frames": [
+        "sprites/expressions/sleepy.webp"
+      ],
       "required": false
     },
     "thinking": {
@@ -116,6 +118,15 @@
       "loop": false,
       "fps": 12,
       "frames": [],
+      "required": false
+    },
+    "shy": {
+      "kind": "sprite",
+      "loop": false,
+      "fps": 1,
+      "frames": [
+        "sprites/expressions/shy.webp"
+      ],
       "required": false
     }
   },
