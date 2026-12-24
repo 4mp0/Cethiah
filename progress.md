@@ -53,3 +53,14 @@ and phase exit criteria are in [docs/stabilization/README.md](docs/stabilization
 - Multi-window tray handoff and behavior on compositors other than Hyprland remain unverified.
 - **Private GitHub Push/Pull:** Live round trip pending. Requires `/usr/bin/gh`, user authentication and an existing private repository. No live settings were uploaded. Review exported free text before sharing; secret filtering is heuristic.
 - Full monorepo `bun run check` was not run; focused Core, TUI, CLI service, and desktop build checks passed.
+
+## Cethiah Companion v2
+
+**Phase 0 complete; Phase 1 in progress.** Work is on `dev`; `main` is untouched.
+
+- Added [the implementation plan](docs/companion/IMPLEMENTATION_PLAN.md), including the mandatory visual identity: original Cethiah referenced to Kaguya Shinomiya from *Kaguya-sama: Love Is War*, morena/tan Filipina complexion, predominantly black hair with visible restrained blonde highlights, and consistent identity across all animation frames.
+- Added `packages/desktop/plugins/cethiah-companion/character/manifest.json` defining the hybrid sprite/optional-rig contract and initial animation states.
+- Added the character asset pipeline guide with transparency, naming, consistency, packaging and validation requirements.
+- No production artwork or animation runtime has been added yet. Existing comet rendering remains the fallback until a verified Cethiah asset can be loaded through the packaged plugin.
+- Next: verify plugin asset resolution/packaging and implement a minimal asset-loading vertical slice. Do not begin broad animation/personality work until a real Cethiah asset loads in the native companion.
+- Validation: source/contract inspection only; no build, tests, visual asset loading or live desktop acceptance claimed for this milestone.
