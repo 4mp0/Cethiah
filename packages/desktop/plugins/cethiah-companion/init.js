@@ -147,7 +147,6 @@ module.exports = plugin.defineWindow((ctx) => {
             cancelAutonomousIdle();
             if (reactionTask) task.cancel(reactionTask);
             cancelBlink();
-            idleTask = null;
             reactionTask = null;
             blinkTask = null;
             isBlinking = false;
@@ -353,10 +352,9 @@ module.exports = plugin.defineWindow((ctx) => {
     });
 
     Sessions.RoutedChanged.Connect(() => {
-        if (idleTask) task.cancel(idleTask);
+        cancelAutonomousIdle();
         if (reactionTask) task.cancel(reactionTask);
         cancelBlink();
-        idleTask = null;
         reactionTask = null;
         blinkTask = null;
         isBlinking = false;
