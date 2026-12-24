@@ -69,11 +69,10 @@ module.exports = plugin.defineWindow((ctx) => {
     const Timeline = ctx.GetService("Timeline");
     const Windows = ctx.GetService("Windows");
 
-    // Load the canonical Cethiah idle asset from this plugin folder. The
-    // existing mascot remains a safe fallback until the approved artwork is
-    // checked in; Images.State is read during render so async decode redraws.
-    const characterAsset = Images.Load("character/sprites/idle/frame-000.webp");
-
+    // The character manifest intentionally has no shipped frames yet. Do not
+    // load a guessed path: a missing plugin asset would add a permanent failed
+    // image dependency. Keep the established fallback until approved artwork
+    // is checked in and referenced by the manifest.
     // One lazy handle per drawing. Never put session text into SVG markup.
     function sprite(svg) {
         let image;
@@ -146,8 +145,7 @@ module.exports = plugin.defineWindow((ctx) => {
         },
         render: () => {
             const children = [];
-            const assetState = Images.State(characterAsset);
-            const character = assetState.status === "loaded" ? characterAsset : mascot();
+            const character = mascot();
             const reply = latestReply();
             const shownReply = visible(reply);
             if (character) {
