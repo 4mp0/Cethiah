@@ -94,9 +94,9 @@ and phase exit criteria are in [docs/stabilization/README.md](docs/stabilization
 
 ### Companion animation and settings
 
-- PR [#16](https://github.com/4mp0/cethiah/pull/16), branch `feature/companion-existing-asset-blink`, adds a three-frame blink sequence using only the existing idle portrait and blink expression, with timing derived from manifest frame count and effective FPS.
+- PR [#16](https://github.com/4mp0/cethiah/pull/16), branch `feature/companion-existing-asset-blink`, uses the existing single-frame blink expression as a timed closed-eye pose before returning to idle; it does not add multi-frame blink artwork.
 - The same PR adds a persistent native Animation intensity slider (0.5×–1.5×) and applies the setting consistently to playback speed and blink completion timing.
-- Source was fetched back from the branch to verify the manifest has three frame entries, the setting is normalized/clamped, and the slider is wired. No CI run had been reported for PR #16 at this update.
+- Source inspection confirms the manifest references one blink image, the setting is normalized/clamped, and the slider is wired. The latest companion CI result is recorded below.
 - The repository still has only one idle portrait frame. Continuous idle/breathing animation cannot be claimed complete; it requires additional reviewed multi-frame artwork. Native packaged rendering, animation cadence, compositor behavior, and resource use remain pending.
 
 ### Settings, native integration, and performance gates
@@ -108,9 +108,9 @@ and phase exit criteria are in [docs/stabilization/README.md](docs/stabilization
 
 ## Latest acceptance update — 2026-12-24
 
-- STT PR #15: all four jobs passed in CI run #51526212943, including the native Rust dictation feature check. This resolves the build gate for the conflict-marker fix; live microphone/Whisper, editor/caret insertion, cancellation under real inference, and no-auto-submit behavior remain to be accepted on a running desktop.
-- Companion PR #16: its first CI run #51527004976 failed for two specific reasons: the branch still contained the old STT conflict block from dev, and the proposed three-frame blink sequence violated the manifest validator's same-canvas rule (idle 124×136; blink expression 93×102). The PR branch has now been updated with the verified STT helper and a single-frame blink pose. A fresh CI run is still required; do not report that branch as green yet.
-- The current art supports a short closed-eye pose followed by a return to the idle image, not a three-frame manifest animation or continuous breathing. Additional reviewed art is needed for idle motion.
+- Historical STT PR #15 revision passed all four jobs in CI run #51526212943. The current clean head is checked by run #51530025224; its native Rust job was still running at the latest poll. Live microphone/Whisper, editor/caret insertion, cancellation under real inference, and no-auto-submit behavior remain to be accepted on a running desktop.
+- Companion PR #16: its first CI run #51527004976 failed because the branch inherited the STT conflict block and the proposed mixed-canvas blink sequence failed validation (idle 124×136; blink expression 93×102). The branch was corrected to carry the clean STT helper and use a timed single-frame blink pose. The corrected latest revision passed all four jobs in run #51530165471.
+- The current art supports a short closed-eye pose followed by a return to the idle image, not multi-frame blink animation or continuous breathing. Additional reviewed art is needed for both.
 - No native packaged rendering, compositor, real session-switch, microphone, or performance acceptance was run in this environment. These remain explicit blockers.
 
 
@@ -121,13 +121,13 @@ An attempted inline Rust regression module was rejected by the desktop architect
 
 ## Latest source correction — 2026-12-24
 
-The rejected inline Rust test module has been removed in accordance with `packages/desktop/AGENTS.md`; the architecture guardrail remains unchanged. The STT and companion branches now have clean source revisions in CI runs #51530025224 and #51530038113. The final companion UI-description revision is queued in run #51530165471. The companion also now reschedules the active blink completion timer if animation intensity changes mid-blink, preventing the pose duration from drifting from the selected setting. Results remain pending.
+The rejected inline Rust test module has been removed in accordance with `packages/desktop/AGENTS.md`; the architecture guardrail remains unchanged. The clean STT revision is checked in run #51530025224, whose native Rust job remains in progress. The companion's latest source revision passed all four jobs in run #51530165471. The companion also reschedules the active blink completion timer if animation intensity changes mid-blink.
 
 
 ## Companion and STT acceptance update — 2026-12-24
 
 - Companion PR #16 latest source revision passed all four jobs in CI run [#51530165471](https://github.com/4mp0/cethiah/actions/runs/51530165471), including Core preflight, TUI regression, desktop architecture guardrails, and native Rust dictation feature build.
 - Animation intensity (0.5×–1.5×) is persistent. It scales sprite playback cadence and the duration of timed expressions; changing it during a blink reschedules the completion timer. The existing blink art is a single still image, not a multi-frame animation.
-- Clean STT PR #15 source revision passed Core preflight, TUI regression, and architecture guardrails in run [#51530025224](https://github.com/4mp0/cethiah/actions/runs/51530025224); native Rust feature check was still running at last poll.
+- Clean STT PR #15 source revision passed Core preflight, TUI regression, and architecture guardrails in run [#51530025224](https://github.com/4mp0/cethiah/actions/runs/51530025224); its native Rust feature check remains in progress.
 - Documentation PR #17's Rust check failed because base `dev` still contains the original unresolved conflict markers; the clean fix is in PR #15 and carried in PR #16. Re-run docs CI after the base branch is repaired.
 - Native microphone/Whisper/editor acceptance, packaged companion rendering, session reaction verification, compositor lifecycle, and performance measurements remain unverified. No automated tests were added under `packages/desktop`, in accordance with its explicit architecture rule.
