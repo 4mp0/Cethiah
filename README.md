@@ -27,10 +27,11 @@ untouched.
 ## Cethiah stabilization
 
 **Current milestone:** Phase 3 active — transcript quality and safe delivery.
-Phase 1 verification is complete. The latest Phase 2 STT recording/watchdog
-redesign is implemented but awaiting CI build verification; live microphone
-acceptance remains pending. See the documented memory ceiling and configurable
-watchdog.
+Phase 1 verification is complete. The STT watchdog merge-conflict repair is in
+[PR #15](https://github.com/4mp0/cethiah/pull/15); Core preflight, TUI regression,
+and desktop guardrails passed in CI run #51526212943, while the native Rust
+dictation build is still running. Live microphone acceptance remains pending.
+See the documented memory ceiling and configurable watchdog.
 
 The active stabilization plan, phase exit criteria, and validation evidence are
 tracked in [the stabilization README](docs/stabilization/README.md) and
@@ -40,7 +41,7 @@ are separate systems and are validated independently.
 
 ## Cethiah Companion v2
 
-**Current milestone:** Phase 3 settings refinement — manifest-driven sprite runtime, lifecycle hardening, reduced motion, and persistent character scale (0.75×–1.25×) are implemented. The scale control now resizes both the sprite image node and its layout frame. CI run [#51520617702](https://github.com/4mp0/cethiah/actions/runs/51520617702) passed all four jobs, including Core preflight, TUI regression, desktop architecture guardrails, and the Rust build check. Reviewed multi-frame artwork, packaged native rendering, and live event acceptance remain outstanding. The canonical character brief, architecture, phase gates, and acceptance criteria are in [docs/companion/IMPLEMENTATION_PLAN.md](docs/companion/IMPLEMENTATION_PLAN.md). Cethiah must remain an original character visually referenced to Kaguya Shinomiya from *Kaguya-sama: Love Is War*, with a morena/tan Filipina complexion and predominantly black hair with restrained, visible blonde highlights. The character identity is a non-negotiable requirement for every asset and animation. See the [asset pipeline rules](packages/desktop/plugins/cethiah-companion/character/README.md) and [machine-readable manifest](packages/desktop/plugins/cethiah-companion/character/manifest.json). Run `node script/validate-companion-assets.mjs` to validate the manifest identity lock and every referenced asset; the committed idle frame is present; a successful run verifies the current manifest and all referenced files.
+**Current milestone:** Phase 3 settings refinement — manifest-driven sprite runtime, lifecycle hardening, reduced motion, and persistent character scale (0.75×–1.25×) are implemented. PR #16 adds a three-frame blink transition using existing idle/blink art and a persistent animation-intensity control; it awaits CI and native acceptance. The scale control now resizes both the sprite image node and its layout frame. CI run [#51520617702](https://github.com/4mp0/cethiah/actions/runs/51520617702) passed all four jobs, including Core preflight, TUI regression, desktop architecture guardrails, and the Rust build check. Reviewed multi-frame artwork, packaged native rendering, and live event acceptance remain outstanding. The canonical character brief, architecture, phase gates, and acceptance criteria are in [docs/companion/IMPLEMENTATION_PLAN.md](docs/companion/IMPLEMENTATION_PLAN.md). Cethiah must remain an original character visually referenced to Kaguya Shinomiya from *Kaguya-sama: Love Is War*, with a morena/tan Filipina complexion and predominantly black hair with restrained, visible blonde highlights. The character identity is a non-negotiable requirement for every asset and animation. See the [asset pipeline rules](packages/desktop/plugins/cethiah-companion/character/README.md) and [machine-readable manifest](packages/desktop/plugins/cethiah-companion/character/manifest.json). Run `node script/validate-companion-assets.mjs` to validate the manifest identity lock and every referenced asset; the committed idle frame is present; a successful run verifies the current manifest and all referenced files.
 
 The installation links and release badges below refer to **upstream OpenCode**, not this build.
 
