@@ -28,11 +28,11 @@ limited to repository contents read and pull-request write.
 
 ### Dependency updates
 
-`.github/dependabot.yml` checks the JavaScript dependency graph, the Rust
-workspace under `packages/desktop`, and GitHub Actions every Monday (Manila
-time). Minor and patch updates are grouped to reduce PR noise; major updates
-remain separate for deliberate review. Dependabot PRs still have to pass the
-normal CI workflow and human review.
+`.github/dependabot.yml` checks the root Bun workspace (including its text
+`bun.lock`), the Rust workspace under `packages/desktop`, and GitHub Actions
+every Monday (Manila time). Minor and patch updates are grouped to reduce PR
+noise; major updates remain separate for deliberate review. Dependabot PRs
+still have to pass the normal CI workflow and human review.
 
 ## Operating rules
 
