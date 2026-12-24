@@ -7,6 +7,12 @@ if ! command -v bun >/dev/null; then
 fi
 [[ $(bun --version) == 1.4.4 ]] || { echo "Bun 1.4.4 required" >&2; exit 1; }
 
+# Companion identity/assets and pure state-machine regression checks.
+bun script/test-companion-image-info.mjs
+bun script/validate-companion-assets.mjs
+bun script/test-companion-controller.mjs
+bun script/test-companion-sprite-player.mjs
+
 git diff --check
 for file in install.sh install script/install-voice.sh script/build-cethiah.sh; do
   bash -n "$file"
@@ -17,4 +23,4 @@ cd packages/core
 bun typecheck
 bun run test ./test/cethiah-pipeline.test.ts ./test/flag.test.ts
 bun run test ./test/codemode-agents-e2e.test.ts -t "pipeline runs"
-bun run test ./test/model-routing.test.ts ./test/model-cooldown.test.ts ./test/session-runner-retry.test.ts ./test/agent.test.ts ./test/plugin.test.ts ./test/command.test.ts
+bun run test ./test/model-routing.test.ts ./test/model-cooldown.test.ts ./test/session-runner-retry.test.ts ./test/agent.test.ts ./test/plugin.test.ts ./test/command.test.ts ./test/speech-companion.test.ts

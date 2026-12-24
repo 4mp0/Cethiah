@@ -7,42 +7,55 @@ pub(super) fn preview(app: &App, sid: &str) -> Option<TurnSummary> {
     let revert = app
         .session(sid)
         .and_then(opencode_kit::model::SessionInfo::revert);
-    for message in transcript.messages[..transcript.visible_len(revert)]
+    let visible = &transcript.messages[..transcript.visible_len(revert)];
+    // Only aggregate the current assistant turn. A newer user prompt or note is a hard boundary.
+    let start = visible
         .iter()
-        .rev()
-    {
-        let reply = match message {
-            Message::User { .. } | Message::Note { .. } => return None,
-            Message::Notice(_) | Message::Compaction(_) => continue,
-            Message::Assistant(reply) => reply,
-        };
-        for part in reply.parts.iter().rev() {
-            let Part::Text { text } = part else { continue };
-            if text.is_blank() {
-                continue;
+        .rposition(|message| matches!(message, Message::User { .. } | Message::Note { .. }))
+        .map_or(0, |index| index + 1);
+
+    let mut id = None;
+    let mut timestamp = 0;
+    let mut all_settled = true;
+    let mut texts = Vec::new();
+    for message in &visible[start..] {
+        let Message::Assistant(reply) = message else { continue };
+        if id.is_none() {
+            id = Some(reply.id.clone());
+            timestamp = if reply.created > 0 {
+                reply.created
+            } else {
+                reply.completed.unwrap_or(0)
+            };
+        }
+        all_settled &= reply.completed.is_some() || reply.has_error();
+        for part in &reply.parts {
+            if let Part::Text { text } = part
+                && !text.is_blank()
+            {
+                texts.push(text.with_str(|s| s.trim().to_owned()));
             }
-            let text = text.with_str(|s| {
-                let s = s.trim();
-                // At most 700 Unicode scalars plus a truncation marker.
-                match s.char_indices().nth(700) {
-                    Some((end, _)) => format!("{}…", &s[..end]),
-                    None => s.to_owned(),
-                }
-            });
-            return Some(TurnSummary {
-                id: reply.id.clone(),
-                message_id: reply.id.clone(),
-                role: spec::TurnRole::Assistant,
-                text,
-                timestamp: if reply.created > 0 {
-                    reply.created
-                } else {
-                    reply.completed.unwrap_or(0)
-                } as f64,
-                steps: 1,
-                completed: reply.completed.is_some() || reply.has_error(),
-            });
         }
     }
-    None
+
+    if texts.is_empty() {
+        return None;
+    }
+    let text = texts.join("\n\n");
+    let text = text.trim();
+    // At most 700 Unicode scalars plus a truncation marker.
+    let text = match text.char_indices().nth(700) {
+        Some((end, _)) => format!("{}…", &text[..end]),
+        None => text.to_owned(),
+    };
+    let id = id?;
+    Some(TurnSummary {
+        id: id.clone(),
+        message_id: id,
+        role: spec::TurnRole::Assistant,
+        text,
+        timestamp: timestamp as f64,
+        steps: 1,
+        completed: all_settled && !app.busy(sid),
+    })
 }

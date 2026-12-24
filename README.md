@@ -2,6 +2,46 @@
 
 Private derivative of [OpenCode v2.6.6](https://github.com/anomalyco/opencode/releases/tag/v2.6.6).
 Read [the downstream guide](CETHIAH.md) before developing or syncing upstream.
+
+## GitHub development automation
+
+The repository's [GitHub automation guide](docs/development/GITHUB_AUTOMATION.md)
+documents the development workflows:
+
+- CI runs on pushes and pull requests targeting `dev`, with a weekly scheduled
+  verification run and manual dispatch.
+- Pull requests receive existing `bug`, `enhancement`, or `documentation`
+  labels based on their title and changed paths.
+- Dependabot checks JavaScript, Rust, and GitHub Actions dependencies weekly.
+- Dependency updates are grouped where safe; all PRs still require CI and review.
+
+All active development automation targets `dev`. The `main` branch remains
+untouched.
+
+- Weekly health reports summarize recent CI outcomes, open/stale PRs, and issues.
+- PR review guidance refreshes a path-aware checklist for tests, STT, companion,
+  workflow security, lockfiles, and documentation; it does not approve or merge.
+- SemVer-style version tags trigger GitHub-generated release notes. Publishing
+  a tag creates a GitHub Release; it does not build or publish binaries.
+
+## Cethiah stabilization
+
+**Current milestone:** Phase 3 active — transcript quality and safe delivery.
+Phase 1 verification is complete. The latest Phase 2 STT recording/watchdog
+redesign is implemented but awaiting CI build verification; live microphone
+acceptance remains pending. See the documented memory ceiling and configurable
+watchdog.
+
+The active stabilization plan, phase exit criteria, and validation evidence are
+tracked in [the stabilization README](docs/stabilization/README.md) and
+[progress.md](progress.md). Development targets `dev`; `main` remains
+untouched. Native Linux Whisper dictation and browser Web Speech recognition
+are separate systems and are validated independently.
+
+## Cethiah Companion v2
+
+**Current milestone:** Phase 2 — manifest-driven sprite runtime and lifecycle hardening. Six expression/pose assets, looping/one-shot playback, pause/resume, stale-timer protection, timed blinking, reduced-motion support, and session-aware scheduling are implemented. Multi-frame character artwork is still outstanding; native desktop rendering and event acceptance remain unverified. The latest CI run (#51516841125) passed all four jobs, including Core preflight, TUI regression, desktop architecture guardrails, and the Rust build check. The canonical character brief, architecture, phase gates, and acceptance criteria are in [docs/companion/IMPLEMENTATION_PLAN.md](docs/companion/IMPLEMENTATION_PLAN.md). Cethiah must remain an original character visually referenced to Kaguya Shinomiya from *Kaguya-sama: Love Is War*, with a morena/tan Filipina complexion and predominantly black hair with restrained, visible blonde highlights. The character identity is a non-negotiable requirement for every asset and animation. See the [asset pipeline rules](packages/desktop/plugins/cethiah-companion/character/README.md) and [machine-readable manifest](packages/desktop/plugins/cethiah-companion/character/manifest.json). Run `node script/validate-companion-assets.mjs` to validate the manifest identity lock and every referenced asset; the committed idle frame is present; a successful run verifies the current manifest and all referenced files.
+
 The installation links and release badges below refer to **upstream OpenCode**, not this build.
 
 <p align="center">
@@ -76,8 +116,8 @@ OpenCode is also available as a desktop application. Download it from [opencode.
 | --------------------- | ---------------------------------- |
 | macOS (Apple Silicon) | `opencode-desktop-mac-arm64.dmg`   |
 | macOS (Intel)         | `opencode-desktop-mac-x64.dmg`     |
-| Windows               | `opencode-desktop-win-x64.exe`     |
-| Linux                 | `.deb`, `.rpm`, or `.AppImage`     |
+| Windows               | `opencode-desktop-win-x64.exe`    |
+| Linux                 | `.deb`, `.rpm`, or `.AppImage`   |
 
 ```bash
 # macOS (Homebrew)
@@ -120,3 +160,6 @@ If you are working on a project that's related to OpenCode and is using "opencod
 ---
 
 **Join our community** [Discord](https://discord.gg/opencode) | [X.com](https://x.com/opencode)
+
+
+The deterministic mood/activity controller is covered by `node script/test-companion-controller.mjs`. It keeps mood independent from activity and maps verified session execution/tool events without treating an individual tool completion as the end of a turn. The plugin exposes persistent caption and autonomous-idle switches in Settings › Plugins. The sprite player supports manifest-timed frame sequences, looping, interruption, and hidden-window pause/resume. The currently committed poses remain still images; reviewed multi-frame artwork and live native rendering acceptance remain in progress. The native plugin settings include a reduced-motion switch that disables frame loops, blinking, and autonomous idle reactions. Timer callbacks also re-check the current preference and window/settings state when they execute, preventing already-queued callbacks from reactivating motion after the preference changes. The callback-level race fix and asset metadata validator passed CI run [#51516841125](https://github.com/4mp0/cethiah/actions/runs/51516841125), including all four jobs. Native rendering and multi-frame artwork remain outstanding.

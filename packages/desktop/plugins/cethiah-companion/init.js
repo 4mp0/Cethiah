@@ -1,50 +1,14 @@
-// A little comet carrying the routed session's latest visible assistant reply.
+// Cethiah: a transparent floating companion for the routed OpenCode session.
 
 const plugin = require("@opencode/plugin");
 const ui = require("@opencode/ui");
+const { createController } = require("./character/controller.js");
+const { createSpritePlayer } = require("./character/sprite-player.js");
+const characterManifest = require("./character/manifest.json");
 
 const WINDOW_ID = "companion";
 const MAX_TEXT = 700;
 const REPLY_SECONDS = 8;
-
-const MASCOT = `<svg xmlns="http://www.w3.org/2000/svg" width="248" height="272" viewBox="0 0 124 136">
-    <defs>
-        <linearGradient id="dusk" x1="0" y1="0" x2="0.3" y2="1">
-            <stop stop-color="#d4ccff"/><stop offset=".55" stop-color="#a69aff"/><stop offset="1" stop-color="#7665d4"/>
-        </linearGradient>
-    </defs>
-    <ellipse cx="61" cy="129" rx="27" ry="3.5" fill="#2b2159" opacity=".18"/>
-    <g stroke="#2b2159" stroke-width="3.6" stroke-linejoin="round" stroke-linecap="round">
-        <!-- Trailing scarf, kicking feet and outstretched mitts -->
-        <path fill="#77dfdd" d="M74 86 Q97 85 108 99 L97 100 L100 110 Q86 107 74 86Z"/>
-        <path fill="#a99cff" d="M43 99 C22 119 44 130 53 108 M72 104 C85 125 103 104 82 96"/>
-        <path fill="#fff9ec" d="M35 81 C11 67 7 87 30 95 M88 78 C112 67 113 90 90 93"/>
-        <!-- The hood curls up into a shooting star -->
-        <path fill="url(#dusk)" d="M17 64 C17 37 35 22 60 22 Q78 22 85 12 Q87 22 82 28
-            C111 39 114 72 96 86 Q91 89 87 99 C79 115 45 117 34 100 Q31 92 26 87 Q17 79 17 64Z"/>
-        <path fill="none" stroke="#f4eeff" stroke-width="4" d="M30 44 Q38 32 53 30 M61 29 L63 29"/>
-        <path fill="#ffd164" stroke-width="2.8" d="M89 3 Q91 14 103 17 Q91 19 88 32 Q86 20 74 17 Q86 14 89 3Z"/>
-        <path fill="#fffaef" d="M24 67 C24 48 41 38 56 47 C72 36 94 48 94 66
-            C94 81 80 89 59 89 C37 89 24 82 24 67Z"/>
-        <path fill="#77dfdd" stroke-width="2.8" d="M35 86 Q58 97 84 86 L82 94 Q59 105 36 94Z"/>
-        <path fill="#ffcf60" stroke-width="2.5" d="M57 87 L61 93 L68 95 L62 100 L62 107 L56 103 L49 106 L50 99 L45 94 L53 93Z"/>
-        <path fill="none" stroke-width="2.5" d="M52 73 Q57 80 62 73"/>
-        <path fill="#ffe082" stroke-width="2.4" d="M16 21 Q17 29 25 31 Q17 33 16 41 Q14 33 7 31 Q14 29 16 21Z
-            M113 47 L115 53 L121 55 L115 57 L113 63 L111 57 L105 55 L111 53Z"/>
-    </g>
-    <g fill="#ff9ba8">
-        <ellipse cx="35" cy="74" rx="6" ry="3.5"/><ellipse cx="80" cy="74" rx="6" ry="3.5"/>
-    </g>
-    <g fill="#261d50">
-        <ellipse cx="42" cy="64" rx="6.7" ry="9"/><ellipse cx="72" cy="64" rx="6.7" ry="9"/>
-    </g>
-    <path fill="#8877e4" d="M38 67 Q42 69 46 67 Q42 75 38 67 M68 67 Q72 69 76 67 Q72 75 68 67"/>
-    <g fill="#fff">
-        <circle cx="40" cy="60.5" r="2.7"/><circle cx="70" cy="60.5" r="2.7"/>
-        <circle cx="45" cy="65" r="1.2"/><circle cx="75" cy="65" r="1.2"/>
-        <path d="M88 11 L90 16 L95 17 L90 18 L88 23 L87 18 L82 17 L87 16Z"/>
-    </g>
-</svg>`;
 
 const BALLOON = `<svg xmlns="http://www.w3.org/2000/svg" width="504" height="296" viewBox="0 0 252 148">
     <path fill="#fffbee" stroke="#241d42" stroke-width="3.5" stroke-linejoin="round"
@@ -68,22 +32,49 @@ module.exports = plugin.defineWindow((ctx) => {
     const Images = ctx.GetService("Images");
     const Timeline = ctx.GetService("Timeline");
     const Windows = ctx.GetService("Windows");
+    const Server = ctx.GetService("Server");
+    const Sessions = ctx.GetService("Sessions");
+    const Store = ctx.GetService("Store");
+    const settings = Store.Value("companion.settings", { showStatus: true, autonomousBehavior: true, reducedMotion: false });
+    const storedSettings = settings.Get() || {};
+    settings.Set({ ...storedSettings, showStatus: storedSettings.showStatus !== false, autonomousBehavior: storedSettings.autonomousBehavior !== false, reducedMotion: storedSettings.reducedMotion === true, characterScale: Number.isFinite(storedSettings.characterScale) ? Math.max(0.75, Math.min(1.25, storedSettings.characterScale)) : 1 });
+    let idleTask = null;
+    let reactionTask = null;
+    let blinkTask = null;
+    let isBlinking = false;
+    let blinkGeneration = 0;
 
-    // One lazy handle per drawing. Never put session text into SVG markup.
-    function sprite(svg) {
-        let image;
-        return () => {
-            if (image) {
-                const state = Images.State(image);
-                if (state.status !== "failed") return state.status === "loaded" ? image : null;
-            }
-            image = Images.FromSvg(svg);
-            return image && Images.State(image).status === "loaded" ? image : null;
-        };
+    function cancelBlink() {
+        blinkGeneration += 1;
+        if (blinkTask) task.cancel(blinkTask);
+        blinkTask = null;
+        isBlinking = false;
     }
+    const characterController = createController();
 
-    const mascot = sprite(MASCOT);
-    const balloon = sprite(BALLOON);
+    // Load the required idle state immediately. Other states are lazy-loaded
+    // from the manifest when first selected, and each image handle is reused.
+    const sequenceCache = Object.create(null);
+    function loadSequence(name) {
+        const spec = characterManifest.states && characterManifest.states[name];
+        if (!spec || !Array.isArray(spec.frames) || spec.frames.length === 0) return null;
+        if (!sequenceCache[name]) {
+            sequenceCache[name] = {
+                frames: spec.frames.map((frame) => Images.Load("character/" + frame)),
+                fps: spec.fps,
+                loop: spec.loop !== false,
+            };
+        }
+        return sequenceCache[name];
+    }
+    const idleSequence = loadSequence("idle");
+    const idleAsset = idleSequence && idleSequence.frames[0] ? idleSequence.frames[0] : null;
+    let activeCharacterFrame = idleAsset;
+    let activePose = null;
+    let pausedPose = null;
+    let spritePlayer = null;
+    const balloon = Images.FromSvg(BALLOON);
+
 
     // Don't expose a restored conversation when the desktop starts. Clicking
     // the character can reveal that reply, or dismiss a new one while it streams.
@@ -124,6 +115,15 @@ module.exports = plugin.defineWindow((ctx) => {
             return;
         }
         Windows.Open(WINDOW_ID);
+        if (pausedPose !== null && pausedPose === activePose && pausedPose === resolveCharacterPose()) {
+            spritePlayer.resume();
+        } else {
+            syncCharacterPose(true);
+        }
+        pausedPose = null;
+        scheduleBlink(1.2);
+        // Re-arm autonomous idle when the companion becomes visible again.
+        scheduleAutonomousIdle();
     }
 
     const surface = ctx.AddWindow({
@@ -136,28 +136,88 @@ module.exports = plugin.defineWindow((ctx) => {
         frameless: true,
         transparent: true,
         onClose: () => {
+            if (idleTask) task.cancel(idleTask);
+            if (reactionTask) task.cancel(reactionTask);
+            cancelBlink();
+            idleTask = null;
+            reactionTask = null;
+            blinkTask = null;
+            isBlinking = false;
+            pausedPose = activePose;
+            if (spritePlayer) spritePlayer.pause();
             expireAfterReading(null);
             preview = { mode: "new", since: Date.now() };
         },
         render: () => {
             const children = [];
-            const comet = mascot();
+            const characterState = characterController.snapshot();
+            const selectedAsset = activeCharacterFrame || idleAsset;
+            const selectedState = selectedAsset ? Images.State(selectedAsset) : null;
+            const idleState = idleAsset
+                ? (selectedAsset === idleAsset ? selectedState : Images.State(idleAsset))
+                : null;
+            const character = selectedState && selectedState.status === "loaded"
+                ? selectedAsset
+                : idleState && idleState.status === "loaded" ? idleAsset : null;
+            const activityLabel = {
+                idle: "",
+                listening: "I'm listening…",
+                thinking: "Thinking…",
+                working: "Working…",
+                celebrating: "All done!",
+                resting: "Taking a breather…",
+            }[characterState.activity] || "";
+            const moodLabel = {
+                neutral: "",
+                happy: "",
+                curious: "Hmm?",
+                annoyed: "Hmph!",
+                shy: "…",
+                sleepy: "Zzz…",
+                affectionate: "♡",
+                concerned: "Oh?",
+            }[characterState.mood] || "";
+            const statusLabel = activityLabel || moodLabel;
             const reply = latestReply();
             const shownReply = visible(reply);
-            if (comet) {
-                const props = { w: 124, h: 136, pin: { right: 0, bottom: 0 } };
-                if (reply) {
-                    props.label = shownReply ? "Hide reply" : "Show latest reply";
-                    props.onPress = () => {
+            if (character) {
+                const characterScale = settings.Get().characterScale || 1;
+                const props = { w: 124 * characterScale, h: 136 * characterScale, pin: { right: 0, bottom: 0 } };
+                props.label = reply ? (shownReply ? "Hide reply" : "Show latest reply") : "Interact with Cethiah";
+                props.onPress = () => {
+                    if (reply) {
                         preview = shownReply
                             ? { mode: "new", since: Date.now() }
                             : { mode: "show", id: reply.id, since: Date.now() };
+                    }
+                    cancelBlink();
+                    blinkTask = null;
+                    isBlinking = false;
+                    characterController.set({ mood: "shy" });
+                    syncCharacterPose();
+                    if (reactionTask) task.cancel(reactionTask);
+                    const reactionRevision = characterController.snapshot().revision;
+                    reactionTask = task.delay(1.8, () => {
+                        reactionTask = null;
+                        const current = characterController.snapshot();
+                        if (current.revision !== reactionRevision || current.mood !== "shy") return;
+                        characterController.set({ mood: "neutral" });
+                        syncCharacterPose();
                         surface.Refresh();
-                    };
-                }
-                children.push(ui.frame(props, [ui.image({ image: comet, label: "Cethiah", w: 124, h: 136 })]));
+                        scheduleBlink(1.5);
+                        scheduleAutonomousIdle();
+                    });
+                    surface.Refresh();
+                };
+                children.push(ui.frame(props, [ui.image({ image: character, label: "Cethiah", w: props.w, h: props.h })]));
             }
-            const paper = shownReply && balloon();
+            if (settings.Get().showStatus && statusLabel) {
+                children.push(ui.frame(
+                    { w: 124, h: 22, pin: { left: 0, bottom: 0 } },
+                    [ui.text(statusLabel, { ...BODY, size: 10, color: "#241d42", weight: "bold" })],
+                ));
+            }
+            const paper = shownReply && balloon && Images.State(balloon).status === "loaded" ? balloon : null;
             expireAfterReading(paper ? reply : null);
             if (paper) {
                 const text = reply.text.trim();
@@ -172,6 +232,267 @@ module.exports = plugin.defineWindow((ctx) => {
                 );
             }
             return ui.frame({ w: "full", h: "full", dir: "ltr" }, children);
+        },
+    });
+
+    spritePlayer = createSpritePlayer({
+        schedule: (seconds, callback) => task.delay(seconds, callback),
+        cancel: (handle) => task.cancel(handle),
+        onFrame: (frame) => {
+            activeCharacterFrame = frame || idleAsset;
+            if (Windows.IsOpen(WINDOW_ID)) surface.Refresh();
+        },
+    });
+
+    function resolveCharacterPose() {
+        const current = characterController.snapshot();
+        return isBlinking ? "blink"
+            : current.activity === "celebrating" ? "happy"
+            : current.activity === "resting" ? "sleepy"
+            : current.mood;
+    }
+
+    function syncCharacterPose(force = false) {
+        const pose = resolveCharacterPose();
+        if (!force && pose === activePose) return;
+        activePose = pose;
+        const sequence = loadSequence(pose) || idleSequence;
+        if (!sequence || sequence.frames.length === 0) {
+            activeCharacterFrame = null;
+            return;
+        }
+        const reducedMotion = settings.Get().reducedMotion === true;
+        const visibleFrames = Windows.IsOpen(WINDOW_ID) && !reducedMotion ? sequence.frames : sequence.frames.slice(0, 1);
+        spritePlayer.play({
+            frames: visibleFrames,
+            fps: sequence.fps,
+            loop: Windows.IsOpen(WINDOW_ID) && !reducedMotion && sequence.loop,
+        });
+    }
+
+    syncCharacterPose(true);
+
+    function scheduleBlink(delaySeconds = 4.5) {
+        cancelBlink();
+        if (!Windows.IsOpen(WINDOW_ID) || settings.Get().reducedMotion === true) return;
+        const generation = blinkGeneration;
+        blinkTask = task.delay(delaySeconds, () => {
+            if (generation !== blinkGeneration) return;
+            blinkTask = null;
+            if (!Windows.IsOpen(WINDOW_ID) || settings.Get().reducedMotion === true) return;
+            const current = characterController.snapshot();
+            // Active work and non-idle moods suspend blinking. The next
+            // idle transition or session-route change will arm it again.
+            if ((current.activity !== "idle" && current.activity !== "resting") ||
+                (current.mood !== "neutral" && current.mood !== "sleepy")) return;
+            isBlinking = true;
+            syncCharacterPose();
+            surface.Refresh();
+            blinkTask = task.delay(0.16, () => {
+                if (generation !== blinkGeneration) return;
+                blinkTask = null;
+                isBlinking = false;
+                syncCharacterPose();
+                surface.Refresh();
+                scheduleBlink(4.5);
+            });
+        });
+    }
+
+    function scheduleAutonomousIdle() {
+        if (idleTask) task.cancel(idleTask);
+        idleTask = null;
+        if (!settings.Get().autonomousBehavior || settings.Get().reducedMotion === true || !Windows.IsOpen(WINDOW_ID)) return;
+        const idleRevision = characterController.snapshot().revision;
+        if (characterController.snapshot().activity !== "idle") return;
+        idleTask = task.delay(90, () => {
+            idleTask = null;
+            const current = characterController.snapshot();
+            if (settings.Get().reducedMotion === true ||
+                !settings.Get().autonomousBehavior ||
+                !Windows.IsOpen(WINDOW_ID) ||
+                current.revision !== idleRevision ||
+                current.activity !== "idle") return;
+            characterController.set({ mood: "sleepy", activity: "resting" });
+            syncCharacterPose();
+            surface.Refresh();
+        });
+    }
+
+    // Translate documented server events for the currently routed session.
+    // Tool completion does not end assistant activity; execution-level events do.
+    function routedSessionId() {
+        const session = Sessions.Routed();
+        return session && session.id;
+    }
+
+    Server.OnEvent("session.").Connect((event) => {
+        const sessionId = routedSessionId();
+        if (!sessionId || !event || !event.data || event.data.sessionID !== sessionId) return;
+        if (idleTask) task.cancel(idleTask);
+        if (reactionTask) task.cancel(reactionTask);
+        cancelBlink();
+        idleTask = null;
+        reactionTask = null;
+        blinkTask = null;
+        isBlinking = false;
+        const changed = characterController.applyServerEvent(event);
+        syncCharacterPose();
+        if (event.type === "session.idle") scheduleAutonomousIdle();
+        const current = characterController.snapshot();
+        if (current.activity === "idle" || current.activity === "resting") scheduleBlink(4.5);
+        if (changed) surface.Refresh();
+    });
+
+    Sessions.RoutedChanged.Connect(() => {
+        if (idleTask) task.cancel(idleTask);
+        if (reactionTask) task.cancel(reactionTask);
+        cancelBlink();
+        idleTask = null;
+        reactionTask = null;
+        blinkTask = null;
+        isBlinking = false;
+        characterController.reset();
+        syncCharacterPose();
+        if (Windows.IsOpen(WINDOW_ID)) {
+            scheduleBlink(1.5);
+            scheduleAutonomousIdle();
+        }
+        surface.Refresh();
+    });
+
+    // Expose persistent companion preferences in the native plugin settings
+    // page instead of requiring users to remember palette commands.
+    ctx.AddSetting({
+        id: "show-status",
+        title: "Show activity captions",
+        description: "Show or hide Cethiah's thinking, working, and mood captions.",
+        render: (view) => ui.settingsRow(
+            { id: "show-status", title: "Show activity captions", description: "Display short status text beneath Cethiah." },
+            ui.switch({
+                key: "cethiah-show-status",
+                label: "Show activity captions",
+                checked: !!settings.Get().showStatus,
+                onChange: view.Handler((event) => {
+                    const current = settings.Get();
+                    settings.Set({ ...current, showStatus: event.checked === true });
+                    surface.Refresh();
+                }),
+            }),
+        ),
+    });
+
+    ctx.AddSetting({
+        id: "reduced-motion",
+        title: "Reduce motion",
+        description: "Use still poses and disable blinking and autonomous idle animation.",
+        render: (view) => ui.settingsRow(
+            { id: "reduced-motion", title: "Reduce motion", description: "Stop animated frame playback, blinking, and autonomous sleepy-idle reactions." },
+            ui.switch({
+                key: "cethiah-reduced-motion",
+                label: "Reduce motion",
+                checked: settings.Get().reducedMotion === true,
+                onChange: view.Handler((event) => {
+                    const current = settings.Get();
+                    const enabled = event.checked === true;
+                    settings.Set({ ...current, reducedMotion: enabled });
+                    if (enabled) {
+                        cancelBlink();
+                        if (idleTask) task.cancel(idleTask);
+                        blinkTask = null;
+                        idleTask = null;
+                        isBlinking = false;
+                    }
+                    syncCharacterPose(true);
+                    if (!enabled) {
+                        scheduleBlink(1.5);
+                        scheduleAutonomousIdle();
+                    }
+                    surface.Refresh();
+                }),
+            }),
+        ),
+    });
+
+    ctx.AddSetting({
+        id: "character-scale",
+        title: "Character size",
+        description: "Adjust Cethiah's on-screen size without changing the companion window.",
+        render: (view) => ui.settingsRow(
+            { id: "character-scale", title: "Character size", description: "Scale the character from 75% to 125%." },
+            ui.slider({
+                value: settings.Get().characterScale || 1,
+                min: 0.75,
+                max: 1.25,
+                step: 0.05,
+                showValue: true,
+                onChange: view.Handler((event) => {
+                    if (!event || !Number.isFinite(event.numberValue)) return;
+                    const characterScale = Math.round(Math.max(0.75, Math.min(1.25, event.numberValue)) * 20) / 20;
+                    settings.Set({ ...settings.Get(), characterScale });
+                    surface.Refresh();
+                }),
+            }),
+        ),
+    });
+
+    ctx.AddSetting({
+        id: "autonomous-behavior",
+        title: "Autonomous idle behavior",
+        description: "Let Cethiah become sleepy after 90 seconds of session inactivity.",
+        render: (view) => ui.settingsRow(
+            { id: "autonomous-behavior", title: "Autonomous idle behavior", description: "Allow a sleepy resting pose after 90 seconds without session activity." },
+            ui.switch({
+                key: "cethiah-autonomous-behavior",
+                label: "Autonomous idle behavior",
+                checked: !!settings.Get().autonomousBehavior,
+                onChange: view.Handler((event) => {
+                    const current = settings.Get();
+                    const enabled = event.checked === true;
+                    settings.Set({ ...current, autonomousBehavior: enabled });
+                    if (enabled) scheduleAutonomousIdle();
+                    else {
+                        if (idleTask) task.cancel(idleTask);
+                        idleTask = null;
+                    }
+                    surface.Refresh();
+                }),
+            }),
+        ),
+    });
+
+    ctx.AddCommand({
+        id: "toggle-autonomous",
+        title: "Toggle Cethiah idle behavior",
+        description: "Allow Cethiah to enter a sleepy resting pose after 90 seconds of session inactivity",
+        keywords: "companion autonomous idle sleepy",
+        group: "Cethiah",
+        section: "general",
+        run: () => {
+            const enabled = !settings.Get().autonomousBehavior;
+            settings.Set({ ...settings.Get(), autonomousBehavior: enabled });
+            if (enabled) scheduleAutonomousIdle();
+            else {
+                if (idleTask) task.cancel(idleTask);
+                idleTask = null;
+            }
+            surface.Refresh();
+            return null;
+        },
+    });
+
+    ctx.AddCommand({
+        id: "toggle-status",
+        title: "Toggle Cethiah status captions",
+        description: "Show or hide the companion's thinking and activity captions",
+        keywords: "companion status captions settings",
+        group: "Cethiah",
+        section: "general",
+        run: () => {
+            const current = settings.Get();
+            settings.Set({ ...current, showStatus: !current.showStatus });
+            surface.Refresh();
+            return null;
         },
     });
 

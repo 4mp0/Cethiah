@@ -1,0 +1,95 @@
+name: Cethiah checks
+
+on:
+  push:
+    branches: [dev]
+  pull_request:
+    branches: [dev]
+  schedule:
+    - cron: "17 20 * * 0"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cethiah-checks-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  core:
+    name: Core preflight
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Install Bun and dependencies
+        uses: ./.github/actions/setup-bun
+        with:
+          cache: "true"
+      - name: Run Cethiah preflight
+        run: ./script/cethiah-preflight.sh
+
+  tui:
+    name: TUI companion regression
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Install Bun and dependencies
+        uses: ./.github/actions/setup-bun
+        with:
+          cache: "true"
+      - name: Run focused TUI regression tests
+        working-directory: packages/tui
+        run: bun test test/component/dialog-cethiah-companion.test.tsx
+
+  desktop-dictation-build:
+    name: Desktop Rust build checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      CARGO_INCREMENTAL: "0"
+      CARGO_TERM_COLOR: always
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Install Rust toolchain
+        working-directory: packages/desktop
+        run: rustup toolchain install
+      - name: Install Linux build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang cmake pkg-config nasm binutils zstd jq \
+            libfontconfig1-dev libxkbcommon-dev libwayland-dev libx11-dev libxcb1-dev \
+            libdbus-1-dev libudev-dev libssl-dev
+      - name: Check native dictation feature
+        working-directory: packages/desktop
+        run: |
+          cargo check --locked -p opencode-feature-dictation
+          cargo check --locked -p opencode-desktop --no-default-features
+
+  desktop-guardrails:
+    name: Desktop architecture guardrails
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Install Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "24"
+      - name: Run desktop guardrails
+        working-directory: packages/desktop
+        run: bash scripts/guardrails.sh

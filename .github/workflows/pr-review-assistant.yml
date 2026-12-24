@@ -1,0 +1,91 @@
+name: Pull request review assistant
+
+on:
+  pull_request_target:
+    types: [opened, reopened, synchronize, ready_for_review]
+
+# Metadata and path analysis only. Never check out or execute PR code here.
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: pr-review-assistant-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  review-checklist:
+    name: Generate change-aware review checklist
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Analyze changed paths and refresh review comment
+        uses: actions/github-script@60a0d83039c74a4aee543508d2ffcb1c3799cdea # v7
+        with:
+          script: |
+            const pr = context.payload.pull_request
+            const files = await github.paginate(github.rest.pulls.listFiles, {
+              ...context.repo,
+              pull_number: pr.number,
+              per_page: 100,
+            })
+            const paths = files.map((file) => file.filename)
+            const has = (pattern) => paths.some((path) => pattern.test(path))
+            const code = paths.some((path) => /\.(ts|tsx|js|jsx|rs|go|py|sh)$/.test(path))
+            const tests = has(/(^|\/)(__tests__|tests?|test)\//) || has(/\.(test|spec)\.[^.]+$/)
+            const docs = has(/(^|\/)(README\.md|docs\/|.*\.md$)/)
+            const stt = has(/dictation|speech|transcri|whisper|audio|stt/i)
+            const companion = has(/companion/i)
+            const workflow = has(/^\.github\/workflows\//)
+            const security = has(/auth|permission|secret|token|credential|sandbox|guardrail|security/i)
+            const lockfile = has(/(^|\/)(bun\.lock|Cargo\.lock|package-lock\.json|pnpm-lock\.yaml|yarn\.lock)$/)
+
+            const checks = [
+              [code, true, "Implementation changes", "Confirm focused tests or fixtures cover the changed behavior."],
+              [code && !tests, true, "Test coverage signal", "No test/fixture path was detected in this PR. Confirm tests exist elsewhere or add focused coverage before merging."],
+              [code, docs, "Documentation", "Confirm README/progress/stabilization docs reflect user-visible behavior and limitations."],
+              [stt, true, "Speech / STT", "Check cancellation, silence, device failure, long capture, stale-session delivery, and memory/watchdog behavior. State explicitly which checks were hardware-tested."],
+              [companion, true, "Companion", "Check lifecycle, multiple windows, hide/reveal, balloon aggregation/expiry, resource cleanup, and compositor-specific behavior."],
+              [workflow, true, "GitHub Actions", "Check least-privilege permissions, untrusted PR handling, pinned action SHAs, timeouts, and concurrency."],
+              [security, true, "Security-sensitive change", "Review trust boundaries, permission escalation, secret exposure, input validation, and rollback behavior."],
+              [lockfile, true, "Dependency / lockfile", "Confirm the lockfile matches manifests and inspect upstream breaking changes."]
+            ].filter(([relevant]) => relevant)
+
+            const body = [
+              "<!-- cethiah-automated-review -->",
+              "## Cethiah automated review checklist",
+              "",
+              "> This is path-based review guidance, not an AI code review, security audit, approval, or test result. A human reviewer must inspect the actual diff and CI evidence.",
+              "",
+              `Changed files inspected: **${paths.length}**`,
+              "",
+              ...(checks.length ? checks.flatMap(([, , title, guidance]) => [`- [ ] **${title}:** ${guidance}`]) : ["- [ ] No specialized path rule matched; review the complete diff and test evidence."]),
+              "",
+              "### Changed paths",
+              ...paths.slice(0, 40).map((path) => `- \`${path}\``),
+              ...(paths.length > 40 ? [`- …and ${paths.length - 40} more files`] : []),
+              "",
+              "### Required reviewer decisions",
+              "- [ ] CI is green for the latest commit (or failures are explained).",
+              "- [ ] Claims distinguish automated checks from live hardware/provider acceptance.",
+              "- [ ] No unrelated files, secrets, or generated artifacts are included.",
+              "- [ ] Rollback and compatibility implications are understood.",
+            ].join("\n")
+
+            const { owner, repo } = context.repo
+            const comments = await github.paginate(github.rest.issues.listComments, {
+              owner, repo, issue_number: pr.number, per_page: 100,
+            })
+            const existing = comments.find((comment) =>
+              comment.user?.type === "Bot" && comment.body?.includes("<!-- cethiah-automated-review -->")
+            )
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner, repo, comment_id: existing.id, body,
+              })
+            } else {
+              await github.rest.issues.createComment({
+                owner, repo, issue_number: pr.number, body,
+              })
+            }
+            core.info(`Refreshed review checklist for ${paths.length} changed files.`)

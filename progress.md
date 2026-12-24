@@ -2,6 +2,31 @@
 
 Last updated: 2026-12-24
 
+## GitHub automation milestone
+
+**Milestone added — automated development maintenance on `dev`.**
+
+- Added weekly Dependabot update groups for Bun (`bun.lock`), Rust (`packages/desktop`), and GitHub Actions.
+- Added pull-request triage that applies existing `bug`, `enhancement`, and `documentation` labels from title prefixes and changed paths. The metadata-only `pull_request_target` workflow does not check out or execute PR code.
+- Added a weekly scheduled run to the existing four-job Cethiah CI workflow, in addition to push, pull-request, and manual triggers.
+- Reworked the PR template to request exact verification evidence, risk/rollback notes, and explicit disclosure of unverified hardware/provider behavior.
+- Documented behavior and security boundaries in [docs/development/GITHUB_AUTOMATION.md](docs/development/GITHUB_AUTOMATION.md).
+- These automation files were committed to `dev`; they have not yet completed a fresh Actions validation run. Dependabot's first scan/PRs are also pending. No auto-merge or auto-close behavior was enabled.
+
+## Stabilization milestone
+
+**Phase 3 active — transcript quality and safe delivery. Phases 1 and 2 code verification are complete; live microphone acceptance remains pending.** The active plan
+and phase exit criteria are in [docs/stabilization/README.md](docs/stabilization/README.md).
+
+- Work targets `dev`; `main` is intentionally untouched.
+- Native Linux Whisper dictation is distinct from browser Web Speech recognition.
+- Phase 1 browser speech lifecycle changes passed Core preflight and TUI regression (4 tests, 21 assertions). Phase 2 initially made the native Whisper timeout recording-length-aware. The follow-up STT change removes the elapsed-time recording cutoff and replaces it with a 64 MiB in-memory audio ceiling (about 17 minutes of stereo capture). The fixed 120-second transcription budget is replaced by a configurable 600-second watchdog; set `CETHIAH_STT_WATCHDOG_SECS=0` to disable it. Cancellation remains available. New code awaits CI build verification. [CI run #51494896972](https://github.com/4mp0/cethiah/actions/runs/51494896972) passed all four jobs.
+- Desktop live microphone capture, live Whisper output, and a live spoken
+  assistant exchange remain unverified.
+- The separate `cethiah-repair` branch has nine commits beyond the previous
+  `dev` baseline. Those changes will be reviewed and ported selectively,
+  rather than merging the branch wholesale.
+
 ## Completed and verified
 
 - **Backup & Sync:** Installed native Settings page and `cethiah profile` CLI. Previewed a synthetic OpenCode folder in Settings. Verified local folder import, JSON export, rollback and re-import with the installed binary and isolated config. Six transfer tests passed. Only selected global settings, agent and command definitions and SKILL.md travel; imported MCP entries are disabled. The latest rollback record remains local.
@@ -34,8 +59,24 @@ Last updated: 2026-12-24
 ## Validation gaps
 
 - A managed Big Pickle request reached the provider but hit its free usage limit. A successful reply still requires available quota and an accessible model. Go is an optional provider, not a prerequisite for other providers.
-- Synthetic-speech offline transcription was tested; a live microphone press-to-dictate flow has not been verified on this machine.
+- Synthetic-speech offline transcription was tested; a live microphone press-to-dictate flow has not been verified on this machine. The new extended-recording buffer ceiling and configurable watchdog also require CI build verification and live acceptance.
 - Companion bubble creation was verified; a live end-to-end spoken exchange has not been verified.
 - Multi-window tray handoff and behavior on compositors other than Hyprland remain unverified.
 - **Private GitHub Push/Pull:** Live round trip pending. Requires `/usr/bin/gh`, user authentication and an existing private repository. No live settings were uploaded. Review exported free text before sharing; secret filtering is heuristic.
 - Full monorepo `bun run check` was not run; focused Core, TUI, CLI service, and desktop build checks passed.
+
+## Cethiah Companion v2
+
+**Current state:** Phase 1 asset contract and baseline portrait are implemented; CI verification is green on `b4b18ab` (run [#51516841125](https://github.com/4mp0/cethiah/actions/runs/51516841125), all four jobs passed). Phase 2 sprite playback is integrated and regression-tested, but the committed character art is still single-frame. Phase 3 mood/activity behavior, autonomous idle, captions, and reduced-motion controls are implemented. Phase 4 verified event adapters are integrated. Phase 5 rigging is deferred pending layered source artwork. Phase 6 optimization and native acceptance remain open. All work targets `dev`; `main` is untouched.
+
+- Character identity is locked to an original Cethiah inspired by Kaguya Shinomiya: morena/tan Filipina complexion, predominantly black hair with visible restrained blonde highlights, crimson eyes, and the red-accented dark uniform. The asset validator enforces the identity brief, safe paths, required idle frame, and referenced-file existence.
+- The manifest-driven sprite player supports looping and one-shot sequences, interruption, pause/resume, reset, disposal, and stale-callback rejection. Its pure regression suite covers timing, looping, interruption, cancellation races, empty/single-frame sequences, invalid FPS, and scheduler validation.
+- The plugin lazily loads manifest frames, reuses image handles, derives poses from independent mood/activity state, and suspends playback while the window is closed. Session events are filtered to the routed session and route changes reset state.
+- Persistent settings currently cover activity captions, autonomous sleepy-idle behavior, and reduced motion. Reduced motion uses a still frame and prevents blink/autonomous callbacks from reactivating after the preference changes.
+- Latest lifecycle source review found that opening the companion or changing routed sessions reset activity without re-arming autonomous idle. The scheduler is now re-armed after both transitions and remains guarded by visibility, preference, reduced-motion, and idle-state checks. The lifecycle follow-up, blink timer generation guards, asset metadata parser tests, asset validation, and desktop build checks all passed CI run [#51516841125](https://github.com/4mp0/cethiah/actions/runs/51516841125).
+- The renderer contract exposes image-node scale/rotation/origin/offset transforms, but no verified skeletal rig API. Rigging remains an optional experiment and is deferred until layered source art and native packaging/performance can be validated.
+- Native Linux rendering, packaged asset resolution, real session-switch reactions, compositor behavior, CPU/memory impact, and STT non-regression still require acceptance evidence. CI does not prove those runtime behaviors.
+- Next gates: integrate reviewed multi-frame idle/blink artwork; refine only settings supported by the verified plugin UI contract; then run the documented native acceptance checklist. All four CI jobs passed at `b4b18ab`; packaged native rendering, real session reactions, compositor behavior, performance, and STT non-regression remain unverified. Do not mark any phase complete until its exit criteria are met.
+
+
+- **Asset contract hardening verified:** the validator now inspects PNG/WebP dimensions and alpha metadata, rejects unsupported/corrupt headers and non-transparent frames, and enforces matching canvas sizes within each state. Pure parser regression tests cover PNG, WebP VP8X/VP8L, opaque images, and unsupported formats. This change passed Core preflight in CI run [#51516841125](https://github.com/4mp0/cethiah/actions/runs/51516841125).

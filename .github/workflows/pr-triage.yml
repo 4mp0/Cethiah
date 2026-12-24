@@ -1,0 +1,60 @@
+name: Pull request triage
+
+on:
+  pull_request_target:
+    types: [opened, reopened, synchronize, edited, ready_for_review]
+
+# This workflow intentionally does not check out or execute pull-request code.
+# It only reads PR metadata and changed paths before applying existing labels.
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: pr-triage-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  label:
+    name: Apply type labels
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Label from title and changed paths
+        uses: actions/github-script@60a0d83039c74a4aee543508d2ffcb1c3799cdea # v7
+        with:
+          script: |
+            const pr = context.payload.pull_request
+            const title = pr.title.trim().toLowerCase()
+            const files = await github.paginate(github.rest.pulls.listFiles, {
+              ...context.repo,
+              pull_number: pr.number,
+              per_page: 100,
+            })
+
+            const labels = new Set()
+            if (/^(fix|bugfix|hotfix)(\(|:)/.test(title)) labels.add("bug")
+            if (/^(feat|feature)(\(|:)/.test(title)) labels.add("enhancement")
+
+            const changedPaths = files.map((file) => file.filename)
+            const docsOnly = changedPaths.length > 0 && changedPaths.every((path) =>
+              path === "README.md" ||
+              path.endsWith(".md") ||
+              path.startsWith("docs/") ||
+              path.startsWith(".github/ISSUE_TEMPLATE/")
+            )
+            if (docsOnly || /^(docs|doc)(\(|:)/.test(title)) {
+              labels.add("documentation")
+            }
+
+            if (labels.size === 0) {
+              core.info("No type label inferred; leaving labels unchanged.")
+              return
+            }
+
+            await github.rest.issues.addLabels({
+              ...context.repo,
+              issue_number: pr.number,
+              labels: [...labels],
+            })
+            core.info(`Applied labels: ${[...labels].join(", ")}`)
