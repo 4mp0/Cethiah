@@ -164,3 +164,10 @@ If you are working on a project that's related to OpenCode and is using "opencod
 
 
 The deterministic mood/activity controller is covered by `node script/test-companion-controller.mjs`. It keeps mood independent from activity and maps verified session execution/tool events without treating an individual tool completion as the end of a turn. The plugin exposes persistent caption and autonomous-idle switches in Settings › Plugins. The sprite player supports manifest-timed frame sequences, looping, interruption, and hidden-window pause/resume. The currently committed poses remain still images; reviewed multi-frame artwork and live native rendering acceptance remain in progress. The native plugin settings include a reduced-motion switch that disables frame loops, blinking, and autonomous idle reactions. Timer callbacks also re-check the current preference and window/settings state when they execute, preventing already-queued callbacks from reactivating motion after the preference changes. The callback-level race fix and asset metadata validator passed CI run [#51516841125](https://github.com/4mp0/cethiah/actions/runs/51516841125), including all four jobs. Native rendering and multi-frame artwork remain outstanding.
+
+
+## Latest acceptance update — 2026-12-24
+
+- STT PR #15 now has all four jobs passing in CI run #51526212943, including the native Rust dictation feature check. Live microphone/Whisper and editor-delivery acceptance remain open.
+- Companion PR #16 initially failed CI run #51527004976: its branch inherited the STT conflict markers from the base and the blink frames failed the same-canvas validator (93×102 versus 124×136). Both source issues have been corrected on the PR branch; the corrected revision still needs a fresh CI run.
+- The existing blink expression is a single 93×102 image. The manifest now treats it as a one-frame closed-eye pose; the plugin returns to the idle image using its timed pose transition. This is not a multi-frame sprite sequence and does not provide idle breathing. No artwork was fabricated or duplicated.
