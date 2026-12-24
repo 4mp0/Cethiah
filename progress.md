@@ -67,13 +67,15 @@ and phase exit criteria are in [docs/stabilization/README.md](docs/stabilization
 
 ## Cethiah Companion v2
 
-**Phase 0 complete; Phase 1 in progress.** Work is on `dev`; `main` is untouched.
+**Phase 1 vertical slice implemented; Phase 2 animation runtime not started.** Work is on `dev`; `main` remains untouched.
 
 - Added [the implementation plan](docs/companion/IMPLEMENTATION_PLAN.md), including the mandatory visual identity: original Cethiah referenced to Kaguya Shinomiya from *Kaguya-sama: Love Is War*, morena/tan Filipina complexion, predominantly black hair with visible restrained blonde highlights, and consistent identity across all animation frames.
 - Added `packages/desktop/plugins/cethiah-companion/character/manifest.json` defining the hybrid sprite/optional-rig contract and initial animation states.
 - Added the character asset pipeline guide with transparency, naming, consistency, packaging and validation requirements.
-- Added `script/validate-companion-assets.mjs`. It checks the identity lock, required idle frames, safe relative paths, frame timing, and existence of every referenced asset. It intentionally fails while the required idle art is absent, preventing a manifest from claiming a nonexistent runtime asset.
-- Source audit confirmed that `Images.Load` resolves relative paths inside the plugin folder and supports plugin-directory or embedded origins. The earlier unbacked `frame-000.webp` reference was removed; the renderer keeps its established fallback until approved art is actually committed.
-- A generated concept image was reviewed but is not being shipped as production artwork: it does not yet meet the complexion/identity acceptance bar consistently across a complete animation set. No false claim of approved art or animation is being made.
-- Next: produce a consistent approved idle/expression set, validate its alpha and identity, add it to the plugin package, and only then wire manifest-backed rendering. After the vertical slice is verified, proceed to sprite playback and mood/activity state logic.
-- Validation: repository source and image-loading contract inspected. The validator passed `node --check` in an isolated runtime fixture and correctly rejected the current manifest because its required idle frame list is empty (expected gate failure). This was not a full repository checkout. No build, packaged asset loading, or live desktop acceptance claimed.
+- Added `script/validate-companion-assets.mjs`. It checks the identity lock, required idle frames, safe relative paths, frame timing, and existence of every referenced asset.
+- Generated and added the first transparent 124×136 WebP idle portrait at `character/sprites/idle/frame-000.webp`. It follows the requested black/blonde hair, morena/tan complexion, crimson eyes and red-accented dark uniform. It is a static idle pose, not an animation sequence.
+- Updated the companion plugin to load that packaged asset through the Images service and render it once decoded, retaining the legacy SVG as a decode/package failure fallback.
+- The generated concept sheet contains additional expression poses, but they are not yet integrated as runtime states; they require separate review and consistent frame packaging.
+- Validation: WebP dimensions and alpha channel verified locally. Manifest validator is expected to pass with the committed idle frame, but a full local repository checkout and execution against GitHub's exact tree have not yet been performed. No desktop build or live native rendering claimed.
+- Next: run the manifest validator against the exact checkout, verify desktop plugin packaging and live rendering, then implement sprite state selection/playback and the mood/activity controller. Tool/session event integration follows only after renderer stability.
+
