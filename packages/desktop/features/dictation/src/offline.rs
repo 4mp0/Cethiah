@@ -20,6 +20,9 @@ const AUDIO_LIMIT: usize =
     HEADER + 2 * BYTES_PER_SECOND as usize * CAPTURE_LIMIT.as_secs() as usize;
 const TEXT_LIMIT: usize = 64 * 1024;
 const POLL: Duration = Duration::from_millis(25);
+const PARTIAL_EVERY: Duration = Duration::from_millis(1800);
+const PARTIAL_TAIL: Duration = Duration::from_secs(8);
+const PARTIAL_TIMEOUT: Duration = Duration::from_millis(1600);
 
 #[derive(Default)]
 pub(crate) struct Meter(AtomicU8);
@@ -88,7 +91,7 @@ pub(super) fn dictate(
     meter: &Meter,
     wake: &OnceLock<rune::Waker>,
 ) {
-    match capture(cmds, emit, meter, wake).and_then(|wav| transcribe(config, cmds, wav)) {
+    match capture(config, cmds, emit, meter, wake).and_then(|wav| transcribe(config, cmds, wav)) {
         Ok(words) => emit(Heard::Words(words)),
         Err(Failure::Message(message)) => emit(Heard::Failed(Problem::of(message))),
         Err(Failure::Cancelled) => {}
@@ -96,6 +99,7 @@ pub(super) fn dictate(
 }
 
 fn capture(
+    config: &Config,
     cmds: &Receiver<Cmd>,
     emit: &mut dyn FnMut(Heard),
     meter: &Meter,
@@ -126,6 +130,8 @@ fn capture(
     let mut wav = vec![0; HEADER];
     let mut last = start;
     let mut offset = HEADER;
+    let mut last_partial = start;
+    let mut last_words = String::new();
     loop {
         let first = wav.len() == HEADER;
         let eof = mic.read(&mut wav, AUDIO_LIMIT).map_err(|_| MIC)?;
@@ -142,6 +148,33 @@ fn capture(
             offset = end;
             last = Instant::now();
         }
+        if last_partial.elapsed() >= PARTIAL_EVERY
+            && wav.len() - HEADER >= BYTES_PER_SECOND as usize
+        {
+            let mut snapshot = wav.clone();
+            let tail = 2 * BYTES_PER_SECOND as usize * PARTIAL_TAIL.as_secs() as usize;
+            if snapshot.len() > HEADER + tail {
+                let cut = snapshot.len() - tail;
+                snapshot.drain(HEADER..cut);
+            }
+            let spoken = encode(&mut snapshot)
+                .then(|| transcribe_now(config, snapshot))
+                .flatten()
+                .and_then(|wav| {
+                    transcribe_audio(config, None, wav, Instant::now() + PARTIAL_TIMEOUT).ok()
+                })
+                .filter(|words| !words.is_empty());
+            if let Some(words) = spoken
+                && !words.eq_ignore_ascii_case(&last_words)
+            {
+                last_words = words.clone();
+                emit(Heard::Partial {
+                    stable: String::new(),
+                    tentative: words,
+                });
+            }
+            last_partial = Instant::now();
+        }
         match cmds.recv_timeout(POLL) {
             Ok(Cmd::Stop) => {
                 // Drain the audio already queued when Stop was pressed.
@@ -157,9 +190,26 @@ fn capture(
     }
     // Stop the mic before building the header or starting the model. Keep only whole samples.
     drop(mic);
+    // Tiny English can hallucinate a word even for a completely silent stream.
+    if !wav[HEADER..]
+        .chunks_exact(2)
+        .any(|pair| i16::from_le_bytes([pair[0], pair[1]]).unsigned_abs() > 32)
+    {
+        return Err(Failure::Message(
+            "Microphone input is silent. Check your default input device and level.",
+        ));
+    }
+    encode(&mut wav).then_some(wav).ok_or(MIC)
+}
+
+/// Convert raw stereo capture in place into a mono, noise-suppressed WAV.
+fn encode(wav: &mut Vec<u8>) -> bool {
     // Some stereo laptop arrays are wired with opposite polarity. A mono
     // downmix can completely cancel a voice. Pick one channel for the entire
     // take, then compact it in place (the UI meter saw both channels).
+    if wav.len() <= HEADER {
+        return false;
+    }
     let pcm = &mut wav[HEADER..];
     let mut energy = [0u64; 2];
     for frame in pcm.chunks_exact(4) {
@@ -176,15 +226,6 @@ fn capture(
     }
     wav.truncate(HEADER + samples * 2);
     suppress_noise(&mut wav[HEADER..]);
-    // Tiny English can hallucinate a word even for a completely silent stream.
-    if !wav[HEADER..]
-        .chunks_exact(2)
-        .any(|pair| i16::from_le_bytes([pair[0], pair[1]]).unsigned_abs() > 32)
-    {
-        return Err(Failure::Message(
-            "Microphone input is silent. Check your default input device and level.",
-        ));
-    }
     let size = (wav.len() - HEADER) as u32;
     wav[..4].copy_from_slice(b"RIFF");
     wav[4..8].copy_from_slice(&(size + 36).to_le_bytes());
@@ -193,7 +234,12 @@ fn capture(
     wav[28..32].copy_from_slice(&BYTES_PER_SECOND.to_le_bytes());
     wav[32..40].copy_from_slice(b"\x02\0\x10\0data");
     wav[40..44].copy_from_slice(&size.to_le_bytes());
-    Ok(wav)
+    true
+}
+
+fn transcribe_now(config: &Config, wav: Vec<u8>) -> Option<Vec<u8>> {
+    // Kept for the partial path's short, non-blocking inference call.
+    Some(wav).filter(|_| !config.model.as_os_str().is_empty())
 }
 
 // High-pass rumble removal plus a soft downward expander. The noise floor comes from the
@@ -276,17 +322,33 @@ fn check_limit(start: Instant, bytes: usize) -> Result<(), Failure> {
 }
 
 fn transcribe(config: &Config, cmds: &Receiver<Cmd>, wav: Vec<u8>) -> Result<String, Failure> {
-    // Keep a worker-side deadline too: a hidden window may stop ticking.
     let deadline = Instant::now() + Duration::from_secs_f64(crate::FINISH_LIMIT);
+    transcribe_audio(config, Some(cmds), wav, deadline)
+}
+
+fn transcribe_audio(
+    config: &Config,
+    cmds: Option<&Receiver<Cmd>>,
+    wav: Vec<u8>,
+    deadline: Instant,
+) -> Result<String, Failure> {
     let check = |delay| {
         if Instant::now() >= deadline {
             return Err(Failure::Message(
                 "Offline transcription timed out. Try a shorter dictation.",
             ));
         }
-        match cmds.recv_timeout(delay) {
-            Ok(Cmd::Cancel) | Err(RecvTimeoutError::Disconnected) => Err(Failure::Cancelled),
-            Ok(Cmd::Stop) | Err(RecvTimeoutError::Timeout) => Ok(()),
+        match cmds {
+            Some(cmds) => match cmds.recv_timeout(delay) {
+                Ok(Cmd::Cancel) | Err(RecvTimeoutError::Disconnected) => Err(Failure::Cancelled),
+                Ok(Cmd::Stop) | Err(RecvTimeoutError::Timeout) => Ok(()),
+            },
+            None => {
+                if !delay.is_zero() {
+                    std::thread::sleep(delay);
+                }
+                Ok(())
+            }
         }
     };
     check(Duration::ZERO)?;
