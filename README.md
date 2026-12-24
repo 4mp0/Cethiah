@@ -171,3 +171,8 @@ The deterministic mood/activity controller is covered by `node script/test-compa
 - STT PR #15 now has all four jobs passing in CI run #51526212943, including the native Rust dictation feature check. Live microphone/Whisper and editor-delivery acceptance remain open.
 - Companion PR #16 initially failed CI run #51527004976: its branch inherited the STT conflict markers from the base and the blink frames failed the same-canvas validator (93×102 versus 124×136). Both source issues have been corrected on the PR branch; the corrected revision still needs a fresh CI run.
 - The existing blink expression is a single 93×102 image. The manifest now treats it as a one-frame closed-eye pose; the plugin returns to the idle image using its timed pose transition. This is not a multi-frame sprite sequence and does not provide idle breathing. No artwork was fabricated or duplicated.
+
+
+## STT test coverage follow-up — 2026-12-24
+
+STT PR #15 now adds Rust regression tests for transcript cleanup and the audio ceiling boundary. CI run #51529758853 is running against that latest revision; no result is claimed until it completes.
