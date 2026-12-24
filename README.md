@@ -34,9 +34,10 @@ profile as documented in [PLAN.md](PLAN.md).
 
 The Cethiah companion lives in
 [`packages/desktop/plugins/cethiah-companion`](packages/desktop/plugins/cethiah-companion).
-Its character manifest and asset rules are documented with the character
-assets. The current implementation supports timed poses and expression frames;
-new multi-frame character artwork is still outstanding.
+Its idle window is compact, activity captions are removed, and the window grows
+only while showing a reply. Runtime poses keep the original character artwork
+with blonde hair recolors. The current poses are still single-frame; new
+multi-frame character artwork is outstanding.
 
 ## Settings backup
 

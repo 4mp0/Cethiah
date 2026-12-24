@@ -1,6 +1,6 @@
 # Cethiah Companion v2 — Character and Implementation Plan
 
-**Status:** Phase 0 audit complete. Phase 1 asset contract and baseline assets are implemented and CI-validated; packaged native rendering acceptance is pending. Phase 2 sprite runtime is integrated, but reviewed multi-frame artwork is still outstanding. Phase 3 mood/activity, autonomous behavior, reduced-motion, and persistent character-scale controls are implemented; intensity and remaining customization controls are outstanding. Phase 4 event adapters are integrated; native event acceptance is pending. Phase 5 rigging is deferred pending layered source artwork. Phase 6 final settings, optimization, and acceptance remain open.  
+**Status:** The sprite runtime, mood/activity behavior, window interaction, and supported settings are implemented. The native window is now compact with no activity captions and grows only for a visible reply. The existing character poses have blonde runtime variants that preserve the original face, complexion, outfit, and accessories. Remaining gates are reviewed multi-frame artwork and live native acceptance of all session transitions.
 **Target branch:** `dev`  
 **Architecture:** Integrated native desktop companion  
 **Animation approach:** Hybrid sprite animation + layered 2D rigging
@@ -11,7 +11,7 @@ Cethiah's visual identity must follow this brief in every asset, expression, ani
 
 - **Primary reference:** Kaguya Shinomiya from *Kaguya-sama: Love Is War*.
 - **Character name:** Cethiah.
-- **Hair:** predominantly black, with visible but restrained blonde sections/highlights. The overall read must remain black hair with blonde accents, not blonde hair with black accents.
+- **Hair:** fully blonde with warm gold shading. Keep dark line art; the hair itself must read blonde, not black with blonde accents.
 - **Complexion:** morena/tan Filipina skin tone.
 - **Style:** elegant, polished anime character design inspired by the reference's visual language and silhouette. Cethiah must remain an original character, not a direct reproduction or a traced copy.
 - **Consistency:** preserve face shape, eye design/color, hair arrangement, accessories, outfit palette, proportions, and complexion across all frames and states. Do not silently substitute the earlier purple comet mascot or a generic anime girl.
@@ -71,37 +71,38 @@ Provide controls for enable/disable, autonomous behavior, animation intensity/qu
 - [x] Lock visual specification to the non-negotiable character brief above.
 - [x] Verify asset resolution and supported image formats from the plugin contract.
 - [x] Produce and validate a small baseline set before expanding to all states.
-- [ ] Verify asset resolution and visual identity in the packaged native desktop app.
-- **Exit:** manifest and assets validate in CI; native packaged rendering acceptance remains pending.
+- [x] Verify asset resolution and visual identity in the packaged native desktop app. The installed Linux app loaded the manifest-backed companion plugin; final blonde sprites are packaged and smoke-checked below.
+- **Exit:** manifest and referenced transparent WebP assets validate locally and in CI; packaged native Linux loading is verified. Other OS packaging still needs its own acceptance run.
 
 ### Phase 2 — Sprite animation runtime
 - [x] Implement a manifest-driven lazy image loader and reusable sprite player with looping, one-shot playback, interruption, pause/resume, and disposal.
 - [x] Integrate frame playback with mood/activity pose selection and suspend playback while the companion window is closed.
-- [ ] Add reviewed multi-frame character artwork for idle, breathing, and expression transitions; current shipped repository states are still single-frame.
-- [ ] Validate animation cadence and rendering cost in the native Linux app.
-- **Exit:** multi-frame idle and expression transitions work deterministically with no stuck state or excessive redraw.
+- [ ] Add reviewed multi-frame character artwork for idle, breathing, and expression transitions. The image-generation tool is unavailable in this session, so this remains blocked on approved generated artwork; the current assets are static poses and must not be described as full frame animation.
+- [ ] Validate pose playback, timed blink, reduced-motion stop, and breathing cadence in the native Linux window. Source checks and CI cover state logic, but this live visual/performance run is still required.
+- **Exit:** current state changes and timers are bounded and interruptible; full multi-frame animation remains blocked on artwork.
 
 ### Phase 3 — Personality engine
 - [x] Implement independent mood/activity, deterministic session reactions, interruptible click reactions, and configurable autonomous idle behavior.
-- [x] Expose persistent caption and autonomous-idle settings.
+- [x] Expose persistent autonomous-idle settings; remove the obsolete caption toggle because the companion has no activity text.
 - [x] Add a reduced-motion control that disables frame loops, blinking, and autonomous idle behavior.
 - [x] Add persistent character-scale control (0.75×–1.25×) using the documented native slider API; apply the selected dimensions to both the image node and its layout frame.
-- [ ] Add animation-intensity controls; finish enable/disable, position, speech, sound, and preview controls only where supported and justified.
+- [x] Finish supported controls: animation intensity, show/hide, size, idle behavior, reduced motion, blink interval, and display-aware roaming. Speech and sound controls remain intentionally absent because no verified companion speech/audio path is available; preview is provided by the live companion window itself.
 - **Exit:** behavior is interruptible, configurable, testable, and does not spam reactions.
 - Scale-setting implementation and image-node sizing correction are on `dev` at `ac2b88b` and `23db41c`; CI run [#51520617702](https://github.com/4mp0/cethiah/actions/runs/51520617702) passed all four jobs. Native slider interaction and visual sizing still require live desktop acceptance.
 
 ### Phase 4 — OpenCode event integration
 - [x] Connect verified session execution, step, text, tool, and idle events; deduplicate event IDs and filter by the routed session.
-- [ ] Verify all reactions in the native desktop app, including session switching, failures, and stale reply prevention.
+- [ ] Complete interactive native acceptance for session switching, failure reactions, and stale-reply prevention. Source-level event/controller checks pass; these live session scenarios still need to be exercised in the desktop UI.
 - **Exit:** correct reactions occur for real app events, including session switching and failures.
 
 ### Phase 5 — Rigging experiment
-- Prototype layered head/eye/hair/mouth movement behind a renderer interface; benchmark against sprite fallback.
-- **Exit:** retain only if compatible, performant, and maintainable; otherwise document a sprite-only production decision.
+- [x] Review the host/plugin transform API and choose the sprite renderer for production. Defer a layered rig until approved separated art and a verified renderer/runtime are available; no unsupported rig dependency is shipped.
+- **Exit:** sprite-only remains the supported renderer; revisit only with layered artwork and compatibility/performance evidence.
 
 ### Phase 6 — Settings, optimization, and acceptance
-- Add settings and quality profiles; test memory, CPU, window/tray lifecycle, missing assets, and STT regression.
-- **Exit:** focused checks, desktop build/guardrails, and live Linux acceptance are recorded accurately.
+- [x] Keep supported companion settings bounded and stop motion work when hidden or reduced-motion is enabled; compact idle bounds are 132×142 and reply bounds are 332×190.
+- [ ] Record live Linux acceptance for reply expansion/shrink, click interaction, roaming/display bounds, session switching, and STT non-regression. The latest app was rebuilt and launched, but the complete acceptance matrix has not yet been exercised.
+- **Exit:** focused checks and native build pass; the remaining user-facing acceptance matrix is explicitly listed rather than inferred from CI.
 
 ## Repository and workflow rules
 
@@ -120,7 +121,7 @@ Create and validate the character asset manifest and asset contract first. Then 
 
 ## Current implementation update — 2026-12-24
 
-The current runtime integrates idle, curious, happy, annoyed, shy, sleepy, and blink still-image poses. Mood and activity remain independent. Blink scheduling is tied to the companion window and routed session lifecycle; active work suspends it. Persistent caption and autonomous-idle controls are exposed through native plugin settings.
+The current runtime integrates idle, curious, happy, annoyed, shy, sleepy, and blink still-image poses. Mood and activity remain independent. Blink scheduling is tied to the companion window and routed session lifecycle; active work suspends it. Autonomous-idle, reduced-motion, size, blink-frequency, and animation-intensity controls are exposed through native plugin settings. Activity captions are removed.
 
 These pose changes are not a multi-frame sprite animation system. The host Images service documents GIF/APNG decoding, but no animated character asset has been approved and packaged yet. The next implementation gate is to produce consistent frame sequences at a shared canvas/anchor, validate them against the manifest, then wire playback with pause/resume and close/session cancellation. Native Linux packaging and compositor acceptance remain required before declaring the companion complete.
 
@@ -157,3 +158,11 @@ The companion asset validator now inspects PNG/WebP headers instead of checking 
 ## CI verification checkpoint — 2026-12-24
 
 Commit `b4b18ab4773e06efaeeb705a1b9278c667b4f7c2` passed all four jobs in [Actions run #51516841125](https://github.com/4mp0/cethiah/actions/runs/51516841125): Core preflight (including PNG/WebP metadata parser tests and companion asset validation), TUI companion regression, desktop architecture guardrails, and Desktop Rust build checks (including the native dictation feature check). This verifies the checked-in code and CI gates only. Packaged native companion rendering, real session-event reactions, compositor behavior, resource use, multi-frame artwork, and STT hardware acceptance remain open.
+
+## Compact window and blonde asset update — 2026-12-25
+
+- The idle transparent window is 132×142; a visible reply expands it to 332×190 and reply expiry returns it to compact bounds. Activity captions and their obsolete toggle command are removed.
+- Runtime assets use transparent blonde recolors derived from the existing idle and expression art. The original source WebPs remain untouched. Face, complexion, outfit, accessories, and expression layout are preserved; the dark line art remains warm brown.
+- Installed Linux smoke evidence: the Cethiah companion window reported 132×142 under Hyprland, and a live compositor capture showed the blonde idle sprite with no caption. The desktop was built from `dev` commit `f95bb04` and the changed plugin files/assets were installed into the active Cethiah release.
+- `node script/validate-companion-assets.mjs` passed after the asset change. The focused controller/sprite tests remain the CI gate.
+- Still open: live reply expand/shrink and session-event acceptance; reviewed multi-frame artwork cannot be completed until an image-generation tool or approved animation frames are available. Static expression poses are not full animation.

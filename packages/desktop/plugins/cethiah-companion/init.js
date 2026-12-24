@@ -13,7 +13,7 @@ const DEFAULT_BLINK_INTERVAL_SECONDS = 4.5;
 const BREATHING_PERIOD_SECONDS = 5.2;
 const BREATHING_TICK_SECONDS = 1 / 16;
 const BREATHING_SCALE = 0.008;
-const COMPACT_BOUNDS = Object.freeze({ width: 148, height: 148 });
+const COMPACT_BOUNDS = Object.freeze({ width: 132, height: 142 });
 const REPLY_BOUNDS = Object.freeze({ width: 332, height: 190 });
 const POSE_FALLBACKS = Object.freeze({ concerned: "curious", affectionate: "happy" });
 
@@ -648,21 +648,6 @@ module.exports = plugin.defineWindow((ctx) => {
             else {
                 cancelAutonomousIdle();
             }
-            surface.Refresh();
-            return null;
-        },
-    });
-
-    ctx.AddCommand({
-        id: "toggle-status",
-        title: "Toggle Cethiah status captions",
-        description: "Show or hide the companion's thinking and activity captions",
-        keywords: "companion status captions settings",
-        group: "Cethiah",
-        section: "general",
-        run: () => {
-            const current = settings.Get();
-            settings.Set({ ...current, showStatus: !current.showStatus });
             surface.Refresh();
             return null;
         },

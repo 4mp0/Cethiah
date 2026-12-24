@@ -1,6 +1,6 @@
 # Cethiah assessment and implementation plan
 
-**Updated:** 2026-12-24
+**Updated:** 2026-12-25
 **Integration branch:** `dev`
 **Repository:** private `4mp0/cethiah`
 
@@ -40,15 +40,16 @@ Cethiah repository.
   [#21](https://github.com/4mp0/cethiah/pull/21) is merged into `dev`.
 - **Settings backup:** local import/export and private GitHub sync have a
   preview, conservative merge, rollback record, safe-field allowlist, redacted
-  MCP values, and disabled imported MCP servers. Focused CLI tests were added,
-  but execution is blocked in the clean worktree because workspace dependencies
-  are not installed. Its standalone PR was closed at the user's request; this
-  branch carries the implementation and adds its focused test to preflight.
+  MCP values, and disabled imported MCP servers. The Linux CLI/TUI was built
+  and installed; Settings → Backup & sync is available. Six focused profile
+  tests passed in CI. A missing `jsonc-parser` TUI dependency was fixed in
+  `5137192`.
 - **Companion:** the direct integration branch adds compact and reply-sized windows,
-  display-aware roaming, a window bounds API, and a six-cell atlas made from
-  existing character frames. Those atlas cells are static poses, not newly
-  generated multi-frame artwork. The desktop build is in progress; Linux
-  compositor behavior has not yet been smoke-tested.
+  display-aware roaming, a window bounds API, and a six-cell atlas. The latest
+  native Linux build is installed. The idle window is 132×142 with no activity
+  text; a live Hyprland capture confirms the blonde idle sprite is visible.
+  The 332×190 reply state and multi-frame art still need acceptance; atlas
+  cells remain static poses.
 - **Skills and web search:** the native browser tool issue was addressed in
   earlier pushed work; confirm its PR/CI status during integration.
 - **WSL:** the direct integration branch removes the helper's fetch of
@@ -80,21 +81,27 @@ Cethiah repository.
 
 ### P0 — finish the current integration
 
-- [ ] Finish the constrained desktop build on `cethiah-animation`; record the
-  exact command and result here.
-- [ ] Run the desktop guardrails after the build. If they or the desktop build
-  fail, repair the branch and push the fix.
-- [ ] Smoke-test Cethiah on Linux: compact idle window, reply expansion and
-  shrink, click interaction, state changes, display bounds, and roaming.
-- [ ] Verify PR #24. Attach focused screenshots or a short recording if the
-  desktop is available.
-- [ ] Install the workspace dependencies in the settings worktree when
-  resources allow, then run the profile test and relevant TUI/CLI checks.
+- [x] Build the exact pushed desktop revision with `CARGO_BUILD_JOBS=2`, shared
+  `CARGO_TARGET_DIR`, `--profile dev-fast`, `--no-default-features --features
+  knobs`, and `rune-runtime.opt-level=0`. Linux build succeeded in 28m 32s.
+- [x] Desktop architecture guardrails and Rust build checks passed on GitHub
+  run #51683217928; the native binary was installed and launched.
+- [ ] Finish Linux acceptance for reply expansion/shrink, click interaction,
+  state changes, roaming/display bounds, and session transitions. The compact
+  idle window and blonde sprite were verified in a live 132×142 Hyprland capture.
+- [x] PR #24 and the other standalone feature PRs were closed at the user's
+  request; their code is integrated on `dev`.
+- [x] Install workspace dependencies, build the Linux CLI/TUI, and verify the
+  profile feature with six passing CI tests. Add `jsonc-parser` to TUI runtime
+  dependencies so the CLI bundle includes the imported parser.
 - [x] Close the standalone feature PRs at the user's request and collect their
   commits on one branch based on the latest `origin/dev`.
-- [ ] Push the integrated branch directly to `origin/dev` and inspect the new
-  push checks; fix any failures directly on `dev`.
-- [ ] Confirm all feature commits are present on `origin/dev` after the push.
+- [x] Push the integrated branch directly to `origin/dev`; desktop guardrails,
+  desktop build, and TUI companion regression passed. Core preflight exposed
+  an incorrect relative `cd` in the preflight script; that fix is included in
+  the current follow-up.
+- [x] Confirm integrated feature commits are present on `origin/dev` at
+  `51371928664004a8c8721a9bb30446b873a0a3f8`.
 
 ### P1 — finish companion artwork and interaction
 
