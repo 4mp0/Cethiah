@@ -71,6 +71,8 @@ module.exports = plugin.defineWindow((ctx) => {
     const Windows = ctx.GetService("Windows");
     const Server = ctx.GetService("Server");
     const Sessions = ctx.GetService("Sessions");
+    const Store = ctx.GetService("Store");
+    const settings = Store.Value("companion.settings", { showStatus: true });
     const characterController = createController();
 
     // The required idle frame is packaged beside the manifest. Keep the
@@ -186,7 +188,7 @@ module.exports = plugin.defineWindow((ctx) => {
                 }
                 children.push(ui.frame(props, [ui.image({ image: character, label: "Cethiah", w: 124, h: 136 })]));
             }
-            if (statusLabel) {
+            if (settings.Get().showStatus && statusLabel) {
                 children.push(ui.frame(
                     { w: 124, h: 22, pin: { left: 0, bottom: 0 } },
                     [ui.text(statusLabel, { ...BODY, size: 10, color: "#241d42", weight: "bold" })],
@@ -226,6 +228,21 @@ module.exports = plugin.defineWindow((ctx) => {
     Sessions.RoutedChanged.Connect(() => {
         characterController.reset();
         surface.Refresh();
+    });
+
+    ctx.AddCommand({
+        id: "toggle-status",
+        title: "Toggle Cethiah status captions",
+        description: "Show or hide the companion's thinking and activity captions",
+        keywords: "companion status captions settings",
+        group: "Cethiah",
+        section: "general",
+        run: () => {
+            const current = settings.Get();
+            settings.Set({ ...current, showStatus: !current.showStatus });
+            surface.Refresh();
+            return null;
+        },
     });
 
     ctx.AddCommand({
