@@ -54,3 +54,40 @@ still have to pass the normal CI workflow and human review.
 3. Use **Actions → Cethiah checks → Run workflow** for a manual CI run.
 4. Inspect **Insights → Dependency graph → Dependabot** after the next scheduled
    scan. Initial PR creation depends on available upstream updates.
+
+
+### Release notes
+
+`.github/workflows/release-notes.yml` creates a GitHub Release with GitHub's
+generated release notes when a SemVer-style `vX.Y.Z` or prerelease tag is
+pushed. It can also be dispatched manually for an existing tag. It verifies the
+tag exists and refuses to overwrite an existing release. It does not create
+version tags, build binaries, sign artifacts, or publish packages.
+
+### Development health report
+
+`.github/workflows/development-health.yml` runs weekly and on demand. It writes
+a report to the Actions job summary with recent `dev` workflow outcomes, open
+PRs, Dependabot PRs, and stale PR/issue counts. It is read-only and does not
+create issues, close work, or change labels. Counts are bounded by the API page
+sizes requested by the workflow; this is an operational snapshot, not a
+complete project-management database.
+
+### Pull-request review assistant
+
+`.github/workflows/pr-review-assistant.yml` refreshes a single bot comment
+with a path-aware review checklist for tests, docs, STT, companion, workflows,
+security-sensitive files, and lockfiles. It runs on `pull_request_target` but
+only reads PR metadata/changed paths and writes its checklist comment. It never
+checks out or executes PR code. It is deterministic path-based guidance, not an
+LLM review, security audit, approval, or proof that a check passed.
+
+## Additional manual verification
+
+5. Dispatch **Development health report** and inspect the job summary.
+6. Open/update a PR that touches STT, companion, workflow, security, or lockfile
+   paths; confirm the single checklist comment is created and refreshed.
+7. Push a new SemVer tag only when intentionally publishing a release; confirm
+   generated notes and verify the workflow refuses to overwrite an existing
+   release. A tag push publishes a GitHub Release, so do not use test tags in
+   the production repository.
