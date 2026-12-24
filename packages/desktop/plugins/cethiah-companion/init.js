@@ -42,6 +42,14 @@ module.exports = plugin.defineWindow((ctx) => {
     let reactionTask = null;
     let blinkTask = null;
     let isBlinking = false;
+    let blinkGeneration = 0;
+
+    function cancelBlink() {
+        blinkGeneration += 1;
+        cancelBlink();
+        blinkTask = null;
+        isBlinking = false;
+    }
     const characterController = createController();
 
     // Load the required idle state immediately. Other states are lazy-loaded
@@ -130,7 +138,7 @@ module.exports = plugin.defineWindow((ctx) => {
         onClose: () => {
             if (idleTask) task.cancel(idleTask);
             if (reactionTask) task.cancel(reactionTask);
-            if (blinkTask) task.cancel(blinkTask);
+            cancelBlink();
             idleTask = null;
             reactionTask = null;
             blinkTask = null;
@@ -181,7 +189,7 @@ module.exports = plugin.defineWindow((ctx) => {
                             ? { mode: "new", since: Date.now() }
                             : { mode: "show", id: reply.id, since: Date.now() };
                     }
-                    if (blinkTask) task.cancel(blinkTask);
+                    cancelBlink();
                     blinkTask = null;
                     isBlinking = false;
                     characterController.set({ mood: "shy" });
@@ -264,10 +272,11 @@ module.exports = plugin.defineWindow((ctx) => {
     syncCharacterPose(true);
 
     function scheduleBlink(delaySeconds = 4.5) {
-        if (blinkTask) task.cancel(blinkTask);
-        blinkTask = null;
+        cancelBlink();
         if (!Windows.IsOpen(WINDOW_ID) || settings.Get().reducedMotion === true) return;
+        const generation = blinkGeneration;
         blinkTask = task.delay(delaySeconds, () => {
+            if (generation !== blinkGeneration) return;
             blinkTask = null;
             if (!Windows.IsOpen(WINDOW_ID) || settings.Get().reducedMotion === true) return;
             const current = characterController.snapshot();
@@ -279,6 +288,7 @@ module.exports = plugin.defineWindow((ctx) => {
             syncCharacterPose();
             surface.Refresh();
             blinkTask = task.delay(0.16, () => {
+                if (generation !== blinkGeneration) return;
                 blinkTask = null;
                 isBlinking = false;
                 syncCharacterPose();
@@ -320,7 +330,7 @@ module.exports = plugin.defineWindow((ctx) => {
         if (!sessionId || !event || !event.data || event.data.sessionID !== sessionId) return;
         if (idleTask) task.cancel(idleTask);
         if (reactionTask) task.cancel(reactionTask);
-        if (blinkTask) task.cancel(blinkTask);
+        cancelBlink();
         idleTask = null;
         reactionTask = null;
         blinkTask = null;
@@ -336,7 +346,7 @@ module.exports = plugin.defineWindow((ctx) => {
     Sessions.RoutedChanged.Connect(() => {
         if (idleTask) task.cancel(idleTask);
         if (reactionTask) task.cancel(reactionTask);
-        if (blinkTask) task.cancel(blinkTask);
+        cancelBlink();
         idleTask = null;
         reactionTask = null;
         blinkTask = null;
@@ -386,7 +396,7 @@ module.exports = plugin.defineWindow((ctx) => {
                     const enabled = event.checked === true;
                     settings.Set({ ...current, reducedMotion: enabled });
                     if (enabled) {
-                        if (blinkTask) task.cancel(blinkTask);
+                        cancelBlink();
                         if (idleTask) task.cancel(idleTask);
                         blinkTask = null;
                         idleTask = null;
