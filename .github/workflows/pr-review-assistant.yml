@@ -41,7 +41,8 @@ jobs:
             const lockfile = has(/(^|\/)(bun\.lock|Cargo\.lock|package-lock\.json|pnpm-lock\.yaml|yarn\.lock)$/)
 
             const checks = [
-              [code, tests, "Implementation changes", "Confirm focused tests or fixtures cover the changed behavior."],
+              [code, true, "Implementation changes", "Confirm focused tests or fixtures cover the changed behavior."],
+              [code && !tests, true, "Test coverage signal", "No test/fixture path was detected in this PR. Confirm tests exist elsewhere or add focused coverage before merging."],
               [code, docs, "Documentation", "Confirm README/progress/stabilization docs reflect user-visible behavior and limitations."],
               [stt, true, "Speech / STT", "Check cancellation, silence, device failure, long capture, stale-session delivery, and memory/watchdog behavior. State explicitly which checks were hardware-tested."],
               [companion, true, "Companion", "Check lifecycle, multiple windows, hide/reveal, balloon aggregation/expiry, resource cleanup, and compositor-specific behavior."],
