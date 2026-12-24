@@ -16,7 +16,7 @@ permissions:
   pull-requests: write
 
 concurrency:
-  group: pr-merge-gate-${{ github.event.workflow_run.pull_requests[0].number || github.event.pull_request.number || github.run_id }}
+  group: pr-merge-gate-${{ github.event.workflow_run.pull_requests[0].number || github.event.pull_request.number || github.event.issue.number || github.run_id }}
   cancel-in-progress: true
 
 jobs:
@@ -34,7 +34,7 @@ jobs:
         with:
           script: |
             const { owner, repo } = context.repo
-            const pullNumber = context.eventName === "workflow_run"
+            let pullNumber = context.eventName === "workflow_run"
               ? context.payload.workflow_run.pull_requests?.[0]?.number
               : context.eventName === "pull_request_review"
                 ? context.payload.pull_request.number
@@ -46,6 +46,12 @@ jobs:
                   owner, repo, pull_number: pullNumber,
                 })).data.head.sha
 
+            if (!pullNumber && context.eventName === "workflow_run") {
+              const open = await github.paginate(github.rest.pulls.list, {
+                owner, repo, state: "open", base: "dev", per_page: 100,
+              })
+              pullNumber = open.find((pr) => pr.head.sha === sha)?.number
+            }
             if (!pullNumber) {
               core.notice("No open pull request found for this workflow run.")
               return
