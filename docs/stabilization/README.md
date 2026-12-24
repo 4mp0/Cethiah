@@ -1,0 +1,128 @@
+# Cethiah stabilization
+
+This is the active stabilization plan for the private downstream. Work lands on
+`dev`; `main` is not changed. Each phase must update the root README and
+`progress.md` with its current milestone, evidence, and remaining gaps.
+
+## Operating rules
+
+- Work in small, reviewable commits directly on `dev`.
+- Read `CETHIAH.md` and package-local instructions before editing.
+- Preserve the upstream-derived architecture and existing downstream behavior.
+- Do not claim hardware validation from source inspection or CI.
+- Never add automated tests, mocks, or test-only code under
+  `packages/desktop`; its architecture requires build, guardrail, fixture,
+  story, and live-app verification instead.
+- Keep the native Linux Whisper path distinct from the browser Web Speech API.
+- Never submit offline dictation automatically. The transcript must land in the
+  user's existing draft for review.
+- At each milestone, update root `README.md` and `progress.md`, run the
+  available focused checks, and record exact results.
+
+## Phases
+
+### Phase 0 — Branch and baseline control
+
+**Goal:** Establish a safe, reproducible working baseline on `dev`.
+
+- Confirm `dev` head and keep `main` untouched.
+- Inspect project instructions, current README, progress notes, and existing CI.
+- Record the phase plan and the current verified/unverified state.
+
+**Exit criteria:** A documented phase plan exists; changes are committed only to
+`dev`; baseline SHA and outstanding validation gaps are recorded.
+
+### Phase 1 — Speech companion lifecycle (Core/TUI)
+
+**Goal:** Make the browser Web Speech API wrapper and TUI dialog report their
+actual lifecycle rather than optimistic UI state.
+
+- Replace untyped browser API access with narrow local interfaces.
+- Surface unsupported, permission, start, runtime, and stop failures.
+- Reset listening state when recognition ends naturally or is stopped.
+- Prevent stale callbacks from mutating a closed/restarted dialog.
+- Add focused Core tests for support detection, transcripts, errors, and
+  lifecycle transitions; run TUI typecheck/tests.
+
+**Exit criteria:** Focused tests pass and the TUI cannot remain visually stuck
+in a listening state after recognition has ended or failed.
+
+### Phase 2 — Native Linux capture and process lifecycle
+
+**Goal:** Make microphone capture and local Whisper process handling reliable.
+
+- Audit PipeWire startup, device selection, EOF, stop, cancel, timeout, and
+  child-process cleanup.
+- Verify WAV header/sample format, bounded buffering, and cancellation while
+  capture or inference is active.
+- Improve actionable errors without leaking audio or transcript content.
+- Build the desktop and run the existing desktop architecture guardrails.
+
+**Exit criteria:** Rust build and guardrails pass; each failure path has a clear
+state transition. Hardware capture remains explicitly pending until tested on a
+real Linux session.
+
+### Phase 3 — Transcript quality and safe delivery
+
+**Goal:** Deliver intelligible text into the correct editor without accidental
+submission or stale-editor writes.
+
+- Audit silence/noise handling, channel selection, transcript cleanup, and
+  Whisper output validation.
+- Verify draft insertion, caret behavior, existing text preservation, and
+  cancellation semantics.
+- Preserve the rule that offline STT is review-first and never auto-sends.
+- Run focused existing tests and desktop build/guardrails.
+
+**Exit criteria:** Delivery behavior is covered by existing supported fixtures
+or manual acceptance evidence; no automatic send path is introduced.
+
+### Phase 4 — Floating companion lifecycle
+
+**Goal:** Stabilize the native floating companion window and reply presentation.
+
+- Audit window open/close/reopen, tray handoff, workspace behavior, image
+  loading, active-session routing, streaming replies, hide/reveal, and expiry.
+- Handle missing or stale timeline data safely.
+- Keep reply text out of SVG markup and preserve text limits.
+- Use existing fixture/story mechanisms and desktop guardrails.
+
+**Exit criteria:** Companion lifecycle and reply state are deterministic in
+fixtures; compositor-specific live behavior is clearly documented.
+
+### Phase 5 — End-to-end acceptance and release readiness
+
+**Goal:** Validate the complete voice/companion workflow and document limits.
+
+- Run Core/TUI focused tests, desktop build, architecture guardrails, and CI.
+- On Linux, validate real microphone capture, Whisper transcription, draft
+  insertion, cancellation, and a live assistant reply in the companion.
+- Record OS, compositor, input device, model, and exact observed results.
+- Update README and progress notes with verified outcomes only.
+
+**Exit criteria:** Automated checks pass and live acceptance results are recorded.
+Any unavailable hardware or provider dependency remains an explicit blocker,
+not a claimed pass.
+
+## Current milestone
+
+**Phase 0 complete — baseline documented. Phase 1 is next.**
+
+The last verified `dev` head before this plan was
+`8f9f8cc16b9cb5a146f81ff7aa24c640e53cac39`. The separate
+`cethiah-repair` branch contains nine additional commits and is not being
+merged wholesale. Relevant fixes will be reviewed and ported deliberately.
+
+### Baseline evidence
+
+- Desktop offline STT: synthetic audio, silence, cancellation, and inverted
+  stereo behavior were previously verified in the native fixture.
+- Live microphone capture and live Whisper transcription: not verified.
+- Desktop companion: fixture reply, hide/reveal, Hyprland workspace pinning,
+  and tray handoff were previously verified.
+- Live spoken exchange and non-Hyprland compositor behavior: not verified.
+- Prior documented test baseline: 368 Core tests and 56 TUI tests passed; the
+  full monorepo check was not run.
+- A prior CI run on the repair branch passed Core preflight, TUI regression, and
+  desktop architecture guardrails. That does not validate the current `dev`
+  head.
