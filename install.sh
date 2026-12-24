@@ -63,11 +63,32 @@ export XDG_STATE_HOME="$root/state" XDG_DATA_HOME="$root/data"
 export XDG_CONFIG_HOME="$root/config" XDG_CACHE_HOME="$root/cache"
 unset OPENCODE_DESKTOP_CLI_DEV OPENCODE_DESKTOP_REUSE_SERVER OPENCODE_DESKTOP_ISOLATED_SERVER
 unset OPENCODE_DB OPENCODE_CONFIG_DIR OPENCODE_CONFIG OPENCODE_CONFIG_CONTENT SEER_HEX
+# The short-lived latest-channel build used opencode.db. Keep that database
+# when it's the only profile; never overwrite or combine two existing stores.
+db="$root/data/opencode"
+export OPENCODE_DB=opencode-local.db
+if [[ -f "$db/opencode.db" && ! -f "$db/opencode-local.db" ]]; then
+  export OPENCODE_DB=opencode.db
+fi
 case "${0##*/}" in
   cethiah-desktop)
     desktop=$(readlink -f "$root/desktop")
     export CETHIAH_WHISPER_BIN="$desktop/voice/transcribe"
     export CETHIAH_WHISPER_MODEL="$desktop/voice/tiny.en.bin"
+    # On Hyprland the compositor, not the Wayland client, owns workspace
+    # pinning and the blur behind transparent pixels. No config files edited.
+    if [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]] && command -v hyprctl >/dev/null; then
+      hyprctl eval '
+        if not cethiah_comet_rule then
+          cethiah_comet_rule = hl.window_rule({
+            name = "cethiah-comet",
+            match = { class = "^ai[.]cethiah[.]desktop$", title = "^Cethiah Companion$" },
+            float = true, pin = true, no_initial_focus = true,
+            border_size = 0, no_shadow = true, no_blur = true, rounding = 0,
+            move = "monitor_w-window_w-22 monitor_h-window_h-52"
+          })
+        end' >/dev/null 2>&1 || :
+    fi
     exec "$desktop/cethiah-desktop" "$@" ;;
   *) exec "$root/cli/opencode-cli" "$@" ;;
 esac

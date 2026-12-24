@@ -120,6 +120,11 @@ fn hash_plugin_slash_flags(app: &App, contrib_epoch: u64, h: &mut std::hash::Def
 }
 
 impl SlashHost for App {
+    #[cfg(target_os = "linux")]
+    fn local_only(&self, name: &str) -> bool {
+        matches!(name, "stt" | "stt-toggle")
+    }
+
     fn slash(&self) -> &Slash {
         &self.kernel.slots.get(&crate::add_menu::ADD_MENU).slash
     }
@@ -196,6 +201,7 @@ impl SlashHost for App {
             self.has_composer(),
             self.slash_is_live(),
             self.narrow(),
+            self.kernel.slots.get(&crate::add_menu::ADD_MENU).shell(),
         )
             .hash(&mut h);
         (
@@ -246,8 +252,22 @@ impl SlashHost for App {
                 })
             })
             .collect();
+        #[cfg(target_os = "linux")]
+        if !self.kernel.slots.get(&crate::add_menu::ADD_MENU).shell() {
+            for (id, name) in [("prompt.dictate", "stt"), ("prompt.dictate.alias", "stt-toggle")] {
+                own.push(BuiltinSlashCommand {
+                    id,
+                    name: name.into(),
+                    title: "Toggle voice input".into(),
+                    description: "Start or stop dictation. Stop to insert text into your draft.".into(),
+                    keys: crate::keymap::command_strokes(self, "prompt.dictate"),
+                    args: false,
+                    complete: None,
+                });
+            }
+        }
         // Plugin commands, hidden ones too (`/btw`), as Desktop's `slashCommands` lists them.
-        own.extend(crate::plugin_host::slash_commands(self).into_iter().map(|c| BuiltinSlashCommand {
+        own.extend(crate::plugin_host::slash_commands(self).into_iter().filter(|c| !self.local_only(&c.name)).map(|c| BuiltinSlashCommand {
             id: c.id,
             name: c.name.into(),
             title: c.title.into(),
@@ -261,6 +281,13 @@ impl SlashHost for App {
     }
 
     fn run_builtin_command(&mut self, id: &str, tx: &mut Tx) {
+        #[cfg(target_os = "linux")]
+        if matches!(id, "prompt.dictate" | "prompt.dictate.alias") {
+            if !self.kernel.slots.get(&crate::add_menu::ADD_MENU).shell() {
+                crate::dictation::toggle(self, tx);
+            }
+            return;
+        }
         if !crate::plugin_host::run_command(self, id, tx) {
             self.run_command(id, tx);
         }

@@ -15,4 +15,6 @@ done
 # Recovery, specialist permissions, and command registration are the riskiest Cethiah changes.
 cd packages/core
 bun typecheck
+bun run test ./test/cethiah-pipeline.test.ts ./test/flag.test.ts
+bun run test ./test/codemode-agents-e2e.test.ts -t "pipeline runs"
 bun run test ./test/model-routing.test.ts ./test/model-cooldown.test.ts ./test/session-runner-retry.test.ts ./test/agent.test.ts ./test/plugin.test.ts ./test/command.test.ts

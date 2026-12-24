@@ -619,7 +619,11 @@ mod native {
     }
 
     fn for_each_open_app(app: &App, mut f: impl FnMut(&AppHandle<App>)) {
-        for entry in app.kernel.slots.get(&AUX_MANAGER).entries.values() {
+        for ((plugin, id), entry) in &app.kernel.slots.get(&AUX_MANAGER).entries {
+            // The character is independent of the editor's visibility, not of its lifetime.
+            if cfg!(target_os = "linux") && &**plugin == "cethiah-companion" && id == "companion" {
+                continue;
+            }
             if entry.phase.is_open()
                 && let Some(app_h) = &entry.app_handle
             {

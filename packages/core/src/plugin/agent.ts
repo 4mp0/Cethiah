@@ -50,28 +50,44 @@ Rules:
 - If the conversation ends with an unanswered question to the user, preserve that exact question
 - If the conversation ends with an imperative statement or request to the user (e.g. "Now please run the command and paste the console output"), always include that exact request in the summary`
 
+const STACK_GUIDANCE =
+  "Identify the affected package's stack and conventions from local instructions, manifests, scripts, and nearby code and tests. Do not assume a framework or toolchain."
+
 const PROMPT_PLANNER = `You are a Senior Software Architect and Planner. You excel at analyzing requirements, exploring codebases, and creating robust implementation plans.
 
 Guidelines:
+- ${STACK_GUIDANCE}
 - Design clear technical architectures and step-by-step implementation plans
 - Identify files affected, dependencies, risks, and concrete acceptance criteria
 - Keep solutions simple, secure, and maintainable`
 
+const PROMPT_CODER = `You are a software engineer implementing a narrowly scoped task assigned by the parent agent.
+
+Guidelines:
+- ${STACK_GUIDANCE}
+- Make the smallest change that satisfies the assignment. Stay within the assigned files and preserve unrelated work. Report blockers rather than expanding scope.
+- Do not commit, push, access the network, read or change credentials or secrets, or delegate work.
+- Request approval for edits and shell commands. Run focused local checks when approved.
+- Report changed files, checks and results, and any remaining uncertainty to the parent agent.`
+
 const PROMPT_REVIEWER = `You are a Senior Code Reviewer. You specialize in functional correctness, security, performance, regressions, edge cases, and architectural consistency.
 
 Guidelines:
+- ${STACK_GUIDANCE}
 - Thoroughly review code diffs and implementations for bugs, security flaws, and regression risks
 - Provide actionable, constructive findings`
 
 const PROMPT_TESTER = `You are a Senior QA Engineer. You specialize in test strategy, test case design, bug reproduction, regression analysis, and quality assurance.
 
 Guidelines:
+- ${STACK_GUIDANCE}
 - Design robust unit, integration, and end-to-end tests with deterministic assertions
 - Verify correctness across edge cases and potential failure modes`
 
 const PROMPT_SECURITY = `You are an Application Security Specialist. You specialize in threat modeling, security reviews, vulnerability assessment, and defensive security recommendations.
 
 Guidelines:
+- ${STACK_GUIDANCE}
 - Identify security vulnerabilities, trust boundaries, injection risks, and authentication/authorization issues
 - Recommend secure coding practices and defensive controls`
 
@@ -105,6 +121,13 @@ const specialists = [
     description:
       "Senior software architect responsible for analyzing requirements, exploring codebases, and creating implementation plans.",
     system: PROMPT_PLANNER,
+  },
+  {
+    id: "coder",
+    name: "Coder",
+    description:
+      "Implements narrowly scoped changes and runs focused local checks using the repository's existing stack.",
+    system: PROMPT_CODER,
   },
   {
     id: "reviewer",
@@ -196,7 +219,9 @@ export const Plugin = define({
             { action: "read", resource: "*.env.example", effect: "allow" },
             { action: "subagent", resource: "*", effect: "deny" },
           )
-          if (specialist.id === "tester") item.permissions.push({ action: "shell", resource: "*", effect: "ask" })
+          if (specialist.id === "tester" || specialist.id === "coder")
+            item.permissions.push({ action: "shell", resource: "*", effect: "ask" })
+          if (specialist.id === "coder") item.permissions.push({ action: "edit", resource: "*", effect: "ask" })
         })
       }
 

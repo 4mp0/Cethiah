@@ -731,6 +731,10 @@ fn window_with_boot(mut w: Window, frame: Option<Frame>, boot: BootHandoff) -> W
         })
         .on_close(|s, _| {
             let is_quit = !s.window.is_settings() && (rune::quitting() || (!cfg!(target_os = "macos") && !s.other_windows()));
+            #[cfg(target_os = "linux")]
+            if !is_quit && !s.window.is_settings() {
+                s.prepare_companion_handoff();
+            }
             if is_quit {
                 crate::plugin_host::on_app_before_quit(Some(s));
                 crate::background_notice::on_quit(s);

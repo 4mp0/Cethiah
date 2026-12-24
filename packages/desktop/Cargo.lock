@@ -1247,6 +1247,7 @@ dependencies = [
  "opencode-kernel",
  "opencode-ui",
  "rune",
+ "rustix",
 ]
 
 [[package]]

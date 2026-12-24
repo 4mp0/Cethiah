@@ -3,6 +3,6 @@ id = "cethiah-companion"
 name = "Cethiah Companion"
 version = "0.1.0"
 contract = "1.15"
-description = "Floating voice-friendly reply bubble for the active Cethiah session"
+description = "A floating comet companion with the active session’s latest reply in a speech balloon"
 entry = "init.js"
 capabilities = ["windows"]

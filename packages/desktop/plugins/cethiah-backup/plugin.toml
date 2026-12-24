@@ -1,0 +1,8 @@
+#:schema ../plugin.schema.json
+id = "cethiah-backup"
+name = "Backup & Sync"
+version = "0.1.0"
+contract = "1.15"
+description = "Preview and transfer profiles using a local JSON file or a private GitHub repository, or roll back local changes."
+entry = "init.js"
+capabilities = ["process"]

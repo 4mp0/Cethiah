@@ -56,17 +56,17 @@ describe("integrationOptions", () => {
     expect(integrationOptions([claude]).map((item) => item.id)).toEqual(["claude-agent"])
   })
 
-  test("hides OpenCode Go until a Go key is saved", () => {
+  test("offers OpenCode Go alongside OpenCode before a key is saved", () => {
     expect(
       integrationOptions([
         integration({ id: "opencode", name: "OpenCode Zen" }),
         integration({
           id: "opencode-go",
           name: "OpenCode Go",
-          connections: [{ type: "env", name: "OPENCODE_API_KEY" }],
+          methods: [{ type: "key" }],
         }),
       ]).map((item) => item.id),
-    ).toEqual(["opencode"])
+    ).toEqual(["opencode", "opencode-go"])
   })
 })
 

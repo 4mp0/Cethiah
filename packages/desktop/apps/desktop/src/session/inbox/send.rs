@@ -78,6 +78,24 @@ impl App {
     }
 
     pub(crate) fn submit_mode_from(&mut self, mode: SubmitMode, origin: PromptOrigin<'_>, tx: &mut Tx) {
+        // Only a manual composer submission may start the microphone. Handle Stop
+        // before dictation consumes Enter, or the command itself stays in the draft.
+        #[cfg(target_os = "linux")]
+        if matches!(origin, PromptOrigin::Editor)
+            && !self.kernel.slots.get(&crate::add_menu::ADD_MENU).shell()
+            && let Some((name @ ("stt" | "stt-toggle"), args)) = crate::slash::parse_slash(self.composer.text.trim())
+        {
+            if !args.is_empty() && !(name == "stt" && args == "toggle") {
+                crate::status_toast::say(self, "Voice input", "Use /stt or /stt toggle to start or stop dictation.");
+                return;
+            }
+            self.suggest(crate::suggestions::machine::Event::Close, tx);
+            let len = self.composer.text.len();
+            self.composer.set_selection(0, len);
+            self.composer.insert("");
+            crate::dictation::toggle(self, tx);
+            return;
+        }
         // Finish before capturing a draft or confirming a queue edit. Dictation
         // resumes here with the original delivery mode and optional preview.
         if matches!(origin, PromptOrigin::Editor | PromptOrigin::Deferred)

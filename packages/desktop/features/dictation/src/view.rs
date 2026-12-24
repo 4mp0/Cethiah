@@ -40,6 +40,12 @@ fn toolbar_button(host: &dyn DictationHost, p: &Pal) -> Option<(El, bool)> {
         return None;
     }
     let finishing = matches!(d.phase, Phase::Finishing { .. });
+    let dictate = opencode_i18n::t!("rune.command.prompt.dictate");
+    #[cfg(target_os = "linux")]
+    let dictate = match backend {
+        crate::watch::Backend::Offline(_) => "Dictate offline · Stop to transcribe",
+        _ => dictate,
+    };
     // The mic and the stop swap at once on the press, as iOS's do.
     let still = Spring::NONE;
     let mut b = el()
@@ -62,8 +68,8 @@ fn toolbar_button(host: &dyn DictationHost, p: &Pal) -> Option<(El, bool)> {
         // The finished take waits behind a cover, with no spinner to keep the window awake.
         Phase::Ready { .. } => return None,
         Phase::Idle => b
-            .label_static(opencode_i18n::t!("rune.command.prompt.dictate"))
-            .help(opencode_i18n::t!("rune.command.prompt.dictate"))
+            .label_static(dictate)
+            .help(dictate)
             .help_keys(host.dictate_keycaps())
             .child(icon(&MIC, 16.0).color(p.icon_muted).motion(still)),
         Phase::Failed { problem, notice, .. } => {
@@ -175,10 +181,6 @@ pub fn overlay<H: DictationHost + 'static>(host: &H, p: &Pal) -> Vec<El> {
 /// Heard words rise out of the top of the composer. The editor and toolbar
 /// stay put below them, clear of the sent bubble's path.
 pub fn preview(host: &dyn DictationHost, p: &Pal) -> Option<El> {
-    let (rec, words) = match &host.dictation().phase {
-        Phase::Listening { rec, heard: Some(w), .. } | Phase::Finishing { rec, heard: Some(w), .. } => (rec, w),
-        _ => return None,
-    };
     let line = row()
         .key("dictation-preview")
         .transition(Transition::none())
@@ -187,7 +189,32 @@ pub fn preview(host: &dyn DictationHost, p: &Pal) -> Option<El> {
         .pt(8.0)
         .pb(4.0)
         .center_y();
-    Some(heard_line(line, p, words, &rec.preview))
+    let d = host.dictation();
+    #[cfg(target_os = "linux")]
+    if matches!(d.backend.get(), Some(crate::watch::Backend::Offline(_))) {
+        match &d.phase {
+            Phase::Listening { rec, .. } => {
+                let label = if rec.bars == 0 { "Quiet" } else { "Sound detected" };
+                let mut meter = row().key("mic-level").gap(2.0).center_y()
+                    .label(format!("Input level: {} of 12", rec.bars));
+                for i in 0..12 {
+                    let lit = i < rec.bars;
+                    meter = meter.child(el().size(4.0, if lit { 14.0 } else { 4.0 }).radius(2.0)
+                        .instant_changes().fill(if lit { p.text } else { p.icon_muted }));
+                }
+                return Some(line.gap(8.0).child(meter)
+                    .child(text(label).font(UI_SMALL).color(p.text))
+                    .child(text("Stop to transcribe").font(UI_SMALL).color(p.muted)));
+            }
+            Phase::Finishing { .. } => return Some(line.child(text("Transcribing…").font(UI_SMALL).color(p.muted))),
+            _ => {}
+        }
+    }
+    match &d.phase {
+        Phase::Listening { rec, heard: Some(w), .. } | Phase::Finishing { rec, heard: Some(w), .. } =>
+            Some(heard_line(line, p, w, &rec.preview)),
+        _ => None,
+    }
 }
 
 fn notice_max_w() -> f32 {

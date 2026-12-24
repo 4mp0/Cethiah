@@ -1,14 +1,17 @@
 # Progress
 
-Last updated: 2026-12-23
+Last updated: 2026-12-24
 
 ## Completed and verified
 
+- **Backup & Sync:** Installed native Settings page and `cethiah profile` CLI. Previewed a synthetic OpenCode folder in Settings. Verified local folder import, JSON export, rollback and re-import with the installed binary and isolated config. Six transfer tests passed. Only selected global settings, agent and command definitions and SKILL.md travel; imported MCP entries are disabled. The latest rollback record remains local.
+- **Companion:** Verified the eight-second timeout and click-to-reveal behavior in the native fixture.
+
 - **Private baseline (Phase 0):** Private Cethiah repository with upstream `v2.6.6` history and remote workflow quarantine.
 - **Adaptive recovery (Phase 1):** Opt-in `cethiah_recovery` fallback, shared cooldowns, endpoint validation, pinned-model preservation, and bounded retries.
-- **Specialist agents (Phase 2):** `planner`, `reviewer`, `tester`, and `security` roles with hardened read/grep/shell/delegation permissions.
+- **Specialist agents (Phase 2):** `planner`, `coder`, `reviewer`, `tester`, and `security`. The coder asks for edit and shell permission. The opt-in `/pipeline <task>` command asks Build to run the planner and coder, then fan out to tester, reviewer and security. One correction and full revalidation are allowed. Scripted-model integration checks exercise the child sessions, recorded check metadata and duplicate-call rejection in both Code Mode configurations.
 - **Guardrails (Phase 3):** Project-local `cethiah-guardrails` skill plus automated `./script/cethiah-preflight.sh` (diff check, script syntax, Core typecheck, recovery/permission/command tests); wired into `script/build-cethiah.sh`.
-- **Offline voice input (Phase 6):** Desktop Linux dictation uses local `whisper.cpp` and a checksum-verified Tiny English model; transcripts stay editable. Synthetic-speech transcription was verified locally.
+- **Offline voice input (Phase 6):** Desktop Linux dictation uses local `whisper.cpp` and a checksum-verified Tiny English model. The installed app uses pipes for the recorder and transcriber. With synthetic input, pressing Stop appended the transcript to an existing draft without submitting it.
 - **Branding and installation (Phase 7 / installer):**
   - Native Rust/Rune desktop application builds and launches from the application menu.
   - Custom Cethiah wordmark replaces OpenCode in the desktop new-session view; TUI uses the user-provided star/heart logo.
@@ -16,15 +19,23 @@ Last updated: 2026-12-23
   - `./install.sh` installs portable CLI and desktop binaries under `~/.local/share/cethiah`, isolated profile environment, voice assets, and XDG desktop/icon entries.
   - Verified installed `cethiah --version`, GUI launch via `gtk-launch cethiah`, and 368 core tests + 56 TUI tests passing.
 - **Phase 5 developer commands:** `cethiah-status` (registered, reports real recovery flag, loaded specialist agents, and voice status) and `stt-toggle` (explains desktop microphone shortcut) are registered through the built-in plugin and covered by `plugin.test.ts`.
-- **Floating companion:** `packages/desktop/plugins/cethiah-companion` provides an always-on-top reply bubble with a cute companion face (`(˶ᵔ ᵕ ᵔ˶)`) in the header and greeting (`/companion` or `mod+alt+b`); plugin files are installed with the desktop app.
-- **Send fix:** local builds now report the release version `2.6.6` instead of a `0.0.0-local` preview, allowing the free model provider to accept prompts; verified with `cethiah run "Say hi in exactly one word."` → `Hi`.
+- **Desktop dictation:** On Linux, `/stt`, `/stt toggle`, `/stt-toggle`, and the mic button control local capture. The segmented meter measures audio, not speech confidence. Stop transcribes into the draft; Escape cancels. Verified synthetic sound, silence, cancellation and inverted stereo channels in the native composer.
+- **Floating companion:** The installed Linux app opens a frameless comet character. New assistant replies appear in a manga balloon; click the character to hide or reveal the latest reply. Verified a fixture reply, Hyprland workspace pinning, closing the editor with the character still visible, and reopening via the Cethiah tray. Tray menu: Open, Show / hide companion, Quit. No login startup.
+- **Provider connection:** Keep the CLI package version but use the `local` service channel to match the desktop. On Linux, Cethiah's default port is 49375, not the upstream release's 49374. Existing local and release databases are not merged. The launcher keeps a release-only profile on its original database.
+- **Optional OpenCode Go:** Desktop, bundled CLI and TUI offer Go before a key is saved. Verified the installed desktop's Connect → OpenCode Go API-key form without entering credentials.
 
 ## Unfinished
 
+- **Phase 2 orchestration:** Validate with a live provider, cancellation during active edits, and restart. The in-memory lease excludes other pipelines for the same canonical project in one service, not separate services or unrelated editors. No automatic pipeline restart.
+- **Phase 3 guardrails:** The pipeline requires three passing reports and recorded foreground verification with exit zero. Missing, denied, unsupported or failing checks stop the run. Command metadata does not prove coverage or detect later unrelated edits. Extend to revision-bound project-specific checks.
 - **Phase 4 integrations:** GitHub, Linear, Supabase, and custom API automation profiles are not implemented.
+- **Phase 5 workflows:** Persistent task tracking, evidence-based changelogs and context summaries remain separate from the two existing commands.
 
 ## Validation gaps
 
+- A managed Big Pickle request reached the provider but hit its free usage limit. A successful reply still requires available quota and an accessible model. Go is an optional provider, not a prerequisite for other providers.
 - Synthetic-speech offline transcription was tested; a live microphone press-to-dictate flow has not been verified on this machine.
 - Companion bubble creation was verified; a live end-to-end spoken exchange has not been verified.
+- Multi-window tray handoff and behavior on compositors other than Hyprland remain unverified.
+- **Private GitHub Push/Pull:** Live round trip pending. Requires `/usr/bin/gh`, user authentication and an existing private repository. No live settings were uploaded. Review exported free text before sharing; secret filtering is heuristic.
 - Full monorepo `bun run check` was not run; focused Core, TUI, CLI service, and desktop build checks passed.

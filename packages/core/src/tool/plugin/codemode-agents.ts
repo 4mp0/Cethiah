@@ -5,7 +5,9 @@ export * as CodeModeAgentsPlugin from "./codemode-agents.js"
 import { AI, ToolFailure } from "@opencode/ai/effect"
 import type { Context } from "@opencode/plugin/effect/plugin"
 import type { SessionHooks } from "@opencode/plugin/effect/session"
-import { Cause, Deferred, Effect, Exit, Option, Result, type Schema, Scope } from "effect"
+import { Cause, Deferred, Effect, Exit, Option, Result, Schema, Scope } from "effect"
+import { CethiahPipeline } from "../../session/cethiah-pipeline.js"
+import { PipelineChecks } from "../../session/pipeline-checks.js"
 import { and, eq } from "drizzle-orm"
 import { Agent } from "../../agent.js"
 import { Bus } from "../../bus.js"
@@ -408,10 +410,11 @@ export const Plugin = {
     const startAgent = Effect.fn("CodeModeAgents.agent.start")(function* (
       input: CodeModeAgents.AgentInput,
       execution: Execution,
+      pipeline?: CethiahPipeline.Role,
+      id = SessionSchema.ID.create(),
     ): Effect.fn.Return<CodeModeAgents.AgentData, unknown> {
       const { parent, info, model } = yield* prepareChild(input, execution)
       const output = input.output
-      const id = SessionSchema.ID.create()
       // Stored durably on the child so schema validation and restart handling never depend on process memory.
       // `kind: "agent"` marks a child whose script waits on it durably, and `runID` names the exact run whose wait
       // reconnects to it: a restart keeps it only when that run resumes.
@@ -437,7 +440,19 @@ export const Plugin = {
         // Deny-by-default subagents such as `explore` strip tools outside their allowlist; let them return their
         // structured answer.
         permissions: [
-          ...(parent.permissions ?? []),
+          ...(pipeline
+            ? (parent.permissions ?? []).filter((rule) => rule.effect === "deny")
+            : (parent.permissions ?? [])),
+          ...(pipeline
+            ? [
+                { action: "subagent", resource: "*", effect: "deny" as const },
+                { action: "execute", resource: "*", effect: "deny" as const },
+                ...(pipeline === "coder" ? [] : [{ action: "edit", resource: "*", effect: "deny" as const }]),
+                ...(pipeline === "coder" || pipeline === "tester"
+                  ? []
+                  : [{ action: "shell", resource: "*", effect: "deny" as const }]),
+              ]
+            : []),
           ...(output === undefined ? [] : [{ action: OUTPUT_TOOL, resource: "*", effect: "allow" as const }]),
         ],
       })
@@ -459,7 +474,10 @@ export const Plugin = {
       const retries = input.retries ?? 0
       const join = subagentJoin()
       const task = frame(input.prompt, output !== undefined, join)
-      const taskVariants = [frame(input.prompt, output !== undefined, false), frame(input.prompt, output !== undefined, true)]
+      const taskVariants = [
+        frame(input.prompt, output !== undefined, false),
+        frame(input.prompt, output !== undefined, true),
+      ]
       const isTaskPrompt = (text: string) => taskVariants.some((variant) => variant === text)
 
       // Resuming joins the child's active run. When something else interrupts the child (e.g.
@@ -692,7 +710,8 @@ export const Plugin = {
             Effect.gen(function* () {
               const output = askInput.output
               const join = subagentJoin()
-              const joinCursor = join && database && store ? yield* Bus.latestSequence(database.db, child.id) : undefined
+              const joinCursor =
+                join && database && store ? yield* Bus.latestSequence(database.db, child.id) : undefined
               const askAfterID = (yield* lastAssistant(child.id))?.id
               const firstTurn = (yield* sessions.messages({ sessionID: child.id, limit: 1, type: "user" })).length === 0
               const promptText = firstTurn
@@ -872,6 +891,73 @@ export const Plugin = {
         })
       return yield* attempt(undefined, LLM_ATTEMPTS)
     })
+
+    if (yield* Flag.enabled("cethiah_pipeline")) {
+      const report = Schema.Struct({
+        verdict: Schema.Literals(["pass", "fix", "blocked"]),
+        evidence: Schema.String,
+      })
+      const compiled = CodeModeAgents.output({
+        type: "object",
+        properties: { verdict: { type: "string", enum: ["pass", "fix", "blocked"] }, evidence: { type: "string" } },
+        required: ["verdict", "evidence"],
+        additionalProperties: false,
+      })
+      const failure = (error: unknown) => new ToolFailure({ message: callError(error).message })
+      yield* ctx.tool
+        .transform((editor) =>
+          editor.add({
+            name: "cethiah_pipeline",
+            options: { codemode: false },
+            description:
+              "Only for explicit /pipeline requests. Run once: plan, implement, test, review and security, with at most one correction. Do not retry on failure.",
+            input: Schema.Struct({}),
+            execute: (_, tool) =>
+              Effect.gen(function* () {
+                if (Result.isFailure(compiled)) return yield* new ToolFailure({ message: compiled.failure })
+                const parent = yield* sessions.get(tool.sessionID).pipe(Effect.mapError(failure))
+                if (parent.parentID || tool.automation || tool.codemode || tool.agent !== Agent.defaultID)
+                  return yield* new ToolFailure({ message: "Run /pipeline from a top-level Build session." })
+                const [current, request] = yield* sessions
+                  .messages({ sessionID: tool.sessionID, order: "desc", limit: 2 })
+                  .pipe(Effect.mapError(failure))
+                if (
+                  current?.id !== tool.messageID ||
+                  current.type !== "assistant" ||
+                  current.content.some((part) => part.type === "tool" && part.id !== tool.id) ||
+                  request?.type !== "user" ||
+                  !request.text.startsWith(CethiahPipeline.prefix)
+                )
+                  return yield* new ToolFailure({ message: "Pipeline requires a fresh /pipeline request." })
+                const execution = { ...tool, signal: new AbortController().signal }
+                const content = yield* CethiahPipeline.run({
+                  workspace: ctx.location.project.canonical || ctx.location.directory,
+                  task: request.text.slice(CethiahPipeline.prefix.length),
+                  progress: (stage) => tool.progress({ stage }),
+                  invoke: (role, prompt) =>
+                    Effect.gen(function* () {
+                      const request = { agent: role, label: `Pipeline: ${role}`, prompt, output: compiled.success }
+                      const child = { childSessionID: SessionSchema.ID.create() }
+                      const value = yield* Effect.gen(function* () {
+                        yield* startAgent(request, execution, role, child.childSessionID)
+                        return yield* waitAgent(child, request, execution)
+                      }).pipe(
+                        Effect.onInterrupt(() => cancelAgent(child, execution)),
+                        Effect.mapError(failure),
+                      )
+                      if (!Schema.is(report)(value))
+                        return yield* new ToolFailure({ message: `Invalid ${role} report.` })
+                      const checks =
+                        role === "tester" ? yield* PipelineChecks.read(sessions, child.childSessionID) : undefined
+                      return { verdict: value.verdict, evidence: value.evidence, checks }
+                    }),
+                })
+                return { content }
+              }),
+          }),
+        )
+        .pipe(Effect.orDie)
+    }
 
     yield* registry.register({
       agent: {

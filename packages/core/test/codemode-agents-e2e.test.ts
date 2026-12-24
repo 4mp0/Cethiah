@@ -29,6 +29,7 @@ import { PluginSupervisor } from "@opencode/core/plugin/supervisor"
 import { Provider } from "@opencode/core/provider"
 import { AbsolutePath } from "@opencode/core/schema"
 import { Session } from "@opencode/core/session"
+import { CethiahPipeline } from "@opencode/core/session/cethiah-pipeline"
 import { NotFoundError as SessionNotFoundError } from "@opencode/core/session/error"
 import { SessionContext } from "@opencode/core/session/context"
 import { SessionExecution } from "@opencode/core/session/execution"
@@ -139,7 +140,14 @@ const script = (responses: Record<string, ReadonlyArray<Response>>) => {
 }
 
 const harness = Effect.fnUntraced(function* (
-  options?: number | { readonly depth?: number; readonly join?: boolean; readonly fullCodemode?: boolean },
+  options?:
+    | number
+    | {
+        readonly depth?: number
+        readonly join?: boolean
+        readonly fullCodemode?: boolean
+        readonly pipeline?: boolean
+      },
 ) {
   const opts = typeof options === "number" ? { depth: options } : (options ?? {})
   const dir = yield* tmpdirScoped()
@@ -149,6 +157,7 @@ const harness = Effect.fnUntraced(function* (
       JSON.stringify({
         experimental: {
           codemode_agents: true,
+          cethiah_pipeline: opts.pipeline,
           subagent_depth: opts.depth,
           ...(opts.join === true ? { subagent_join: true } : {}),
           ...(opts.fullCodemode === undefined ? {} : { full_codemode: opts.fullCodemode }),
@@ -182,6 +191,13 @@ const harness = Effect.fnUntraced(function* (
       editor.update(Agent.ID.make("build"), (agent) => {
         agent.permissions.push({ action: "*", resource: "*", effect: "allow" })
       })
+      if (opts.pipeline)
+        for (const id of ["planner", "coder", "tester", "security"]) {
+          editor.update(Agent.ID.make(id), (agent) => {
+            agent.mode = "subagent"
+            agent.permissions.push({ action: "*", resource: "*", effect: "allow" })
+          })
+        }
       editor.update(Agent.ID.make("reviewer"), (agent) => {
         agent.mode = "subagent"
         agent.permissions.push({ action: "*", resource: "*", effect: "allow" })
@@ -385,7 +401,10 @@ const addSubagent = (h: Harness, id: string) =>
   ).pipe(Effect.provide(h.locations.get(h.location)))
 
 const withTimeout = <A, E>(effect: Effect.Effect<A, E>) =>
-  Effect.raceFirst(effect.pipe(Effect.map((value) => ({ done: true as const, value }))), Effect.sleep("2 seconds").pipe(Effect.as({ done: false as const })))
+  Effect.raceFirst(
+    effect.pipe(Effect.map((value) => ({ done: true as const, value }))),
+    Effect.sleep("2 seconds").pipe(Effect.as({ done: false as const })),
+  )
 
 const narrationThenTool = (narration: string, textID: string, callID: string, name: string, input: unknown) =>
   TestLLM.toolCalls(
@@ -396,6 +415,56 @@ const narrationThenTool = (narration: string, textID: string, callID: string, na
   )
 
 describe("agent()", () => {
+  for (const fixture of [
+    {full: false, command: "bun test", exit: 0, success: true},
+    {full: true, command: "bun test", exit: 0, success: true},
+    {full: true, command: "bun test", exit: 1, success: false},
+    {full: false, command: "bun test || true", exit: 0, success: false},
+    {full: false, command: "bun test --help", exit: 0, success: false},
+  ])
+    e2e.live(`pipeline runs five children and checks ${fixture.command} exit ${fixture.exit} (full Code Mode: ${fixture.full})`, () =>
+      Effect.gen(function* () {
+        const h = yield* harness({ pipeline: true, fullCodemode:fixture.full })
+        yield* Tool.Service.use((registry) =>
+          registry.transform((editor) => {
+            editor.add({
+              name: "shell",
+              description: "Record a completed local check",
+              options: { codemode: false },
+              input: Schema.Struct({ command: Schema.String }),
+              execute: () => Effect.succeed({ content: "done", metadata: { status: "completed", exit: fixture.exit } }),
+            })
+          }),
+        ).pipe(Effect.provide(h.locations.get(h.location)))
+        const pass = (role: string) =>
+          TestLLM.toolCall(`call-${role}`, "structured_output", { verdict: "pass", evidence: `${role} evidence` })
+        yield* h.llm.serve(
+          script({
+            build: [
+              TestLLM.toolCall("pipeline", "cethiah_pipeline", {}),
+              TestLLM.toolCall("duplicate", "cethiah_pipeline", {}),
+              TestLLM.text("done", "done"),
+            ],
+            planner: [pass("planner")],
+            coder: [pass("coder")],
+            reviewer: [pass("reviewer")],
+            security: [pass("security")],
+            tester: [TestLLM.toolCall("check", "shell", { command: fixture.command }), pass("tester")],
+          }),
+        )
+        yield* h.sessions.prompt({ sessionID: h.parent.id, text: CethiahPipeline.prefix + "Fix a bug" })
+        yield* h.sessions.wait(h.parent.id)
+        const messages = yield* h.sessions.context(h.parent.id)
+        const tool = messages
+          .flatMap((m) => (m.type === "assistant" ? m.content : []))
+          .find((p) => p.type === "tool" && p.id === "pipeline")
+        expect(JSON.stringify(tool)).toContain(fixture.success ? "bun test (exit 0)" : "Verification stopped")
+        const duplicate = messages
+          .flatMap((m) => (m.type === "assistant" ? m.content : []))
+          .find((p) => p.type === "tool" && p.id === "duplicate")
+        expect(JSON.stringify(duplicate)).toContain("fresh /pipeline request")
+      }),
+    )
   e2e.live("returns the value a child recorded through structured_output, after it fixed what failed the schema", () =>
     Effect.gen(function* () {
       const h = yield* harness()
@@ -1502,10 +1571,7 @@ describe("subagent_join", () => {
               TestLLM.text("A interim", "a-interim"),
               Stream.fromEffect(Deferred.succeed(turn2Started, undefined).pipe(Effect.andThen(Effect.never))),
             ],
-            reviewerB: [
-              TestLLM.toolCall("call-wait", "wait_checkpoint", {}),
-              TestLLM.text("B done", "b-done"),
-            ],
+            reviewerB: [TestLLM.toolCall("call-wait", "wait_checkpoint", {}), TestLLM.text("B done", "b-done")],
           },
         ),
       )
@@ -1573,7 +1639,9 @@ describe("subagent_join", () => {
       yield* finishBackground(h, job)
       expect(JSON.parse(yield* Fiber.join(runFiber))).toEqual({ bugs: ["attempt-2"] })
       const requests = (yield* h.llm.requests()).filter((request) => request.model.id === "reviewer")
-      expect(requests.some((request) => text(request).includes("You ended without calling structured_output"))).toBe(true)
+      expect(requests.some((request) => text(request).includes("You ended without calling structured_output"))).toBe(
+        true,
+      )
     }),
   )
 
@@ -1769,7 +1837,9 @@ describe("subagent_join", () => {
       const activeStarted = yield* Deferred.make<void>()
       const activeRelease = yield* Deferred.make<void>()
       yield* Effect.addFinalizer(() =>
-        Ref.get(stoppingID).pipe(Effect.map((id) => (id === undefined ? undefined : CodeModeAgents.unmarkStopping(id)))),
+        Ref.get(stoppingID).pipe(
+          Effect.map((id) => (id === undefined ? undefined : CodeModeAgents.unmarkStopping(id))),
+        ),
       )
       yield* Tool.Service.use((registry) =>
         registry.transform((editor) => {

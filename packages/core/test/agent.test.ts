@@ -165,6 +165,7 @@ describe("Agent", () => {
       const agents = yield* agent.list()
       expect(agents.map((item) => String(item.id)).sort()).toEqual([
         "build",
+        "coder",
         "compaction",
         "explore",
         "general",
@@ -207,7 +208,7 @@ describe("Agent", () => {
     }),
   )
 
-  const shellPolicy = { planner: "deny", reviewer: "deny", tester: "ask", security: "deny" } as const
+  const shellPolicy = { planner: "deny", coder: "ask", reviewer: "deny", tester: "ask", security: "deny" } as const
   for (const [id, shell] of Object.entries(shellPolicy)) {
     it.effect(`limits ${id} to safe reads by default and prevents delegation`, () =>
       Effect.gen(function* () {
@@ -217,8 +218,10 @@ describe("Agent", () => {
         const specialist = yield* agent.get(Agent.ID.make(id))
         expect(specialist?.mode).toBe("subagent")
         const permissions = specialist?.permissions ?? []
+        const edit = id === "coder" ? "ask" : "deny"
         for (const file of ["src/index.ts", ".env.example", "config/.env.example", "credentials.example.json"]) {
           expect(Permission.evaluate("read", file, permissions).effect).toBe("allow")
+          expect(Permission.evaluate("edit", file, permissions).effect).toBe(edit)
         }
         for (const file of [
           ".env",
@@ -237,11 +240,13 @@ describe("Agent", () => {
           ".npmrc",
         ]) {
           expect(Permission.evaluate("read", file, permissions).effect).toBe("ask")
+          expect(Permission.evaluate("edit", file, permissions).effect).toBe(edit)
         }
         expect(Permission.evaluate("glob", "**/*.ts", permissions).effect).toBe("allow")
         expect(Permission.evaluate("shell", "bun test", permissions).effect).toBe(shell)
         expect(Permission.evaluate("grep", "API_KEY", permissions).effect).toBe("ask")
-        expect(Permission.evaluate("edit", "src/index.ts", permissions).effect).toBe("deny")
+        expect(Permission.evaluate("webfetch", "*", permissions).effect).toBe("deny")
+        expect(Permission.evaluate("websearch", "*", permissions).effect).toBe("deny")
         expect(Permission.evaluate("external_directory", "/outside/*", permissions).effect).toBe("deny")
         expect(Permission.evaluate("execute", "*", permissions).effect).toBe("deny")
         expect(Permission.evaluate("subagent", "general", permissions).effect).toBe("deny")

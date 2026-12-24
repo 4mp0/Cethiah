@@ -877,7 +877,7 @@ it.live("registers Cethiah commands that report real status and explain desktop 
     yield* plugins.awaitActivation
     const toasts = yield* Deferred.make<ReadonlyArray<{ title?: string; message: string }>>()
     yield* bus.subscribe(TuiEvent.ToastShow).pipe(
-      Stream.take(2),
+      Stream.take(3),
       Stream.runCollect,
       Effect.flatMap((events) => Deferred.succeed(toasts, events.map((event) => event.data))),
       Effect.forkScoped({ startImmediately: true }),
@@ -887,10 +887,12 @@ it.live("registers Cethiah commands that report real status and explain desktop 
     }
     yield* commands.execute({ ...request, name: "cethiah-status" })
     yield* commands.execute({ ...request, name: "stt-toggle" })
+    yield* commands.execute({ ...request, name: "pipeline" })
     const received = yield* Deferred.await(toasts).pipe(Effect.timeout("1 second"))
     expect(received[0]?.title).toBe("Cethiah status")
     expect(received[0]?.message).toContain("rate-limit recovery:")
     expect(received[0]?.message).toContain("specialists:")
     expect(received[1]?.message).toContain("Ctrl+Shift+M")
+    expect(received[2]?.title).toBe("Pipeline disabled")
   }),
 )

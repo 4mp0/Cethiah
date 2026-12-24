@@ -79,6 +79,11 @@ pub(crate) struct Rec {
     pub(crate) since: f64,
     pub(crate) covered_until: Option<f64>,
     pub(crate) backend: RecBackend,
+    // A worker can outlive cancellation, so its meter belongs to this take only.
+    #[cfg(target_os = "linux")]
+    pub(crate) meter: std::sync::Arc<crate::offline::Meter>,
+    #[cfg(target_os = "linux")]
+    pub(crate) bars: u8,
     /// Remains zero if the partial and final transcript arrived before a preview was drawn.
     pub(crate) preview: rune::Live<[f32; 4]>,
 }
@@ -195,6 +200,10 @@ pub(crate) fn step(d: &mut Dictation, event: Event) -> (bool, Option<Effect>) {
                 covered_until: None,
                 target,
                 preview: rune::Live::new([0.0; 4]),
+                #[cfg(target_os = "linux")]
+                meter: Default::default(),
+                #[cfg(target_os = "linux")]
+                bars: 0,
                 backend: if fake { RecBackend::Fake } else { RecBackend::Starting },
             };
             let hold = hold.map(|key| Hold { at: now, key });

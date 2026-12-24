@@ -22,6 +22,8 @@ use crate::plugin_host::cx::{self, Dep, Request};
 use crate::plugin_host::vm::Vmx;
 use crate::servers::runtime::same_peer_key;
 
+mod companion;
+
 /// Duration of the subtle row pulse highlight after `Timeline.ScrollToMessage({ highlight: true })`.
 const PULSE_SECS: f64 = 1.5;
 /// Maximum older history pages fetched automatically while searching for an unloaded message.
@@ -168,6 +170,10 @@ impl binding::Service for TimelineHost {
                 return Ok(Vec::new());
             }
             cx::read(Dep::TimelineTurns(sid.to_owned()));
+            // Never copy an entire conversation into the always-on overlay.
+            if &*self.plugin == "cethiah-companion" && session_id.is_none() {
+                return Ok(companion::preview(app, sid).into_iter().collect());
+            }
             Ok(collect_turns(app, sid))
         })?;
         Ok(turns.into())

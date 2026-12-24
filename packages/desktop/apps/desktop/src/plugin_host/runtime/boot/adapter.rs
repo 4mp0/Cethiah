@@ -670,11 +670,13 @@ impl PluginBootHost for App {
             BootAction::CommitAdopted(adopted) => commit_adopted(self, *adopted),
             BootAction::LoadStoresForLater(ids) => {
                 let keys = ids.into_iter().map(|id| self.plugins.record_key(&id).into_owned()).collect();
-                stores::load(self, keys, true, |app, tx| core::finish_start_later(app, tx));
+                stores::load(self, keys, true, |app, tx| {
+                    core::finish_start_later(app, tx);
+                    #[cfg(target_os = "linux")]
+                    app.start_companion(tx);
+                });
             }
-            BootAction::EnsureEngineReady(tx) => {
-                let _ = engine::ensure_ready(self, Some(tx));
-            }
+            BootAction::EnsureEngineReady(tx) => { let _ = engine::ensure_ready(self, Some(tx)); }
             BootAction::NotifyOpenPicker(tx) => {
                 if let Some(kind) = self.composer_ext.pickers.open() {
                     crate::plugin_host::notify_picker_after_boot(self, kind, tx);

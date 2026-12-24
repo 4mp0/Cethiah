@@ -5,8 +5,9 @@ import { TuiEvent } from "@opencode/schema/tui-event"
 import { Effect } from "effect"
 import { Bus } from "../bus.js"
 import { Flag } from "../flag.js"
+import { CethiahPipeline } from "../session/cethiah-pipeline.js"
 
-const specialists = ["planner", "reviewer", "tester", "security"] as const
+const specialists = ["planner", "coder", "reviewer", "tester", "security"] as const
 
 export const Plugin = define({
   id: "cethiah.companion",
@@ -23,6 +24,26 @@ export const Plugin = define({
         .pipe(Effect.asVoid)
 
     yield* ctx.command.transform((editor) => {
+      editor.add({
+        name: "pipeline",
+        description: "Run a bounded plan, implementation and verification workflow (opt-in)",
+        execute: (input) =>
+          Effect.gen(function* () {
+            if (!(yield* flag.enabled("cethiah_pipeline")) || !(yield* flag.enabled("codemode_agents")))
+              return yield* notify(
+                "Pipeline disabled",
+                "Enable experimental.cethiah_pipeline and experimental.codemode_agents.",
+              )
+            const task = input.prompt.text?.trim()
+            if (!task) return yield* notify("Cethiah pipeline", "Usage: /pipeline <task>")
+            yield* ctx.session.prompt({
+              ...input.prompt,
+              sessionID: input.sessionID,
+              delivery: input.delivery,
+              text: CethiahPipeline.prefix + task,
+            })
+          }),
+      })
       editor.add({
         name: "cethiah-status",
         description: "Show Cethiah recovery, specialist agents, and voice readiness",

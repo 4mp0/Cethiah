@@ -41,11 +41,14 @@ test("groups the CLI choices like /connect while keeping stable login IDs", () =
   ])
 })
 
-test("hides OpenCode Go until a Go key is saved", () => {
+test("offers OpenCode Go as a separate provider before a key is saved", () => {
   expect(
     loginChoices([
       integration({ id: "opencode", name: "OpenCode Console" }),
-      integration({ id: "opencode-go", name: "OpenCode Go", connections: [{ type: "env", name: "OPENCODE_API_KEY" }] }),
-    ]).map((choice) => choice.value),
-  ).toEqual(["opencode"])
+      integration({ id: "opencode-go", name: "OpenCode Go" }),
+    ]),
+  ).toEqual([
+    { value: "opencode-go", label: "OpenCode Go", category: "Popular", connected: false },
+    { value: "opencode", label: "OpenCode Console", category: "Popular", connected: false },
+  ])
 })

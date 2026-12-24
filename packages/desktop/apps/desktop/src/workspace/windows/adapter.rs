@@ -47,6 +47,15 @@ static WINDOWS_PERSIST: Slot<WindowsPersistSlot> = Slot::new();
 thread_local! {
     /// Desktop-only `AppHandle<App>` table kept synchronized with `registry::OPEN`.
     static OPEN_APPS: RefCell<Vec<(String, AppHandle<App>)>> = const { RefCell::new(Vec::new()) };
+    #[cfg(target_os = "linux")]
+    static HANDOFF: Cell<CompanionHandoff> = const { Cell::new(CompanionHandoff::Open) };
+}
+
+#[cfg(target_os = "linux")]
+#[derive(Clone, Copy)]
+enum CompanionHandoff {
+    Open,
+    KeepHidden,
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -74,6 +83,13 @@ fn on_window_removed(id: &str) {
     OPEN_APPS.with(|a| a.borrow_mut().retain(|(k, _)| k != id));
     pages::remove_window(id);
     crate::servers::health::remove_window(id);
+    #[cfg(target_os = "linux")]
+    if !rune::quitting()
+        && let Some(first) = registry::saved_ids().first()
+        && let Some(app) = app_handle_any(first)
+    {
+        app.update(|s, tx| s.start_companion(tx));
+    }
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -533,9 +549,57 @@ impl App {
         close::close_session_tab_key(self, tx);
     }
 
+    #[cfg(target_os = "linux")]
+    pub(super) fn prepare_companion_handoff(&self) {
+        // Capture the user's choice before dispose_window tears down all auxiliary windows.
+        if self.kernel.slots.try_untracked(&super::tray::STARTED).is_some() {
+            let shown = crate::plugin_host::aux_windows::is_open_in(self, "cethiah-companion", "companion");
+            HANDOFF.set(if shown { CompanionHandoff::Open } else { CompanionHandoff::KeepHidden });
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    pub(crate) fn start_companion(&mut self, tx: &mut Tx) {
+        if !self.live() || !self.persists() || self.window.is_settings()
+            || std::env::var_os("CETHIAH_ISOLATED_PROFILE").as_deref() != Some("1".as_ref())
+            || registry::saved_ids().first() != Some(&self.window.id)
+        {
+            return;
+        }
+        if self.kernel.slots.try_untracked(&super::tray::ICON).is_none()
+            && let Some(app) = self.app_handle()
+            && let Ok(icon) = super::tray::create(app)
+        {
+            self.kernel.slots.insert(&super::tray::ICON, icon);
+        }
+        // A deferred first load may not yet own the command. Retry on storage
+        // readiness, but never undo a user's subsequent manual dismissal.
+        if self.kernel.slots.try_untracked(&super::tray::STARTED).is_none()
+            && (matches!(HANDOFF.get(), CompanionHandoff::KeepHidden)
+                || crate::plugin_host::aux_windows::is_open_in(self, "cethiah-companion", "companion")
+                || crate::plugin_host::run_command(self, "cethiah-companion.toggle", tx))
+        {
+            self.kernel.slots.insert(&super::tray::STARTED, ());
+        }
+    }
+
     /// Native close and File > Close Window both pass through the last-window policy.
     #[cfg(not(target_arch = "wasm32"))]
     pub(super) fn defer_last_close(&mut self, tx: &mut Tx) -> bool {
+        #[cfg(target_os = "linux")]
+        if rune::quit_reason().is_none() && self.live() && self.persists()
+            && std::env::var_os("CETHIAH_ISOLATED_PROFILE").as_deref() == Some("1".as_ref())
+        {
+            crate::dictation::cancel(self);
+            let icon = self.kernel.slots.try_untracked(&super::tray::ICON);
+            if icon.and_then(|tray| tray.host_shown()) == Some(true) {
+                close::hide_window(self, tx);
+            } else {
+                // Never strand the editor if the panel has no StatusNotifier host.
+                tx.minimize();
+            }
+            return true;
+        }
         #[cfg(windows)]
         if self.settings.close_to_tray
             && rune::quit_reason().is_none()

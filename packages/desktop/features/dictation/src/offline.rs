@@ -1,13 +1,12 @@
 //! Linux-only local dictation. Capture and transcription run sequentially on the
 //! recording's worker. Neither audio nor transcripts need a file or a shell.
 
-use std::io::{self, Read, Write};
-use std::os::fd::OwnedFd;
+use std::io::{self, PipeReader, Read, Write};
 use std::os::unix::fs::PermissionsExt;
-use std::os::unix::net::UnixStream;
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
 use std::sync::OnceLock;
+use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, TryRecvError};
 use std::time::{Duration, Instant};
 
@@ -17,9 +16,39 @@ const SAMPLE_RATE: u32 = 16_000;
 const BYTES_PER_SECOND: u32 = SAMPLE_RATE * 2;
 const HEADER: usize = 44;
 const CAPTURE_LIMIT: Duration = Duration::from_secs(60);
-const AUDIO_LIMIT: usize = HEADER + BYTES_PER_SECOND as usize * CAPTURE_LIMIT.as_secs() as usize;
+const AUDIO_LIMIT: usize =
+    HEADER + 2 * BYTES_PER_SECOND as usize * CAPTURE_LIMIT.as_secs() as usize;
 const TEXT_LIMIT: usize = 64 * 1024;
 const POLL: Duration = Duration::from_millis(25);
+
+#[derive(Default)]
+pub(crate) struct Meter(AtomicU8);
+
+impl Meter {
+    pub(crate) fn level(&self) -> u8 {
+        self.0.load(Ordering::Relaxed)
+    }
+
+    // One 75 ms RMS sample, mapped from -65 to -5 dBFS. Coalesce updates
+    // instead of queuing audio or partial transcript events on the UI thread.
+    fn update(&self, pcm: &[u8], wake: &OnceLock<rune::Waker>) {
+        let energy = pcm
+            .chunks_exact(2)
+            .map(|pair| {
+                let x = f32::from(i16::from_le_bytes([pair[0], pair[1]])) / 32768.0;
+                x * x
+            })
+            .sum::<f32>();
+        let db = 10.0 * (energy / (pcm.len() / 2).max(1) as f32).log10();
+        let bars = ((db + 65.0) / 5.0).ceil().clamp(0.0, 12.0) as u8;
+        let next = bars.max(self.level().saturating_sub(4));
+        if self.0.swap(next, Ordering::Relaxed) != next
+            && let Some(wake) = wake.get()
+        {
+            wake();
+        }
+    }
+}
 
 pub(crate) struct Config {
     bin: PathBuf,
@@ -36,7 +65,8 @@ pub(super) fn config() -> Option<&'static Config> {
                 return None;
             }
             let meta = bin.metadata().ok()?;
-            (meta.is_file() && meta.permissions().mode() & 0o111 != 0).then_some(Config { bin, model })
+            (meta.is_file() && meta.permissions().mode() & 0o111 != 0)
+                .then_some(Config { bin, model })
         })
         .as_ref()
 }
@@ -46,18 +76,31 @@ enum Failure {
     Message(&'static str),
 }
 
-const MIC: Failure = Failure::Message("Could not record audio. Check pw-record and your microphone.");
-const WHISPER: Failure = Failure::Message("Offline transcription failed. Check whisper-cli and its model.");
+const MIC: Failure =
+    Failure::Message("Could not record audio. Check pw-record and your microphone.");
+const WHISPER: Failure =
+    Failure::Message("Offline transcription failed. Check whisper-cli and its model.");
 
-pub(super) fn dictate(config: &Config, cmds: &Receiver<Cmd>, emit: &mut dyn FnMut(Heard)) {
-    match capture(cmds, emit).and_then(|wav| transcribe(config, cmds, wav)) {
+pub(super) fn dictate(
+    config: &Config,
+    cmds: &Receiver<Cmd>,
+    emit: &mut dyn FnMut(Heard),
+    meter: &Meter,
+    wake: &OnceLock<rune::Waker>,
+) {
+    match capture(cmds, emit, meter, wake).and_then(|wav| transcribe(config, cmds, wav)) {
         Ok(words) => emit(Heard::Words(words)),
         Err(Failure::Message(message)) => emit(Heard::Failed(Problem::of(message))),
         Err(Failure::Cancelled) => {}
     }
 }
 
-fn capture(cmds: &Receiver<Cmd>, emit: &mut dyn FnMut(Heard)) -> Result<Vec<u8>, Failure> {
+fn capture(
+    cmds: &Receiver<Cmd>,
+    emit: &mut dyn FnMut(Heard),
+    meter: &Meter,
+    wake: &OnceLock<rune::Waker>,
+) -> Result<Vec<u8>, Failure> {
     // A release, Escape or closing the window can beat the worker to its first instruction.
     match cmds.try_recv() {
         Ok(Cmd::Stop) => return Err(MIC),
@@ -66,36 +109,80 @@ fn capture(cmds: &Receiver<Cmd>, emit: &mut dyn FnMut(Heard)) -> Result<Vec<u8>,
     }
     let start = Instant::now();
     let mut command = Command::new("pw-record");
-    command.args(["--rate", "16000", "--channels", "1", "--format", "s16", "--raw", "-"]);
+    command.args([
+        "--rate",
+        "16000",
+        "--channels",
+        "2",
+        "--format",
+        "s16",
+        "--raw",
+        "-",
+    ]);
     command.stdin(Stdio::null());
-    let mut mic = Process::spawn(command).map_err(|_| MIC)?;
+    let mut mic = Process::spawn(command).map_err(|_| {
+        Failure::Message("Cannot start pw-record. Check your PipeWire installation.")
+    })?;
     let mut wav = vec![0; HEADER];
+    let mut last = start;
+    let mut offset = HEADER;
     loop {
         let first = wav.len() == HEADER;
         let eof = mic.read(&mut wav, AUDIO_LIMIT).map_err(|_| MIC)?;
-        if start.elapsed() >= CAPTURE_LIMIT || wav.len() >= AUDIO_LIMIT {
-            return Err(Failure::Message(
-                "Recording reached the one-minute limit. Try a shorter dictation.",
-            ));
-        }
+        check_limit(start, wav.len())?;
         if eof || (wav.len() == HEADER && start.elapsed() >= Duration::from_secs(5)) {
             return Err(MIC);
         }
         if first && wav.len() > HEADER {
             emit(Heard::Ready);
         }
+        if last.elapsed() >= Duration::from_millis(75) {
+            let end = wav.len() & !1;
+            meter.update(&wav[offset..end], wake);
+            offset = end;
+            last = Instant::now();
+        }
         match cmds.recv_timeout(POLL) {
-            Ok(Cmd::Stop) => break,
-            Ok(Cmd::Cancel) | Err(RecvTimeoutError::Disconnected) => return Err(Failure::Cancelled),
+            Ok(Cmd::Stop) => {
+                // Drain the audio already queued when Stop was pressed.
+                mic.read(&mut wav, AUDIO_LIMIT).map_err(|_| MIC)?;
+                check_limit(start, wav.len())?;
+                break;
+            }
+            Ok(Cmd::Cancel) | Err(RecvTimeoutError::Disconnected) => {
+                return Err(Failure::Cancelled);
+            }
             Err(RecvTimeoutError::Timeout) => {}
         }
     }
     // Stop the mic before building the header or starting the model. Keep only whole samples.
     drop(mic);
-    wav.truncate(wav.len() & !1);
+    // Some stereo laptop arrays are wired with opposite polarity. A mono
+    // downmix can completely cancel a voice. Pick one channel for the entire
+    // take, then compact it in place (the UI meter saw both channels).
+    let pcm = &mut wav[HEADER..];
+    let mut energy = [0u64; 2];
+    for frame in pcm.chunks_exact(4) {
+        for (i, pair) in frame.chunks_exact(2).enumerate() {
+            let value = i64::from(i16::from_le_bytes([pair[0], pair[1]]));
+            energy[i] += (value * value) as u64;
+        }
+    }
+    let channel = if energy[1] > energy[0] { 2 } else { 0 };
+    let samples = pcm.len() / 4;
+    for index in 0..samples {
+        let start = index * 4 + channel;
+        pcm.copy_within(start..start + 2, index * 2);
+    }
+    wav.truncate(HEADER + samples * 2);
     // Tiny English can hallucinate a word even for a completely silent stream.
-    if !wav[HEADER..].chunks_exact(2).any(|pair| i16::from_le_bytes([pair[0], pair[1]]).unsigned_abs() > 32) {
-        return Err(Failure::Message("No speech detected. Check your microphone and try again."));
+    if !wav[HEADER..]
+        .chunks_exact(2)
+        .any(|pair| i16::from_le_bytes([pair[0], pair[1]]).unsigned_abs() > 32)
+    {
+        return Err(Failure::Message(
+            "Microphone input is silent. Check your default input device and level.",
+        ));
     }
     let size = (wav.len() - HEADER) as u32;
     wav[..4].copy_from_slice(b"RIFF");
@@ -106,6 +193,15 @@ fn capture(cmds: &Receiver<Cmd>, emit: &mut dyn FnMut(Heard)) -> Result<Vec<u8>,
     wav[32..40].copy_from_slice(b"\x02\0\x10\0data");
     wav[40..44].copy_from_slice(&size.to_le_bytes());
     Ok(wav)
+}
+
+fn check_limit(start: Instant, bytes: usize) -> Result<(), Failure> {
+    if start.elapsed() >= CAPTURE_LIMIT || bytes >= AUDIO_LIMIT {
+        return Err(Failure::Message(
+            "Recording reached the one-minute limit. Try a shorter dictation.",
+        ));
+    }
+    Ok(())
 }
 
 fn transcribe(config: &Config, cmds: &Receiver<Cmd>, wav: Vec<u8>) -> Result<String, Failure> {
@@ -123,13 +219,30 @@ fn transcribe(config: &Config, cmds: &Receiver<Cmd>, wav: Vec<u8>) -> Result<Str
         }
     };
     check(Duration::ZERO)?;
-    let (mut input, stdin) = pipe().map_err(|_| WHISPER)?;
+    let (stdin, mut input) = io::pipe().map_err(|_| WHISPER)?;
+    rustix::io::ioctl_fionbio(&input, true).map_err(|_| WHISPER)?;
     let mut command = Command::new(&config.bin);
     // With stdin input whisper-cli needs an explicit text output directed to stdout.
-    command
-        .arg("-m")
-        .arg(&config.model)
-        .args(["-f", "-", "-l", "en", "-t", "2", "-nt", "-np", "-otxt", "-of", "-"]);
+    // Avoid encoding 30 seconds of silence for a short utterance. Whisper
+    // uses 50 encoder positions/sec; include four seconds of padding and
+    // retain full context for long recordings.
+    let seconds = (wav.len() - HEADER).div_ceil(BYTES_PER_SECOND as usize);
+    let context = ((seconds + 4) * 50).clamp(384, 1500);
+    command.arg("-m").arg(&config.model).args([
+        "-f",
+        "-",
+        "-l",
+        "en",
+        "-t",
+        "4",
+        "-ac",
+        &context.to_string(),
+        "-nt",
+        "-np",
+        "-otxt",
+        "-of",
+        "-",
+    ]);
     command.stdin(stdin);
     let mut engine = Process::spawn(command).map_err(|_| WHISPER)?;
     let mut remaining = wav.as_slice();
@@ -164,22 +277,18 @@ fn transcribe(config: &Config, cmds: &Receiver<Cmd>, wav: Vec<u8>) -> Result<Str
     }
 }
 
-// Only the worker end is nonblocking. A stuck child cannot block Escape or a deadline,
-// even while the model is loading and hasn't started reading its stdin.
-fn pipe() -> io::Result<(UnixStream, Stdio)> {
-    let (worker, child) = UnixStream::pair()?;
-    worker.set_nonblocking(true)?;
-    Ok((worker, Stdio::from(OwnedFd::from(child))))
-}
-
 struct Process {
     child: Child,
-    output: UnixStream,
+    output: PipeReader,
 }
 
 impl Process {
     fn spawn(mut command: Command) -> io::Result<Self> {
-        let (output, stdout) = pipe()?;
+        // whisper-cli's text writer reopens stdout. With a Unix socket it exits
+        // successfully but returns no transcript. Only our end may be nonblocking
+        // so Escape and deadlines still work during capture and inference.
+        let (output, stdout) = io::pipe()?;
+        rustix::io::ioctl_fionbio(&output, true)?;
         let child = command.stdout(stdout).stderr(Stdio::null()).spawn()?;
         Ok(Self { child, output })
     }

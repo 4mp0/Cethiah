@@ -416,6 +416,10 @@ pub trait SlashHost {
     fn builtin_slash_commands(&self) -> Vec<BuiltinSlashCommand> {
         Vec::new()
     }
+    /// Device actions must not be dispatched to a remote server's command of the same name.
+    fn local_only(&self, _name: &str) -> bool {
+        false
+    }
     /// Executes a no-argument built-in or plugin command by `id`.
     fn run_builtin_command(&mut self, id: &str, tx: &mut Tx) {
         let _ = (id, tx);
@@ -450,7 +454,7 @@ pub fn slash_query(host: &dyn SlashHost) -> Option<String> {
 pub fn slash_list(host: &dyn SlashHost) -> Vec<Item> {
     let server_key = host.slash_server_key();
     let dir = host.slash_directory();
-    let server = host.slash().active_commands(host.slash_is_live(), &server_key, &dir).iter().map(|c| Item {
+    let server = host.slash().active_commands(host.slash_is_live(), &server_key, &dir).iter().filter(|c| !host.local_only(&c.name)).map(|c| Item {
         id: c.name.clone(),
         name: c.name.clone(),
         title: c.name.clone(),
@@ -631,7 +635,7 @@ pub fn run_slash(host: &mut dyn SlashHost, text: &str, tx: &mut Tx) -> bool {
     let Some((name, words)) = parse_slash(text.trim()) else { return false };
     let server_key = host.slash_server_key();
     let dir = host.slash_directory();
-    if host.slash().active_commands(host.slash_is_live(), &server_key, &dir).iter().any(|c| c.name == name) {
+    if !host.local_only(name) && host.slash().active_commands(host.slash_is_live(), &server_key, &dir).iter().any(|c| c.name == name) {
         return false;
     }
     let Some(item) = slash_list_shared(host).iter().find(|c| c.builtin.is_some() && c.name == name).cloned() else {
@@ -752,6 +756,9 @@ pub fn poll_commands(host: &mut dyn SlashHost, tx: &mut Tx) -> bool {
 /// A `/name args` draft naming a known command: the name and the arguments.
 pub fn slash_command(host: &dyn SlashHost, text: &str) -> Option<(String, String)> {
     let (name, args) = parse_slash(text)?;
+    if host.local_only(name) {
+        return None;
+    }
     let server_key = host.slash_server_key();
     let dir = host.slash_directory();
     host.slash()

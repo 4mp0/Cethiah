@@ -468,6 +468,8 @@ fn run(host: &mut dyn DictationHost, event: Event) -> bool {
                 drop(host.dictation().waker.set(wake));
             }
             let backend = resolve_backend(host).clone();
+            #[cfg(target_os = "linux")]
+            let meter = host.dictation().rec().map(|rec| rec.meter.clone());
             let (cmd, rx) = mpsc::channel();
             let heard = host.dictation().heard.clone();
             let waker = host.dictation().waker.clone();
@@ -482,7 +484,11 @@ fn run(host: &mut dyn DictationHost, event: Event) -> bool {
                 match backend {
                     Backend::Hex { file, support } => hex_client::dictate(&file, &support, SOURCE, &rx, &mut emit),
                     #[cfg(target_os = "linux")]
-                    Backend::Offline(Some(config)) => offline::dictate(config, &rx, &mut emit),
+                    Backend::Offline(Some(config)) => {
+                        if let Some(meter) = meter {
+                            offline::dictate(config, &rx, &mut emit, &meter, &waker);
+                        }
+                    }
                     #[cfg(target_os = "linux")]
                     Backend::Offline(None) => emit(Heard::Failed(Problem::of("Offline voice files are missing. Reinstall Cethiah."))),
                     Backend::Fake => unreachable!("the fake uses frame ticks"),
@@ -702,6 +708,15 @@ pub fn poll(host: &mut dyn DictationHost, now: f64, tx: &mut Tx) -> bool {
     if changed && !delivered {
         tx.animated();
         tx.follow_edge();
+    }
+    // A level change repaints the composer, never scrolls the timeline.
+    #[cfg(target_os = "linux")]
+    if let Phase::Listening { rec, .. } = &host.dictation().phase {
+        let bars = rec.meter.level();
+        if rec.bars != bars && let Phase::Listening { rec, .. } = &mut host.dictation_mut().phase {
+            rec.bars = bars;
+            return true;
+        }
     }
     presence_changed || changed || delivered
 }

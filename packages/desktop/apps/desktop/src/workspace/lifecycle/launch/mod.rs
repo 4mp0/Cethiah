@@ -461,6 +461,8 @@ pub fn ready(s: &mut App, tx: &mut Tx) -> bool {
         return false;
     }
     let started = crate::plugin_host::first_frame(s);
+    #[cfg(target_os = "linux")]
+    s.start_companion(tx);
     if started { tx.instant(); }
     started
 }
