@@ -86,7 +86,8 @@ Provide controls for enable/disable, autonomous behavior, animation intensity/qu
 - [x] Expose persistent caption and autonomous-idle settings.
 - [x] Add a reduced-motion control that disables frame loops, blinking, and autonomous idle behavior.
 - [x] Add persistent character-scale control (0.75×–1.25×) using the documented native slider API; apply the selected dimensions to both the image node and its layout frame.
-- [ ] Add animation-intensity controls; finish enable/disable, position, speech, sound, and preview controls only where supported and justified.
+- [x] Add persistent animation-intensity control (0.5×–1.5×), including rescheduling an active timed blink when intensity changes.
+- [ ] Finish enable/disable, position, speech, sound, and preview controls only where supported and justified.
 - **Exit:** behavior is interruptible, configurable, testable, and does not spam reactions.
 - Scale-setting implementation and image-node sizing correction are on `dev` at `ac2b88b` and `23db41c`; CI run [#51520617702](https://github.com/4mp0/cethiah/actions/runs/51520617702) passed all four jobs. Native slider interaction and visual sizing still require live desktop acceptance.
 
@@ -177,3 +178,8 @@ The same PR branch also inherited the unresolved offline STT conflict block from
 ## Latest source correction — 2026-12-24
 
 The animation-intensity handler now reschedules the completion timer if the user changes the setting during an active blink. This keeps the closed-eye pose duration aligned with the newly selected intensity rather than allowing the previous timer to end it early. The setting description now accurately covers timed expressions and future sprite animation speed. CI runs #51530038113 and #51530165471 are pending/in progress for the latest source revisions; native packaged rendering remains unverified.
+
+
+## Animation-intensity implementation update — 2026-12-24
+
+The native plugin settings now expose persistent animation intensity from 0.5× to 1.5×. The value scales sprite playback cadence and timed blink duration; changing it during an active blink cancels and reschedules that blink's completion using the new duration. The current blink artwork remains one still image, not a multi-frame sequence. Latest companion CI run [#51530165471](https://github.com/4mp0/cethiah/actions/runs/51530165471) passed all four jobs, including the native Rust feature check. Packaged native rendering, actual settings interaction, reviewed multi-frame artwork, event reactions, and performance acceptance remain pending.
