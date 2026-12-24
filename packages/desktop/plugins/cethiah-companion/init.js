@@ -287,6 +287,26 @@ module.exports = plugin.defineWindow((ctx) => {
 
     syncCharacterPose(true);
 
+    function scheduleBlinkEnd() {
+        if (blinkTask) task.cancel(blinkTask);
+        const generation = blinkGeneration;
+        const blinkSequence = loadSequence("blink");
+        const blinkFps = blinkSequence && blinkSequence.fps > 0
+            ? blinkSequence.fps * (settings.Get().animationIntensity || 1)
+            : 0;
+        const blinkDuration = blinkFps > 0
+            ? blinkSequence.frames.length / blinkFps
+            : 0.16;
+        blinkTask = task.delay(blinkDuration, () => {
+            if (generation !== blinkGeneration) return;
+            blinkTask = null;
+            isBlinking = false;
+            syncCharacterPose();
+            surface.Refresh();
+            scheduleBlink(4.5);
+        });
+    }
+
     function scheduleBlink(delaySeconds = 4.5) {
         cancelBlink();
         if (!Windows.IsOpen(WINDOW_ID) || settings.Get().reducedMotion === true) return;
@@ -303,21 +323,7 @@ module.exports = plugin.defineWindow((ctx) => {
             isBlinking = true;
             syncCharacterPose();
             surface.Refresh();
-            const blinkSequence = loadSequence("blink");
-            const blinkFps = blinkSequence && blinkSequence.fps > 0
-                ? blinkSequence.fps * (settings.Get().animationIntensity || 1)
-                : 0;
-            const blinkDuration = blinkFps > 0
-                ? blinkSequence.frames.length / blinkFps
-                : 0.16;
-            blinkTask = task.delay(blinkDuration, () => {
-                if (generation !== blinkGeneration) return;
-                blinkTask = null;
-                isBlinking = false;
-                syncCharacterPose();
-                surface.Refresh();
-                scheduleBlink(4.5);
-            });
+            scheduleBlinkEnd();
         });
     }
 
@@ -470,6 +476,10 @@ module.exports = plugin.defineWindow((ctx) => {
                     if (!event || !Number.isFinite(event.numberValue)) return;
                     const animationIntensity = Math.round(Math.max(0.5, Math.min(1.5, event.numberValue)) * 10) / 10;
                     settings.Set({ ...settings.Get(), animationIntensity });
+                    if (isBlinking) {
+                        blinkGeneration += 1;
+                        scheduleBlinkEnd();
+                    }
                     syncCharacterPose(true);
                     surface.Refresh();
                 }),
