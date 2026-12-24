@@ -10,6 +10,11 @@ const WINDOW_ID = "companion";
 const MAX_TEXT = 700;
 const REPLY_SECONDS = 8;
 const DEFAULT_BLINK_INTERVAL_SECONDS = 4.5;
+const BREATHING_PERIOD_SECONDS = 3.6;
+const BREATHING_TICK_SECONDS = 1 / 24;
+const BREATHING_SCALE = 0.012;
+const BREATHING_ROTATION_DEGREES = 0.6;
+const POSE_CROSSFADE_SECONDS = 0.12;
 const POSE_FALLBACKS = Object.freeze({ concerned: "curious", affectionate: "happy" });
 
 const BALLOON = `<svg xmlns="http://www.w3.org/2000/svg" width="504" height="296" viewBox="0 0 252 148">
@@ -50,6 +55,8 @@ module.exports = plugin.defineWindow((ctx) => {
     let breathingTask = null;
     let breathingGeneration = 0;
     let breathingScale = 1;
+    let breathingRotation = 0;
+    let poseTransition = null;
 
     function cancelBlink() {
         blinkGeneration += 1;
@@ -63,29 +70,37 @@ module.exports = plugin.defineWindow((ctx) => {
         if (breathingTask) task.cancel(breathingTask);
         breathingTask = null;
         breathingScale = 1;
+        breathingRotation = 0;
+        poseTransition = null;
     }
 
-    function scheduleBreathing(delaySeconds = 1.6) {
+    function scheduleBreathing() {
         if (breathingTask) task.cancel(breathingTask);
         if (!Windows.IsOpen(WINDOW_ID) || settings.Get().reducedMotion === true) {
             breathingTask = null;
             breathingScale = 1;
+            breathingRotation = 0;
             return;
         }
         const generation = ++breathingGeneration;
-        breathingTask = task.delay(delaySeconds, () => {
+        const startedAt = Date.now();
+        const tick = () => {
             if (generation !== breathingGeneration) return;
-            breathingTask = null;
             if (!Windows.IsOpen(WINDOW_ID) || settings.Get().reducedMotion === true) {
+                breathingTask = null;
                 breathingScale = 1;
+                breathingRotation = 0;
+                poseTransition = null;
                 return;
             }
-            // A restrained visual pulse keeps the still portrait from feeling
-            // inert while we wait for reviewed multi-frame breathing artwork.
-            breathingScale = breathingScale === 1 ? 1.012 : 1;
+            const period = BREATHING_PERIOD_SECONDS / (settings.Get().animationIntensity || 1);
+            const phase = ((Date.now() - startedAt) / (period * 1000)) % 1;
+            breathingScale = 1 + ((1 - Math.cos(phase * Math.PI * 2)) / 2) * BREATHING_SCALE;
+            breathingRotation = Math.sin(phase * Math.PI * 2) * BREATHING_ROTATION_DEGREES;
             surface.Refresh();
-            scheduleBreathing(1.6);
-        });
+            breathingTask = task.delay(BREATHING_TICK_SECONDS, tick);
+        };
+        breathingTask = task.delay(BREATHING_TICK_SECONDS, tick);
     }
 
     function cancelAutonomousIdle() {
@@ -209,6 +224,20 @@ module.exports = plugin.defineWindow((ctx) => {
             const character = selectedState && selectedState.status === "loaded"
                 ? selectedAsset
                 : idleState && idleState.status === "loaded" ? idleAsset : null;
+            let previousCharacter = null;
+            let characterOpacity = 1;
+            if (poseTransition && selectedState && selectedState.status === "loaded" && selectedAsset !== poseTransition.from) {
+                if (poseTransition.startedAt === null) poseTransition.startedAt = Date.now();
+                const progress = Math.min(1, (Date.now() - poseTransition.startedAt) / (POSE_CROSSFADE_SECONDS * 1000));
+                if (progress === 1) {
+                    poseTransition = null;
+                } else if (Images.State(poseTransition.from).status === "loaded") {
+                    previousCharacter = poseTransition.from;
+                    characterOpacity = progress;
+                } else {
+                    poseTransition = null;
+                }
+            }
             const activityLabel = {
                 idle: "",
                 listening: "I'm listening…",
@@ -232,7 +261,7 @@ module.exports = plugin.defineWindow((ctx) => {
             const shownReply = visible(reply);
             if (character) {
                 const characterScale = settings.Get().characterScale || 1;
-                const props = { w: 124 * characterScale, h: 136 * characterScale, scale: breathingScale, origin: { x: 0.5, y: 1 }, pin: { right: 0, bottom: 0 } };
+                const props = { w: 124 * characterScale, h: 136 * characterScale, scale: breathingScale, rotate: breathingRotation, origin: { x: 0.5, y: 1 }, pin: { right: 0, bottom: 0 } };
                 props.label = reply ? (shownReply ? "Hide reply" : "Show latest reply") : "Interact with Cethiah";
                 props.onPress = () => {
                     if (reply) {
@@ -261,7 +290,12 @@ module.exports = plugin.defineWindow((ctx) => {
                     });
                     surface.Refresh();
                 };
-                children.push(ui.frame(props, [ui.image({ image: character, label: "Cethiah", w: props.w, h: props.h })]));
+                const images = [];
+                if (previousCharacter) {
+                    images.push(ui.image({ image: previousCharacter, w: props.w, h: props.h, pin: { left: 0, top: 0 }, opacity: 1 - characterOpacity }));
+                }
+                images.push(ui.image({ image: character, label: "Cethiah", w: props.w, h: props.h, pin: { left: 0, top: 0 }, opacity: characterOpacity }));
+                children.push(ui.frame(props, images));
             }
             if (settings.Get().showStatus && statusLabel) {
                 children.push(ui.frame(
@@ -314,13 +348,23 @@ module.exports = plugin.defineWindow((ctx) => {
     function syncCharacterPose(force = false) {
         const pose = resolveCharacterPose();
         if (!force && pose === activePose) return;
+        const changedPose = pose !== activePose;
+        const previousFrame = activeCharacterFrame || idleAsset;
         activePose = pose;
         const sequence = loadSequence(pose) || loadSequence(POSE_FALLBACKS[pose]) || idleSequence;
         if (!sequence || sequence.frames.length === 0) {
-            activeCharacterFrame = null;
+            spritePlayer.stop();
+            activeCharacterFrame = idleAsset;
+            poseTransition = null;
             return;
         }
         const reducedMotion = settings.Get().reducedMotion === true;
+        const nextFrame = sequence.frames[0];
+        if (changedPose) {
+            poseTransition = Windows.IsOpen(WINDOW_ID) && !reducedMotion && previousFrame && nextFrame && previousFrame !== nextFrame
+                ? { from: previousFrame, startedAt: null }
+                : null;
+        }
         const visibleFrames = Windows.IsOpen(WINDOW_ID) && !reducedMotion ? sequence.frames : sequence.frames.slice(0, 1);
         spritePlayer.play({
             frames: visibleFrames,
@@ -365,10 +409,8 @@ module.exports = plugin.defineWindow((ctx) => {
             blinkTask = null;
             if (!Windows.IsOpen(WINDOW_ID) || settings.Get().reducedMotion === true) return;
             const current = characterController.snapshot();
-            // Active work and non-idle moods suspend blinking. The next
-            // idle transition or session-route change will arm it again.
-            if ((current.activity !== "idle" && current.activity !== "resting") ||
-                (current.mood !== "neutral" && current.mood !== "sleepy")) return;
+            // Active work suspends blinking; every idle or resting pose can blink.
+            if (current.activity !== "idle" && current.activity !== "resting") return;
             isBlinking = true;
             syncCharacterPose();
             surface.Refresh();
@@ -399,14 +441,9 @@ module.exports = plugin.defineWindow((ctx) => {
 
     // Translate documented server events for the currently routed session.
     // Tool completion does not end assistant activity; execution-level events do.
-    function routedSessionId() {
-        const session = Sessions.Routed();
-        return session && session.id;
-    }
-
     Server.OnEvent("session.").Connect((event) => {
-        const sessionId = routedSessionId();
-        if (!sessionId || !event || !event.data || event.data.sessionID !== sessionId) return;
+        const session = Sessions.Routed();
+        if (!session || !event || !event.data || event.data.sessionID !== session.id || event.serverId !== session.serverId) return;
         cancelAutonomousIdle();
         cancelReaction();
         cancelBlink();
@@ -416,7 +453,7 @@ module.exports = plugin.defineWindow((ctx) => {
         syncCharacterPose();
         if (event.type === "session.idle") scheduleAutonomousIdle();
         const current = characterController.snapshot();
-        if (current.activity === "idle" || current.activity === "resting") scheduleBlink(4.5);
+        if (current.activity === "idle" || current.activity === "resting") scheduleBlink(getBlinkIntervalSeconds());
         if (changed) surface.Refresh();
     });
 
