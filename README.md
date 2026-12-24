@@ -6,8 +6,9 @@ Read [the downstream guide](CETHIAH.md) before developing or syncing upstream.
 ## Cethiah stabilization
 
 **Current milestone:** Phase 3 active — transcript quality and safe delivery.
-Phases 1 and 2 code verification are complete; live microphone acceptance
-remains pending.
+Phases 1 and 2 code verification are complete. Native Linux STT no longer has a
+60-second recording timer or a short inference budget; see the documented
+memory ceiling and configurable watchdog. Live microphone acceptance remains pending.
 
 The active stabilization plan, phase exit criteria, and validation evidence are
 tracked in [the stabilization README](docs/stabilization/README.md) and
