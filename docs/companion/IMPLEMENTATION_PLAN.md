@@ -135,4 +135,4 @@ The first complete CI run on commit `16365fec` passed all four jobs. A follow-up
 
 ## Reduced-motion implementation update — 2026-12-24
 
-A persistent native setting now switches the sprite renderer to a single still frame, cancels blink and autonomous-idle timers, and prevents those timers from being rearmed. Disabling reduced motion restores normal scheduling. The setting defaults to off and preserves existing stored preferences. CI and native app acceptance are pending.
+A persistent native setting now switches the sprite renderer to a single still frame, cancels blink and autonomous-idle timers, and prevents those timers from being rearmed. Both delayed callbacks re-check the current reduced-motion preference when they execute, so an already-queued callback cannot restore motion or sleepy-idle behavior after the setting is enabled. The autonomous callback also re-checks the preference, feature toggle, window visibility, and controller revision. Disabling reduced motion restores normal scheduling. The setting defaults to off and preserves existing stored preferences. CI and native app acceptance are pending.

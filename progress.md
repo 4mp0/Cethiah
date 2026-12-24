@@ -162,3 +162,11 @@ and phase exit criteria are in [docs/stabilization/README.md](docs/stabilization
 - When enabled, the renderer uses a single still frame, disables timed blinking, and suspends autonomous sleepy-idle scheduling. Turning it off restores normal scheduling without changing the current mood/activity state.
 - The setting is backward-compatible with existing stored preferences and defaults to off.
 - The change is awaiting CI. Multi-frame artwork and live native Linux acceptance remain open.
+
+
+## Companion Phase 3 — reduced-motion callback race closure
+
+- Hardened the delayed blink callback to re-check reduced-motion state at execution time, not only when scheduling. A callback already queued as the setting changes can no longer start a blink.
+- Hardened the autonomous-idle callback to re-check reduced-motion, autonomous-behavior preference, window visibility, controller revision, and idle activity immediately before applying the sleepy state.
+- This closes the time-of-check/time-of-use gap left by cancelling pending handles alone; cancellation is best-effort, so callbacks must independently validate current state.
+- CI verification is pending for this change. Native desktop behavior and packaged asset rendering remain unverified.

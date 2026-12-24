@@ -267,7 +267,7 @@ module.exports = plugin.defineWindow((ctx) => {
         if (!Windows.IsOpen(WINDOW_ID) || settings.Get().reducedMotion === true) return;
         blinkTask = task.delay(delaySeconds, () => {
             blinkTask = null;
-            if (!Windows.IsOpen(WINDOW_ID)) return;
+            if (!Windows.IsOpen(WINDOW_ID) || settings.Get().reducedMotion === true) return;
             const current = characterController.snapshot();
             // Active work and non-idle moods suspend blinking. The next
             // idle transition or session-route change will arm it again.
@@ -295,7 +295,11 @@ module.exports = plugin.defineWindow((ctx) => {
         idleTask = task.delay(90, () => {
             idleTask = null;
             const current = characterController.snapshot();
-            if (current.revision !== idleRevision || current.activity !== "idle") return;
+            if (settings.Get().reducedMotion === true ||
+                !settings.Get().autonomousBehavior ||
+                !Windows.IsOpen(WINDOW_ID) ||
+                current.revision !== idleRevision ||
+                current.activity !== "idle") return;
             characterController.set({ mood: "sleepy", activity: "resting" });
             syncCharacterPose();
             surface.Refresh();
