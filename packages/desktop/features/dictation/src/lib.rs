@@ -56,8 +56,6 @@ const FAKE_TRANSCRIBE: f64 = 0.6;
 /// dictation in a few seconds; past this it isn't coming: the words heard so far go into the
 /// draft and the line says it didn't finish, rather than a spinner that never ends.
 pub(crate) const FINISH_LIMIT: f64 = 30.0;
-/// Offline Whisper gets a recording-length-aware budget; the machine must not cancel it early.
-pub(crate) const OFFLINE_FINISH_LIMIT: f64 = 120.0;
 /// An obscured mic may have lost its key-up. Finish it rather than recording out of sight forever.
 const COVER_LIMIT: f64 = 30.0;
 /// How long a transient dictation error without a fix action (such as "Hex heard nothing") stays
