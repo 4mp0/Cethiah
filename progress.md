@@ -86,3 +86,15 @@ and phase exit criteria are in [docs/stabilization/README.md](docs/stabilization
 - Phase 2 foundation added: a pure controller keeps mood and activity orthogonal, validates state values, rejects duplicate event IDs, and maps verified `session.execution.*`, `session.tool.*`, and `session.idle` events. The plugin subscribes through the documented `Server.OnEvent("session.")` signal, filters by the currently routed session ID, and resets on `Sessions.RoutedChanged` to prevent cross-session reactions.
 - Added `script/test-companion-controller.mjs`; local Node execution passed all state-transition checks and `node --check` passed for the controller module. The controller is integrated for event state, but the renderer still displays the single shipped idle portrait until additional approved expression frames and the sprite player land.
 - Source verification: event names and payload session IDs were checked against the repository's generated client event types; `Server.OnEvent`, `Sessions.RoutedChanged`, and `Timeline.Changed` are documented plugin contract APIs. This is not a live desktop verification.
+
+
+## GitHub automation expansion
+
+**Second automation milestone implemented on `dev`.**
+
+- Added `.github/workflows/release-notes.yml`: SemVer-style version tags create GitHub Releases with generated notes; manual dispatch supports existing tags. It refuses to overwrite an existing release and does not build or publish binaries.
+- Added `.github/workflows/development-health.yml`: weekly/on-demand read-only health report in the Actions job summary, covering recent workflow outcomes, open and stale PRs, Dependabot PRs, and stale issues.
+- Added `.github/workflows/pr-review-assistant.yml`: metadata/path-based checklist comment for implementation tests, docs, STT, companion, workflow security, sensitive paths, and lockfiles. It does not check out PR code, approve, merge, or claim to be an AI code review.
+- Updated the automation guide and root README.
+- Release workflow guard was corrected to stop when a release already exists.
+- Validation is pending on GitHub Actions for the latest commit. No release was published and no PR was approved or merged by this automation.
