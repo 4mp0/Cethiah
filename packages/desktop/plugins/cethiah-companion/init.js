@@ -286,15 +286,17 @@ module.exports = plugin.defineWindow((ctx) => {
         id: "show-status",
         title: "Show activity captions",
         description: "Show or hide Cethiah's thinking, working, and mood captions.",
-        render: () => ui.settingsRow(
+        render: (view) => ui.settingsRow(
             { id: "show-status", title: "Show activity captions", description: "Display short status text beneath Cethiah." },
             ui.switch({
+                key: "cethiah-show-status",
+                label: "Show activity captions",
                 checked: !!settings.Get().showStatus,
-                onChange: (event) => {
+                onChange: view.Handler((event) => {
                     const current = settings.Get();
-                    settings.Set({ ...current, showStatus: !!event.checked });
+                    settings.Set({ ...current, showStatus: event.checked === true });
                     surface.Refresh();
-                },
+                }),
             }),
         ),
     });
@@ -303,20 +305,23 @@ module.exports = plugin.defineWindow((ctx) => {
         id: "autonomous-behavior",
         title: "Autonomous idle behavior",
         description: "Let Cethiah become sleepy after 90 seconds of session inactivity.",
-        render: () => ui.settingsRow(
+        render: (view) => ui.settingsRow(
             { id: "autonomous-behavior", title: "Autonomous idle behavior", description: "Allow a sleepy resting pose after 90 seconds without session activity." },
             ui.switch({
+                key: "cethiah-autonomous-behavior",
+                label: "Autonomous idle behavior",
                 checked: !!settings.Get().autonomousBehavior,
-                onChange: (event) => {
+                onChange: view.Handler((event) => {
                     const current = settings.Get();
-                    settings.Set({ ...current, autonomousBehavior: !!event.checked });
-                    if (event.checked) scheduleAutonomousIdle();
+                    const enabled = event.checked === true;
+                    settings.Set({ ...current, autonomousBehavior: enabled });
+                    if (enabled) scheduleAutonomousIdle();
                     else {
                         if (idleTask) task.cancel(idleTask);
                         idleTask = null;
                     }
                     surface.Refresh();
-                },
+                }),
             }),
         ),
     });
