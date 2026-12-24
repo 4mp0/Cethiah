@@ -174,3 +174,8 @@ merged wholesale. Relevant fixes will be reviewed and ported deliberately.
 ## STT test coverage follow-up — 2026-12-24
 
 An attempted inline Rust test module was removed after the desktop architecture guardrail rejected automated tests in this workspace. No test framework or exception was added. The native build and live microphone/editor acceptance remain the valid verification gates.
+
+
+## Latest source correction — 2026-12-24
+
+The attempted inline unit-test module was removed because `packages/desktop/AGENTS.md` explicitly prohibits automated tests in this workspace. No exception or test harness was introduced. The clean STT source revision is being checked in run #51530025224; native microphone/editor behavior remains a live acceptance requirement.
