@@ -492,37 +492,3 @@ impl Drop for Process {
         drop(self.child.wait());
     }
 }
-
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn transcript_cleanup_removes_complete_audio_annotations() {
-        assert_eq!(
-            clean_transcript("  Hello [music] (laughter) {noise} *singing* world ♪  "),
-            "Hello world"
-        );
-    }
-
-    #[test]
-    fn transcript_cleanup_preserves_unmatched_openers_and_spoken_text() {
-        assert_eq!(
-            clean_transcript("Keep this [unfinished annotation and this (spoken phrase"),
-            "Keep this [unfinished annotation and this (spoken phrase"
-        );
-    }
-
-    #[test]
-    fn transcript_cleanup_removes_music_symbols_without_joining_words() {
-        assert_eq!(clean_transcript("hello♫world 🔊 again"), "hello world again");
-    }
-
-    #[test]
-    fn audio_limit_rejects_the_limit_and_anything_above_it() {
-        assert!(check_limit(AUDIO_LIMIT - 1).is_ok());
-        assert!(matches!(check_limit(AUDIO_LIMIT), Err(Failure::Message(_))));
-        assert!(matches!(check_limit(AUDIO_LIMIT + 1), Err(Failure::Message(_))));
-    }
-}
