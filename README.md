@@ -17,6 +17,10 @@ tracked in [the stabilization README](docs/stabilization/README.md) and
 untouched. Native Linux Whisper dictation and browser Web Speech recognition
 are separate systems and are validated independently.
 
+## Cethiah Companion v2
+
+**Current milestone:** Phase 1 — character asset contract and pipeline. The canonical character brief, architecture, phase gates, and acceptance criteria are in [docs/companion/IMPLEMENTATION_PLAN.md](docs/companion/IMPLEMENTATION_PLAN.md). Cethiah must remain an original character visually referenced to Kaguya Shinomiya from *Kaguya-sama: Love Is War*, with a morena/tan Filipina complexion and predominantly black hair with restrained, visible blonde highlights. The character identity is a non-negotiable requirement for every asset and animation. See the [asset pipeline rules](packages/desktop/plugins/cethiah-companion/character/README.md) and [machine-readable manifest](packages/desktop/plugins/cethiah-companion/character/manifest.json).
+
 The installation links and release badges below refer to **upstream OpenCode**, not this build.
 
 <p align="center">
