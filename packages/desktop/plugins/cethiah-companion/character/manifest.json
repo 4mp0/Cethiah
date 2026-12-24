@@ -46,9 +46,7 @@
       "kind": "sprite",
       "loop": false,
       "fps": 8,
-      "frames": [
-        "sprites/expressions/blink.webp"
-      ],
+      "sheet": { "image": "sprites/states/expressions.webp", "frameWidth": 93, "frameHeight": 102, "columns": 6, "count": 1, "startFrame": 0 },
       "required": false
     },
     "greeting": {
@@ -62,36 +60,28 @@
       "kind": "sprite",
       "loop": false,
       "fps": 1,
-      "frames": [
-        "sprites/expressions/happy.webp"
-      ],
+      "sheet": { "image": "sprites/states/expressions.webp", "frameWidth": 93, "frameHeight": 102, "columns": 6, "count": 1, "startFrame": 2 },
       "required": false
     },
     "annoyed": {
       "kind": "sprite",
       "loop": false,
       "fps": 1,
-      "frames": [
-        "sprites/expressions/annoyed.webp"
-      ],
+      "sheet": { "image": "sprites/states/expressions.webp", "frameWidth": 93, "frameHeight": 102, "columns": 6, "count": 1, "startFrame": 3 },
       "required": false
     },
     "curious": {
       "kind": "sprite",
       "loop": false,
       "fps": 1,
-      "frames": [
-        "sprites/expressions/curious.webp"
-      ],
+      "sheet": { "image": "sprites/states/expressions.webp", "frameWidth": 93, "frameHeight": 102, "columns": 6, "count": 1, "startFrame": 1 },
       "required": false
     },
     "sleepy": {
       "kind": "sprite",
-      "loop": true,
+      "loop": false,
       "fps": 1,
-      "frames": [
-        "sprites/expressions/sleepy.webp"
-      ],
+      "sheet": { "image": "sprites/states/expressions.webp", "frameWidth": 93, "frameHeight": 102, "columns": 6, "count": 1, "startFrame": 5 },
       "required": false
     },
     "thinking": {
@@ -126,9 +116,7 @@
       "kind": "sprite",
       "loop": false,
       "fps": 1,
-      "frames": [
-        "sprites/expressions/shy.webp"
-      ],
+      "sheet": { "image": "sprites/states/expressions.webp", "frameWidth": 93, "frameHeight": 102, "columns": 6, "count": 1, "startFrame": 4 },
       "required": false
     }
   },

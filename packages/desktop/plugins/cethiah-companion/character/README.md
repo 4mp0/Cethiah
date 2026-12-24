@@ -72,7 +72,7 @@ Separate layers only after the final character design is approved. Keep the rig 
 
 ## First shipped asset
 
-The first Cethiah idle portrait is an AI-generated original concept based on the locked brief. It uses predominantly black hair with blonde face-framing highlights, a morena/tan complexion, crimson eyes, and a black uniform with white collar and red ribbon. The 124×136 WebP has a real alpha channel. It is intentionally a single static idle frame; expression variants from the source concept are not yet shipped as runtime assets.
+The first Cethiah idle portrait is an AI-generated original concept based on the locked brief. It uses predominantly black hair with blonde face-framing highlights, a morena/tan complexion, crimson eyes, and a black uniform with white collar and red ribbon. The 124×136 WebP has a real alpha channel. Expression variants are separate static poses; distinct multi-frame animation art still requires image generation access.
 
 
 ## Expression poses
@@ -102,7 +102,9 @@ The runtime accepts a sheet in place of a `frames` list. Frames are read left to
 }
 ```
 
-This plays 12 cells at 8 frames per second and loops. The sheet image must be in the plugin's `character/` directory; all cells should use the same canvas and baseline. Existing one-file-per-frame states remain supported. Current shipped art is still single-frame portraits; no multi-frame Cethiah sheet has been supplied yet.
+This plays 12 cells at 8 frames per second and loops. The sheet image must be in the plugin's `character/` directory; all cells should use the same canvas and baseline. Existing one-file-per-frame states remain supported. A sheet may include `startFrame` to select a cell range for a named state.
+
+The shipped `sprites/states/expressions.webp` is a lossless six-cell atlas of the original blink, curious, happy, annoyed, shy, and sleepy images, in that order. The manifest selects one cell per expression with `startFrame`; these are static poses, not six-frame animation clips. The required idle state remains the original 124×136 sprite. The atlas preserves every source expression's decoded pixel exactly; it does not fabricate new animation frames.
 
 - `sprites/expressions/annoyed.webp` — annoyed mood.
 

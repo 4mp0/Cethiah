@@ -4,9 +4,9 @@
 use crate::{Half, string_enum};
 
 /// The contract version this crate describes.
-pub const CONTRACT: &str = "1.22";
+pub const CONTRACT: &str = "1.23";
 pub const CONTRACT_MAJOR: u16 = 1;
-pub const CONTRACT_MINOR: u16 = 22;
+pub const CONTRACT_MINOR: u16 = 23;
 
 string_enum! {
     /// A contribution kind, by its contract name.
@@ -321,7 +321,7 @@ impl ServiceName {
             Self::WebSocket => &["Connect"],
             Self::Plugins => &["ListAsync", "CheckUpdatesAsync", "UpdateAsync"],
             Self::Embeds => &["Available", "CreateAsync", "Navigate", "Reload", "Back", "Forward", "Close", "State", "EvalAsync", "InsertCss", "RemoveCss", "PostMessage", "CaptureAsync", "Changed", "Message"],
-            Self::Windows => &["Open", "Close", "IsOpen", "SetTitle", "SetAlwaysOnTop", "Focus", "List", "Displays", "ParentBounds", "Changed"],
+            Self::Windows => &["Open", "Close", "IsOpen", "SetTitle", "SetAlwaysOnTop", "SetBounds", "Focus", "List", "Displays", "ParentBounds", "Changed"],
             Self::Timeline => &["Turns", "ActiveMessage", "ScrollToMessage", "Changed", "ActiveMessageChanged"],
             Self::Comments => &["List", "Add", "Update", "Remove", "Focused", "SetFocused", "Changed"],
             Self::Shaders => &["Create", "Load", "Release", "Status", "Uniforms", "SetUniforms", "ReleaseUniforms", "SetWindowShader", "SetWindowFilter"],

@@ -33,6 +33,7 @@ pub const KEY_CLOSE: Key = Key::new("Close");
 pub const KEY_IS_OPEN: Key = Key::new("IsOpen");
 pub const KEY_SET_TITLE: Key = Key::new("SetTitle");
 pub const KEY_SET_ALWAYS_ON_TOP: Key = Key::new("SetAlwaysOnTop");
+pub const KEY_SET_BOUNDS: Key = Key::new("SetBounds");
 pub const KEY_FOCUS: Key = Key::new("Focus");
 pub const KEY_LIST: Key = Key::new("List");
 pub const KEY_DISPLAYS: Key = Key::new("Displays");
@@ -48,6 +49,8 @@ pub trait Service: 'static {
     fn set_title(&self, ctx: &mut HostCtx<'_>, id: String, title: String) -> JsResult<()>;
     /// Updates whether this plugin's auxiliary window `id` stays above normal windows.
     fn set_always_on_top(&self, ctx: &mut HostCtx<'_>, id: String, always_on_top: bool) -> JsResult<()>;
+    /// Moves and resizes an open auxiliary window without changing focus.
+    fn set_bounds(&self, ctx: &mut HostCtx<'_>, id: String, x: f64, y: f64, width: f64, height: f64) -> JsResult<()>;
     /// Brings this plugin's open auxiliary window `id` to the front.
     fn focus(&self, ctx: &mut HostCtx<'_>, id: String) -> JsResult<()>;
     /// Every window contributed by this plugin, with its current title, open state and focus state.
@@ -85,17 +88,26 @@ pub fn register<S: Service>(ctx: &mut HostCtx<'_>, obj: Val, half: spec::Half, s
         Ok(svc_3.set_always_on_top(ctx, p0, p1)?.encode_val(ctx))
     });
     let svc_4 = Rc::clone(&svc);
-    method(ctx, obj, KEY_FOCUS.as_str(), move |ctx, args| {
+    method(ctx, obj, KEY_SET_BOUNDS.as_str(), move |ctx, args| {
         let p0 = arg_str(ctx, args, 0)?;
-        Ok(svc_4.focus(ctx, p0)?.encode_val(ctx))
+        let p1 = arg_f64(args, 1)?;
+        let p2 = arg_f64(args, 2)?;
+        let p3 = arg_f64(args, 3)?;
+        let p4 = arg_f64(args, 4)?;
+        Ok(svc_4.set_bounds(ctx, p0, p1, p2, p3, p4)?.encode_val(ctx))
     });
     let svc_5 = Rc::clone(&svc);
-    method(ctx, obj, KEY_LIST.as_str(), move |ctx, _args| {
-        Ok(svc_5.list(ctx)?.into_val(ctx))
+    method(ctx, obj, KEY_FOCUS.as_str(), move |ctx, args| {
+        let p0 = arg_str(ctx, args, 0)?;
+        Ok(svc_5.focus(ctx, p0)?.encode_val(ctx))
     });
     let svc_6 = Rc::clone(&svc);
+    method(ctx, obj, KEY_LIST.as_str(), move |ctx, _args| {
+        Ok(svc_6.list(ctx)?.into_val(ctx))
+    });
+    let svc_7 = Rc::clone(&svc);
     method(ctx, obj, KEY_DISPLAYS.as_str(), move |ctx, _args| {
-        Ok(svc_6.displays(ctx)?.into_val(ctx))
+        Ok(svc_7.displays(ctx)?.into_val(ctx))
     });
     method(ctx, obj, KEY_PARENT_BOUNDS.as_str(), move |ctx, _args| {
         Ok(svc.parent_bounds(ctx)?.into_val(ctx))

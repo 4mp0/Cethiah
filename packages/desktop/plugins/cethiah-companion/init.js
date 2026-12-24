@@ -13,6 +13,8 @@ const DEFAULT_BLINK_INTERVAL_SECONDS = 4.5;
 const BREATHING_PERIOD_SECONDS = 5.2;
 const BREATHING_TICK_SECONDS = 1 / 16;
 const BREATHING_SCALE = 0.008;
+const COMPACT_BOUNDS = Object.freeze({ width: 148, height: 148 });
+const REPLY_BOUNDS = Object.freeze({ width: 332, height: 190 });
 const POSE_FALLBACKS = Object.freeze({ concerned: "curious", affectionate: "happy" });
 
 const BALLOON = `<svg xmlns="http://www.w3.org/2000/svg" width="504" height="296" viewBox="0 0 252 148">
@@ -40,9 +42,9 @@ module.exports = plugin.defineWindow((ctx) => {
     const Server = ctx.GetService("Server");
     const Sessions = ctx.GetService("Sessions");
     const Store = ctx.GetService("Store");
-    const settings = Store.Value("companion.settings", { showStatus: true, autonomousBehavior: true, reducedMotion: false });
+    const settings = Store.Value("companion.settings", { autonomousBehavior: true, reducedMotion: false });
     const storedSettings = settings.Get() || {};
-    settings.Set({ ...storedSettings, showStatus: storedSettings.showStatus !== false, autonomousBehavior: storedSettings.autonomousBehavior !== false, reducedMotion: storedSettings.reducedMotion === true, blinkIntervalSeconds: Number.isFinite(storedSettings.blinkIntervalSeconds) ? Math.max(2.5, Math.min(8, storedSettings.blinkIntervalSeconds)) : DEFAULT_BLINK_INTERVAL_SECONDS, characterScale: Number.isFinite(storedSettings.characterScale) ? Math.max(0.75, Math.min(1.25, storedSettings.characterScale)) : 1, animationIntensity: Number.isFinite(storedSettings.animationIntensity) ? Math.max(0.5, Math.min(1.5, storedSettings.animationIntensity)) : 1 });
+    settings.Set({ ...storedSettings, autonomousBehavior: storedSettings.autonomousBehavior !== false, reducedMotion: storedSettings.reducedMotion === true, blinkIntervalSeconds: Number.isFinite(storedSettings.blinkIntervalSeconds) ? Math.max(2.5, Math.min(8, storedSettings.blinkIntervalSeconds)) : DEFAULT_BLINK_INTERVAL_SECONDS, characterScale: Number.isFinite(storedSettings.characterScale) ? Math.max(0.75, Math.min(1.25, storedSettings.characterScale)) : 1, animationIntensity: Number.isFinite(storedSettings.animationIntensity) ? Math.max(0.5, Math.min(1.5, storedSettings.animationIntensity)) : 1 });
     let idleTask = null;
     let reactionTask = null;
     let reactionGeneration = 0;
@@ -53,6 +55,9 @@ module.exports = plugin.defineWindow((ctx) => {
     let breathingTask = null;
     let breathingGeneration = 0;
     let breathingScale = 1;
+    let roamTask = null;
+    let roamGeneration = 0;
+    let currentBounds = { x: -1, y: -1, ...COMPACT_BOUNDS };
 
     function cancelBlink() {
         blinkGeneration += 1;
@@ -99,6 +104,12 @@ module.exports = plugin.defineWindow((ctx) => {
         idleTask = null;
     }
 
+    function cancelRoaming() {
+        roamGeneration += 1;
+        if (roamTask) task.cancel(roamTask);
+        roamTask = null;
+    }
+
     function cancelReaction() {
         reactionGeneration += 1;
         if (reactionTask) task.cancel(reactionTask);
@@ -116,11 +127,12 @@ module.exports = plugin.defineWindow((ctx) => {
         if (!sequenceCache[name]) {
             const sheet = spec.sheet;
             const sheetImage = sheet && typeof sheet.image === "string" ? Images.Load("character/" + sheet.image) : null;
+            const startFrame = Math.max(0, Math.floor(sheet && sheet.startFrame || 0));
             const frames = sheet && typeof sheet.image === "string" && sheet.columns > 0 && sheet.frameWidth > 0 && sheet.frameHeight > 0
                 ? Array.from({ length: Math.max(0, Math.floor(sheet.count || 0)) }, (_, index) => ({
                     image: sheetImage,
-                    x: (index % sheet.columns) * sheet.frameWidth,
-                    y: Math.floor(index / sheet.columns) * sheet.frameHeight,
+                    x: ((index + startFrame) % sheet.columns) * sheet.frameWidth,
+                    y: Math.floor((index + startFrame) / sheet.columns) * sheet.frameHeight,
                     width: sheet.frameWidth,
                     height: sheet.frameHeight,
                     sheetWidth: sheet.sheetWidth || sheet.columns * sheet.frameWidth,
@@ -172,6 +184,7 @@ module.exports = plugin.defineWindow((ctx) => {
             if (!expiry || expiry.handle !== handle) return;
             expiry = null;
             preview = { mode: "new", since: Date.now() };
+            syncWindowBounds();
             surface.Refresh();
         });
         expiry = { id, handle };
@@ -189,12 +202,58 @@ module.exports = plugin.defineWindow((ctx) => {
         return turn.timestamp >= preview.since;
     }
 
+    function windowSize() {
+        const reply = latestReply();
+        return reply && visible(reply) ? REPLY_BOUNDS : COMPACT_BOUNDS;
+    }
+
+    function destination(width, height, random = false) {
+        const displays = Windows.Displays();
+        const display = random
+            ? displays[Math.floor(Math.random() * displays.length)]
+            : displays.find((item) => currentBounds.x >= item.workX && currentBounds.x <= item.workX + item.workWidth && currentBounds.y >= item.workY && currentBounds.y <= item.workY + item.workHeight) || displays.find((item) => item.primary) || displays[0];
+        if (!display) return { x: Math.max(40, currentBounds.x), y: Math.max(40, currentBounds.y), width, height };
+        const left = display.workX;
+        const top = display.workY;
+        const maxX = Math.max(left, left + display.workWidth - width);
+        const maxY = Math.max(top, top + display.workHeight - height);
+        return {
+            x: random ? left + Math.random() * (maxX - left) : currentBounds.x < left ? maxX : Math.min(maxX, currentBounds.x),
+            y: random ? top + Math.random() * (maxY - top) : currentBounds.y < top ? maxY : Math.min(maxY, currentBounds.y),
+            width,
+            height,
+        };
+    }
+
+    function syncWindowBounds(random = false) {
+        if (!Windows.IsOpen(WINDOW_ID)) return;
+        const size = windowSize();
+        if (!random && size.width === currentBounds.width && size.height === currentBounds.height) return;
+        currentBounds = destination(size.width, size.height, random);
+        Windows.SetBounds(WINDOW_ID, currentBounds.x, currentBounds.y, currentBounds.width, currentBounds.height);
+    }
+
+    function scheduleRoaming() {
+        cancelRoaming();
+        if (settings.Get().reducedMotion === true || !Windows.IsOpen(WINDOW_ID)) return;
+        const generation = roamGeneration;
+        roamTask = task.delay(55 + Math.random() * 35, () => {
+            if (generation !== roamGeneration || !Windows.IsOpen(WINDOW_ID)) return;
+            roamTask = null;
+            const activity = characterController.snapshot().activity;
+            if (activity === "idle" || activity === "resting") syncWindowBounds(true);
+            scheduleRoaming();
+        });
+    }
+
     function toggle() {
         if (Windows.IsOpen(WINDOW_ID)) {
             Windows.Close(WINDOW_ID);
             return;
         }
-        Windows.Open(WINDOW_ID);
+        const size = windowSize();
+        currentBounds = destination(size.width, size.height);
+        Windows.Open(WINDOW_ID, currentBounds);
         if (pausedPose !== null && pausedPose === activePose && pausedPose === resolveCharacterPose()) {
             spritePlayer.resume();
         } else {
@@ -203,6 +262,7 @@ module.exports = plugin.defineWindow((ctx) => {
         pausedPose = null;
         scheduleBlink(1.2);
         scheduleBreathing();
+        scheduleRoaming();
         // Re-arm autonomous idle when the companion becomes visible again.
         scheduleAutonomousIdle();
     }
@@ -210,8 +270,8 @@ module.exports = plugin.defineWindow((ctx) => {
     const surface = ctx.AddWindow({
         id: WINDOW_ID,
         title: "Cethiah Companion",
-        width: 360,
-        height: 176,
+        width: COMPACT_BOUNDS.width,
+        height: COMPACT_BOUNDS.height,
         resizable: false,
         alwaysOnTop: true,
         frameless: true,
@@ -219,6 +279,7 @@ module.exports = plugin.defineWindow((ctx) => {
         onClose: () => {
             cancelBreathing();
             cancelAutonomousIdle();
+            cancelRoaming();
             cancelReaction();
             cancelBlink();
             blinkTask = null;
@@ -230,7 +291,6 @@ module.exports = plugin.defineWindow((ctx) => {
         },
         render: () => {
             const children = [];
-            const characterState = characterController.snapshot();
             const selectedAsset = activeCharacterFrame || idleAsset;
             const selectedState = selectedAsset ? Images.State(selectedAsset.image) : null;
             const idleState = idleAsset
@@ -239,36 +299,18 @@ module.exports = plugin.defineWindow((ctx) => {
             const character = selectedState && selectedState.status === "loaded"
                 ? selectedAsset
                 : idleState && idleState.status === "loaded" ? idleAsset : null;
-            const activityLabel = {
-                idle: "",
-                listening: "I'm listening…",
-                thinking: "Thinking…",
-                working: "Working…",
-                celebrating: "All done!",
-                resting: "Taking a breather…",
-            }[characterState.activity] || "";
-            const moodLabel = {
-                neutral: "",
-                happy: "",
-                curious: "Hmm?",
-                annoyed: "Hmph!",
-                shy: "…",
-                sleepy: "Zzz…",
-                affectionate: "♡",
-                concerned: "Oh?",
-            }[characterState.mood] || "";
-            const statusLabel = activityLabel || moodLabel;
             const reply = latestReply();
             const shownReply = visible(reply);
             if (character) {
                 const characterScale = settings.Get().characterScale || 1;
-                const props = { w: 124 * characterScale, h: 136 * characterScale, scale: breathingScale, origin: { x: 0.5, y: 1 }, pin: { right: 0, bottom: 0 } };
+                const props = { w: (shownReply ? 128 : 124) * characterScale, h: 140 * characterScale, scale: breathingScale, origin: { x: 0.5, y: 1 }, pin: shownReply ? { left: 0, bottom: 0 } : { right: 0, bottom: 0 } };
                 props.label = reply ? (shownReply ? "Hide reply" : "Show latest reply") : "Interact with Cethiah";
                 props.onPress = () => {
                     if (reply) {
                         preview = shownReply
                             ? { mode: "new", since: Date.now() }
                             : { mode: "show", id: reply.id, since: Date.now() };
+                        syncWindowBounds();
                     }
                     cancelBlink();
                     blinkTask = null;
@@ -293,12 +335,6 @@ module.exports = plugin.defineWindow((ctx) => {
                 };
                 children.push(ui.frame(props, [renderCharacterFrame(character, props.w, props.h, 1, "Cethiah")]));
             }
-            if (settings.Get().showStatus && statusLabel) {
-                children.push(ui.frame(
-                    { w: 124, h: 22, pin: { left: 0, bottom: 0 } },
-                    [ui.text(statusLabel, { ...BODY, size: 10, color: "#241d42", weight: "bold" })],
-                ));
-            }
             const paper = shownReply && balloon && Images.State(balloon).status === "loaded" ? balloon : null;
             expireAfterReading(paper ? reply : null);
             if (paper) {
@@ -306,10 +342,10 @@ module.exports = plugin.defineWindow((ctx) => {
                 const end = text.codePointAt(MAX_TEXT - 1) > 0xffff ? MAX_TEXT - 1 : MAX_TEXT;
                 const shown = text.length > MAX_TEXT ? `${text.slice(0, end)}…` : text;
                 children.push(
-                    ui.image({ image: paper, w: 252, h: 148, pin: { right: 108, bottom: 28 } }),
+                    ui.image({ image: paper, w: 224, h: 132, pin: { right: 0, top: 0 } }),
                     ui.col(
-                        { key: `reply-${reply.id}`, pin: { right: 154, bottom: 59 }, w: 176, h: 90, scrollY: true, clip: true },
-                        [ui.col({ w: "full", minH: 90, shrink: false, justify: "center" }, [ui.text(shown, BODY)])],
+                        { key: `reply-${reply.id}`, pin: { right: 32, top: 24 }, w: 158, h: 82, scrollY: true, clip: true },
+                        [ui.col({ w: "full", minH: 82, shrink: false, justify: "center" }, [ui.text(shown, BODY)])],
                     ),
                 );
             }
@@ -324,6 +360,11 @@ module.exports = plugin.defineWindow((ctx) => {
             activeCharacterFrame = frame || idleAsset;
             if (Windows.IsOpen(WINDOW_ID)) surface.Refresh();
         },
+    });
+
+    Timeline.Changed.Connect(() => {
+        syncWindowBounds();
+        if (Windows.IsOpen(WINDOW_ID)) surface.Refresh();
     });
 
     function resolveCharacterPose() {
@@ -438,7 +479,10 @@ module.exports = plugin.defineWindow((ctx) => {
         isBlinking = false;
         const changed = characterController.applyServerEvent(event);
         syncCharacterPose();
-        if (event.type === "session.idle") scheduleAutonomousIdle();
+        if (event.type === "session.idle") {
+            scheduleAutonomousIdle();
+            scheduleRoaming();
+        }
         const current = characterController.snapshot();
         if (current.activity === "idle" || current.activity === "resting") scheduleBlink(getBlinkIntervalSeconds());
         if (changed) surface.Refresh();
@@ -459,27 +503,6 @@ module.exports = plugin.defineWindow((ctx) => {
         surface.Refresh();
     });
 
-    // Expose persistent companion preferences in the native plugin settings
-    // page instead of requiring users to remember palette commands.
-    ctx.AddSetting({
-        id: "show-status",
-        title: "Show activity captions",
-        description: "Show or hide Cethiah's thinking, working, and mood captions.",
-        render: (view) => ui.settingsRow(
-            { id: "show-status", title: "Show activity captions", description: "Display short status text beneath Cethiah." },
-            ui.switch({
-                key: "cethiah-show-status",
-                label: "Show activity captions",
-                checked: !!settings.Get().showStatus,
-                onChange: view.Handler((event) => {
-                    const current = settings.Get();
-                    settings.Set({ ...current, showStatus: event.checked === true });
-                    surface.Refresh();
-                }),
-            }),
-        ),
-    });
-
     ctx.AddSetting({
         id: "reduced-motion",
         title: "Reduce motion",
@@ -498,6 +521,7 @@ module.exports = plugin.defineWindow((ctx) => {
                         cancelBlink();
                         cancelBreathing();
                         cancelAutonomousIdle();
+                        cancelRoaming();
                         blinkTask = null;
                         isBlinking = false;
                     }
@@ -506,6 +530,7 @@ module.exports = plugin.defineWindow((ctx) => {
                         scheduleBlink(1.5);
                         scheduleBreathing();
                         scheduleAutonomousIdle();
+                        scheduleRoaming();
                     }
                     surface.Refresh();
                 }),

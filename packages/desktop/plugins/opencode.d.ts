@@ -1,4 +1,4 @@
-// OpenCode plugin contract 1.22: TypeScript ambient declarations for Psychoscript JS plugins.
+// OpenCode plugin contract 1.23: TypeScript ambient declarations for Psychoscript JS plugins.
 // Generated from crates/opencode-plugin-spec/contract.json by `cargo run -p opencode-plugin-spec -- --write`. Do not edit.
 // Type-check plugins with `tsc --noEmit -p plugins/tsconfig.json`.
 
@@ -13562,6 +13562,11 @@ interface WindowsService {
     SetTitle(id: string, title: string): void;
     /** Updates whether this plugin's auxiliary window `id` stays above normal windows. */
     SetAlwaysOnTop(id: string, alwaysOnTop: boolean): void;
+    /**
+     * Moves and resizes an open auxiliary window without changing focus.
+     * @since 1.23
+     */
+    SetBounds(id: string, x: number, y: number, width: number, height: number): void;
     /** Brings this plugin's open auxiliary window `id` to the front. */
     Focus(id: string): void;
     /** Every window contributed by this plugin, with its current title, open state and focus state. */

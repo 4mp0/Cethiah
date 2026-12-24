@@ -1,4 +1,4 @@
-# OpenCode plugin API reference (contract 1.22)
+# OpenCode plugin API reference (contract 1.23)
 
 > Generated from crates/opencode-plugin-spec/contract.json by `cargo run -p opencode-plugin-spec -- --write`. Do not edit. For a walkthrough, read [Writing a plugin](writing-a-plugin.md).
 
@@ -6,7 +6,7 @@ Contents: [Versioning](#versioning) · [Modules and globals](#modules-and-global
 
 ## Versioning
 
-Contract versions are `MAJOR.MINOR`. This is contract `1.22`.
+Contract versions are `MAJOR.MINOR`. This is contract `1.23`.
 
 - A plugin names the contract it targets in plugin.toml: `contract = "1.0"`.
 - Minor versions (1.1, 1.2, …) only add: new optional properties on `ui.*` nodes and specs, new semantic tokens (each with a 1.0 fallback token), new services, methods, signals, contribution kinds and enum values. A plugin that targets 1.0 runs unchanged on every 1.x host.
@@ -739,6 +739,7 @@ Floating and auxiliary Rune windows contributed by this plugin through `ctx.AddW
 | `.IsOpen` | `(id: string) => boolean` | Whether this plugin's auxiliary window `id` is currently open. |
 | `.SetTitle` | `(id: string, title: string) => void` | Updates the title of this plugin's auxiliary window `id`. |
 | `.SetAlwaysOnTop` | `(id: string, alwaysOnTop: boolean) => void` | Updates whether this plugin's auxiliary window `id` stays above normal windows. |
+| `.SetBounds` | `(id: string, x: number, y: number, width: number, height: number) => void` | Moves and resizes an open auxiliary window without changing focus. Since 1.23. |
 | `.Focus` | `(id: string) => void` | Brings this plugin's open auxiliary window `id` to the front. |
 | `.List` | `() => WindowInfo[]` | Every window contributed by this plugin, with its current title, open state and focus state. |
 | `.Displays` | `() => DisplayInfo[]` | Returns geometry, work area, and scale factor for every connected OS display. Since 1.22. |
