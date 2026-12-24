@@ -1,0 +1,85 @@
+name: Development health report
+
+on:
+  schedule:
+    - cron: "30 0 * * 1"
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+  issues: read
+  pull-requests: read
+
+concurrency:
+  group: development-health-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  report:
+    name: Summarize repository health
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Collect development health signals
+        uses: actions/github-script@60a0d83039c74a4aee543508d2ffcb1c3799cdea # v7
+        with:
+          script: |
+            const { owner, repo } = context.repo
+            const [runs, prs, issues] = await Promise.all([
+              github.rest.actions.listWorkflowRunsForRepo({
+                owner, repo, branch: "dev", per_page: 30,
+              }),
+              github.rest.pulls.list({
+                owner, repo, state: "open", per_page: 100, sort: "updated", direction: "desc",
+              }),
+              github.rest.issues.listForRepo({
+                owner, repo, state: "open", per_page: 100,
+              }),
+            ])
+
+            const relevantRuns = runs.data.workflow_runs.filter((run) =>
+              !["Development health report", "Release notes"].includes(run.name)
+            )
+            const latest = relevantRuns[0]
+            const completed = relevantRuns.filter((run) => run.status === "completed")
+            const failures = completed.filter((run) =>
+              ["failure", "timed_out", "action_required"].includes(run.conclusion)
+            )
+            const cancelled = completed.filter((run) => run.conclusion === "cancelled")
+            const dependabot = prs.data.filter((pr) => pr.user?.login === "dependabot[bot]")
+            const stalePrs = prs.data.filter((pr) =>
+              Date.now() - new Date(pr.updated_at).getTime() > 14 * 24 * 60 * 60 * 1000
+            )
+            const openIssues = issues.data.filter((issue) => !issue.pull_request)
+            const staleIssues = openIssues.filter((issue) =>
+              Date.now() - new Date(issue.updated_at).getTime() > 30 * 24 * 60 * 60 * 1000
+            )
+
+            const lines = [
+              "# Cethiah development health",
+              "",
+              `Generated: ${new Date().toISOString()}`,
+              `Branch monitored: \`dev\``,
+              "",
+              "## Signals",
+              `- Latest relevant workflow: ${latest ? `${latest.name} — ${latest.status}/${latest.conclusion || "pending"} (${latest.html_url})` : "No workflow runs found"}`,
+              `- Recent completed runs inspected: ${completed.length}`,
+              `- Failed/timed-out/action-required runs in inspected window: ${failures.length}`,
+              `- Cancelled runs in inspected window: ${cancelled.length}`,
+              `- Open pull requests: ${prs.data.length}`,
+              `- Open Dependabot pull requests: ${dependabot.length}`,
+              `- PRs not updated for 14+ days: ${stalePrs.length}`,
+              `- Open issues: ${openIssues.length}`,
+              `- Issues not updated for 30+ days: ${staleIssues.length}`,
+              "",
+              "## Follow-up",
+              "- Review failed runs and distinguish code failures from infrastructure or cancellation.",
+              "- Review Dependabot PRs; do not merge solely because automation opened them.",
+              "- Re-check stale PRs/issues for relevance, ownership, and explicit next steps.",
+              "- CI does not replace live microphone, audio-device, compositor, or provider acceptance.",
+              "",
+              "This report is an observation, not an automatic diagnosis or merge decision.",
+            ]
+            await core.summary.addRaw(lines.join("\n")).write()
+            core.notice(`Health report generated: ${failures.length} failed runs, ${prs.data.length} open PRs, ${stalePrs.length} stale PRs.`)
