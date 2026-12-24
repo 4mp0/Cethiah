@@ -45,12 +45,45 @@ module.exports = plugin.defineWindow((ctx) => {
     let isBlinking = false;
     let blinkGeneration = 0;
     let idleGeneration = 0;
+    let breathingTask = null;
+    let breathingGeneration = 0;
+    let breathingScale = 1;
 
     function cancelBlink() {
         blinkGeneration += 1;
         if (blinkTask) task.cancel(blinkTask);
         blinkTask = null;
         isBlinking = false;
+    }
+
+    function cancelBreathing() {
+        breathingGeneration += 1;
+        if (breathingTask) task.cancel(breathingTask);
+        breathingTask = null;
+        breathingScale = 1;
+    }
+
+    function scheduleBreathing(delaySeconds = 1.6) {
+        if (breathingTask) task.cancel(breathingTask);
+        if (!Windows.IsOpen(WINDOW_ID) || settings.Get().reducedMotion === true) {
+            breathingTask = null;
+            breathingScale = 1;
+            return;
+        }
+        const generation = breathingGeneration;
+        breathingTask = task.delay(delaySeconds, () => {
+            if (generation !== breathingGeneration) return;
+            breathingTask = null;
+            if (!Windows.IsOpen(WINDOW_ID) || settings.Get().reducedMotion === true) {
+                breathingScale = 1;
+                return;
+            }
+            // A restrained visual pulse keeps the still portrait from feeling
+            // inert while we wait for reviewed multi-frame breathing artwork.
+            breathingScale = breathingScale === 1 ? 1.012 : 1;
+            surface.Refresh();
+            scheduleBreathing(1.6);
+        });
     }
 
     function cancelAutonomousIdle() {
@@ -137,6 +170,7 @@ module.exports = plugin.defineWindow((ctx) => {
         }
         pausedPose = null;
         scheduleBlink(1.2);
+        scheduleBreathing();
         // Re-arm autonomous idle when the companion becomes visible again.
         scheduleAutonomousIdle();
     }
@@ -151,6 +185,7 @@ module.exports = plugin.defineWindow((ctx) => {
         frameless: true,
         transparent: true,
         onClose: () => {
+            cancelBreathing();
             cancelAutonomousIdle();
             cancelReaction();
             cancelBlink();
@@ -195,7 +230,7 @@ module.exports = plugin.defineWindow((ctx) => {
             const shownReply = visible(reply);
             if (character) {
                 const characterScale = settings.Get().characterScale || 1;
-                const props = { w: 124 * characterScale, h: 136 * characterScale, pin: { right: 0, bottom: 0 } };
+                const props = { w: 124 * characterScale, h: 136 * characterScale, scale: breathingScale, origin: { x: 0.5, y: 1 }, pin: { right: 0, bottom: 0 } };
                 props.label = reply ? (shownReply ? "Hide reply" : "Show latest reply") : "Interact with Cethiah";
                 props.onPress = () => {
                     if (reply) {
@@ -423,6 +458,7 @@ module.exports = plugin.defineWindow((ctx) => {
                     settings.Set({ ...current, reducedMotion: enabled });
                     if (enabled) {
                         cancelBlink();
+                        cancelBreathing();
                         cancelAutonomousIdle();
                         blinkTask = null;
                         isBlinking = false;
@@ -430,6 +466,7 @@ module.exports = plugin.defineWindow((ctx) => {
                     syncCharacterPose(true);
                     if (!enabled) {
                         scheduleBlink(1.5);
+                        scheduleBreathing();
                         scheduleAutonomousIdle();
                     }
                     surface.Refresh();
