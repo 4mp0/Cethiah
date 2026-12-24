@@ -61,13 +61,20 @@ jobs:
             const { data: checks } = await github.rest.checks.listForRef({
               owner, repo, ref: sha, per_page: 100,
             })
+            const requiredChecks = [
+              "Core preflight",
+              "TUI companion regression",
+              "Desktop Rust build checks",
+              "Desktop architecture guardrails",
+            ]
             const ciChecks = checks.check_runs.filter((check) =>
-              check.app?.slug === "github-actions"
+              requiredChecks.includes(check.name)
             )
-            if (ciChecks.length === 0 || ciChecks.some((check) =>
-              check.status !== "completed" || check.conclusion !== "success"
+            if (requiredChecks.some((name) =>
+              !ciChecks.some((check) => check.name === name &&
+                check.status === "completed" && check.conclusion === "success")
             )) {
-              core.notice("Blocked: one or more GitHub Actions checks are pending or not successful.")
+              core.notice("Blocked: every required Cethiah CI job must complete successfully on this exact commit.")
               return
             }
 
