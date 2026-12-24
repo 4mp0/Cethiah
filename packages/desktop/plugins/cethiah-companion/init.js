@@ -13,7 +13,6 @@ const DEFAULT_BLINK_INTERVAL_SECONDS = 4.5;
 const BREATHING_PERIOD_SECONDS = 5.2;
 const BREATHING_TICK_SECONDS = 1 / 16;
 const BREATHING_SCALE = 0.008;
-const POSE_CROSSFADE_SECONDS = 0.18;
 const POSE_FALLBACKS = Object.freeze({ concerned: "curious", affectionate: "happy" });
 
 const BALLOON = `<svg xmlns="http://www.w3.org/2000/svg" width="504" height="296" viewBox="0 0 252 148">
@@ -54,7 +53,6 @@ module.exports = plugin.defineWindow((ctx) => {
     let breathingTask = null;
     let breathingGeneration = 0;
     let breathingScale = 1;
-    let poseTransition = null;
 
     function cancelBlink() {
         blinkGeneration += 1;
@@ -68,7 +66,6 @@ module.exports = plugin.defineWindow((ctx) => {
         if (breathingTask) task.cancel(breathingTask);
         breathingTask = null;
         breathingScale = 1;
-        poseTransition = null;
     }
 
     function scheduleBreathing() {
@@ -85,7 +82,6 @@ module.exports = plugin.defineWindow((ctx) => {
             if (!Windows.IsOpen(WINDOW_ID) || settings.Get().reducedMotion === true) {
                 breathingTask = null;
                 breathingScale = 1;
-                poseTransition = null;
                 return;
             }
             const period = BREATHING_PERIOD_SECONDS / (settings.Get().animationIntensity || 1);
@@ -243,20 +239,6 @@ module.exports = plugin.defineWindow((ctx) => {
             const character = selectedState && selectedState.status === "loaded"
                 ? selectedAsset
                 : idleState && idleState.status === "loaded" ? idleAsset : null;
-            let previousCharacter = null;
-            let characterOpacity = 1;
-            if (poseTransition && selectedState && selectedState.status === "loaded" && selectedAsset !== poseTransition.from) {
-                if (poseTransition.startedAt === null) poseTransition.startedAt = Date.now();
-                const progress = Math.min(1, (Date.now() - poseTransition.startedAt) / (POSE_CROSSFADE_SECONDS * 1000));
-                if (progress === 1) {
-                    poseTransition = null;
-                } else if (Images.State(poseTransition.from.image).status === "loaded") {
-                    previousCharacter = poseTransition.from;
-                    characterOpacity = progress;
-                } else {
-                    poseTransition = null;
-                }
-            }
             const activityLabel = {
                 idle: "",
                 listening: "I'm listening…",
@@ -309,12 +291,7 @@ module.exports = plugin.defineWindow((ctx) => {
                     });
                     surface.Refresh();
                 };
-                const images = [];
-                if (previousCharacter) {
-                images.push(renderCharacterFrame(previousCharacter, props.w, props.h, 1 - characterOpacity));
-                }
-                images.push(renderCharacterFrame(character, props.w, props.h, characterOpacity, "Cethiah"));
-                children.push(ui.frame(props, images));
+                children.push(ui.frame(props, [renderCharacterFrame(character, props.w, props.h, 1, "Cethiah")]));
             }
             if (settings.Get().showStatus && statusLabel) {
                 children.push(ui.frame(
@@ -367,23 +344,14 @@ module.exports = plugin.defineWindow((ctx) => {
     function syncCharacterPose(force = false) {
         const pose = resolveCharacterPose();
         if (!force && pose === activePose) return;
-        const changedPose = pose !== activePose;
-        const previousFrame = activeCharacterFrame || idleAsset;
         activePose = pose;
         const sequence = loadSequence(pose) || loadSequence(POSE_FALLBACKS[pose]) || idleSequence;
         if (!sequence || sequence.frames.length === 0) {
             spritePlayer.stop();
             activeCharacterFrame = idleAsset;
-            poseTransition = null;
             return;
         }
         const reducedMotion = settings.Get().reducedMotion === true;
-        const nextFrame = sequence.frames[0];
-        if (changedPose) {
-            poseTransition = Windows.IsOpen(WINDOW_ID) && !reducedMotion && previousFrame && nextFrame && previousFrame !== nextFrame
-                ? { from: previousFrame, startedAt: null }
-                : null;
-        }
         const visibleFrames = Windows.IsOpen(WINDOW_ID) && !reducedMotion ? sequence.frames : sequence.frames.slice(0, 1);
         spritePlayer.play({
             frames: visibleFrames,
