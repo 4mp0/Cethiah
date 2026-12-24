@@ -21,7 +21,6 @@ export function DialogCethiahCompanion(props: { readonly onClose: () => void }) 
       (text) => setTranscript(text),
       (reason) => {
         setError(reason.message)
-        setListening(false)
       },
       () => setListening(false),
     )
