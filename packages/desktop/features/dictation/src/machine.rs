@@ -163,11 +163,20 @@ pub(crate) enum Effect {
     Cancel(Sender<Cmd>),
 }
 
+/// Finish budget follows the active backend: local Whisper can need substantially longer than Hex.
+pub(crate) fn finish_limit(d: &Dictation) -> f64 {
+    #[cfg(target_os = "linux")]
+    if matches!(d.backend.get(), Some(Backend::Offline(_))) {
+        return crate::OFFLINE_FINISH_LIMIT;
+    }
+    FINISH_LIMIT
+}
+
 /// Whether [`Event::Tick`] at `now` would transition `d` (lets `poll` skip mutating `Tracked`).
 pub(crate) fn tick_due(d: &Dictation, now: f64, heard_empty: bool) -> bool {
     match &d.phase {
         Phase::Starting { rec, slow: false, .. } => now - rec.since >= PREPARING_AFTER,
-        Phase::Finishing { stopped, .. } => heard_empty && now + 1e-9 >= stopped + FINISH_LIMIT,
+        Phase::Finishing { stopped, .. } => heard_empty && now + 1e-9 >= stopped + finish_limit(d),
         _ => false,
     }
 }
@@ -295,7 +304,7 @@ pub(crate) fn step(d: &mut Dictation, event: Event) -> (bool, Option<Effect>) {
             d.phase = Phase::Starting { rec, slow: true, hold };
             (true, None)
         }
-        (Phase::Finishing { rec, heard, stopped, .. }, Event::Tick { now, heard_empty: true }) if now + 1e-9 >= stopped + FINISH_LIMIT => {
+        (Phase::Finishing { rec, heard, stopped, .. }, Event::Tick { now, heard_empty: true }) if now + 1e-9 >= stopped + finish_limit(d) => {
             let words = match heard {
                 // `heard` is owned here: append onto `stable`'s buffer instead of a fresh `format!`.
                 Some(Words { mut stable, tentative }) => {
