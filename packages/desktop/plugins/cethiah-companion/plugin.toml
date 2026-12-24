@@ -3,6 +3,6 @@ id = "cethiah-companion"
 name = "Cethiah Companion"
 version = "0.1.0"
 contract = "1.15"
-description = "A floating comet companion with the active session’s latest reply in a speech balloon"
+description = "A floating character companion that reacts to the active OpenCode session and shows replies"
 entry = "init.js"
 capabilities = ["windows"]

@@ -124,3 +124,14 @@ and phase exit criteria are in [docs/stabilization/README.md](docs/stabilization
 - CI coverage expanded: `script/cethiah-preflight.sh` now runs both `script/validate-companion-assets.mjs` and `script/test-companion-controller.mjs` before the existing Core checks. This turns the character identity/asset contract and deterministic mood/activity state machine into regular CI gates rather than one-off local checks.
 
 - Added a timed blink pose: while the companion window is open and Cethiah is neutral-idle or resting, a short eye-close pose is shown periodically. Blink scheduling pauses during active moods/activities and is cancelled on session changes or window close. This is the first timed animation behavior; broader multi-frame motion remains outstanding.
+
+
+## Companion Phase 2 — lifecycle and settings hardening
+
+- Fixed blink scheduling on companion open and routed-session changes. The scheduler now suspends instead of repeatedly waking while Cethiah is in an active/non-idle state; idle transitions, route changes, and the end of a click reaction re-arm it.
+- Character interaction now cancels any pending blink before applying the shy reaction, preventing a blink pose from overriding a user interaction.
+- Added native Settings › Plugins switches for activity captions and autonomous sleepy-idle behavior. Changes persist through the existing Store settings and update the open companion immediately. The existing command toggles remain available.
+- Corrected stale plugin metadata that still described the removed comet mascot.
+- Verified the plugin API contract for Images.Load/Images.State, ctx.AddSetting, ui.settingsRow, ui.switch, Windows.IsOpen, and cooperative task scheduling before using these APIs. The image service supports GIF/APNG decoding, but the currently committed character states are still separate static WebP poses; no multi-frame character animation is claimed.
+- CI at the time of this milestone: Core preflight, TUI companion regression, and desktop architecture guardrails passed on the latest companion commit. Desktop Rust build checks were still running; see the Actions run before treating the entire pipeline as green.
+- Remaining Phase 2 work: add reviewed multi-frame source artwork and runtime playback, broaden deterministic lifecycle tests, and verify the packaged plugin in the Linux desktop app. STT behavior is outside this companion change.

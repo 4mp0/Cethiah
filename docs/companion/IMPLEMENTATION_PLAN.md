@@ -106,3 +106,10 @@ Provide controls for enable/disable, autonomous behavior, animation intensity/qu
 ## Current first implementation task
 
 Create and validate the character asset manifest and asset contract first. Then implement the smallest safe vertical slice: load a Cethiah idle asset in the existing companion window, preserve the reply balloon and click behavior, and verify the desktop asset path. Do not start broad animation or personality work until that vertical slice is proven.
+
+
+## Current implementation update — 2026-12-24
+
+The current runtime integrates idle, curious, happy, annoyed, shy, sleepy, and blink still-image poses. Mood and activity remain independent. Blink scheduling is tied to the companion window and routed session lifecycle; active work suspends it. Persistent caption and autonomous-idle controls are exposed through native plugin settings.
+
+These pose changes are not a multi-frame sprite animation system. The host Images service documents GIF/APNG decoding, but no animated character asset has been approved and packaged yet. The next implementation gate is to produce consistent frame sequences at a shared canvas/anchor, validate them against the manifest, then wire playback with pause/resume and close/session cancellation. Native Linux packaging and compositor acceptance remain required before declaring the companion complete.

@@ -94,6 +94,7 @@ module.exports = plugin.defineWindow((ctx) => {
             return;
         }
         Windows.Open(WINDOW_ID);
+        scheduleBlink(1.2);
     }
 
     const surface = ctx.AddWindow({
@@ -159,6 +160,9 @@ module.exports = plugin.defineWindow((ctx) => {
                             ? { mode: "new", since: Date.now() }
                             : { mode: "show", id: reply.id, since: Date.now() };
                     }
+                    if (blinkTask) task.cancel(blinkTask);
+                    blinkTask = null;
+                    isBlinking = false;
                     characterController.set({ mood: "shy", activity: "idle" });
                     if (reactionTask) task.cancel(reactionTask);
                     const reactionRevision = characterController.snapshot().revision;
@@ -168,6 +172,7 @@ module.exports = plugin.defineWindow((ctx) => {
                         if (current.revision !== reactionRevision || current.mood !== "shy") return;
                         characterController.set({ mood: "neutral" });
                         surface.Refresh();
+                        scheduleBlink(1.5);
                     });
                     surface.Refresh();
                 };
@@ -205,11 +210,10 @@ module.exports = plugin.defineWindow((ctx) => {
             blinkTask = null;
             if (!Windows.IsOpen(WINDOW_ID)) return;
             const current = characterController.snapshot();
+            // Active work and non-idle moods suspend blinking. The next
+            // idle transition or session-route change will arm it again.
             if ((current.activity !== "idle" && current.activity !== "resting") ||
-                (current.mood !== "neutral" && current.mood !== "sleepy")) {
-                scheduleBlink(2.5);
-                return;
-            }
+                (current.mood !== "neutral" && current.mood !== "sleepy")) return;
             isBlinking = true;
             surface.Refresh();
             blinkTask = task.delay(0.16, () => {
@@ -249,7 +253,8 @@ module.exports = plugin.defineWindow((ctx) => {
                 surface.Refresh();
             });
         }
-        if (event.type === "session.idle") scheduleBlink(4.5);
+        const current = characterController.snapshot();
+        if (current.activity === "idle" || current.activity === "resting") scheduleBlink(4.5);
         if (changed) surface.Refresh();
     });
 
@@ -262,7 +267,57 @@ module.exports = plugin.defineWindow((ctx) => {
         blinkTask = null;
         isBlinking = false;
         characterController.reset();
+        if (Windows.IsOpen(WINDOW_ID)) scheduleBlink(1.5);
         surface.Refresh();
+    });
+
+    // Expose persistent companion preferences in the native plugin settings
+    // page instead of requiring users to remember palette commands.
+    ctx.AddSetting({
+        id: "show-status",
+        title: "Show activity captions",
+        description: "Show or hide Cethiah's thinking, working, and mood captions.",
+        render: () => ui.settingsRow(
+            { id: "show-status", title: "Show activity captions", description: "Display short status text beneath Cethiah." },
+            ui.switch({
+                checked: !!settings.Get().showStatus,
+                onChange: (event) => {
+                    const current = settings.Get();
+                    settings.Set({ ...current, showStatus: !!event.checked });
+                    surface.Refresh();
+                },
+            }),
+        ),
+    });
+
+    ctx.AddSetting({
+        id: "autonomous-behavior",
+        title: "Autonomous idle behavior",
+        description: "Let Cethiah become sleepy after 90 seconds of session inactivity.",
+        render: () => ui.settingsRow(
+            { id: "autonomous-behavior", title: "Autonomous idle behavior", description: "Allow a sleepy resting pose after 90 seconds without session activity." },
+            ui.switch({
+                checked: !!settings.Get().autonomousBehavior,
+                onChange: (event) => {
+                    const current = settings.Get();
+                    const enabled = !!event.checked;
+                    settings.Set({ ...current, autonomousBehavior: enabled });
+                    if (idleTask) task.cancel(idleTask);
+                    idleTask = null;
+                    surface.Refresh();
+                    if (enabled && Windows.IsOpen(WINDOW_ID) && characterController.snapshot().activity === "idle") {
+                        const idleRevision = characterController.snapshot().revision;
+                        idleTask = task.delay(90, () => {
+                            idleTask = null;
+                            const latest = characterController.snapshot();
+                            if (latest.revision !== idleRevision || latest.activity !== "idle") return;
+                            characterController.set({ mood: "sleepy", activity: "resting" });
+                            surface.Refresh();
+                        });
+                    }
+                },
+            }),
+        ),
     });
 
     ctx.AddCommand({
