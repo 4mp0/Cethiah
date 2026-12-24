@@ -129,6 +129,14 @@ merged wholesale. Relevant fixes will be reviewed and ported deliberately.
 - CI run #51494896972 passed all four jobs: Core preflight, TUI companion regression, native dictation Rust build, and desktop architecture guardrails.
 - This is code/build verification only. Real PipeWire capture, real Whisper transcription, and live desktop acceptance remain pending.
 
+### Phase 3 initial source review
+
+- Offline dictation consumes Send/Return as Stop while the Linux Offline backend is active. The offline path therefore cannot latch a send mode during capture, transcription, or delayed delivery.
+- Draft delivery is gated by the original editor target. Route changes or vanished editors cancel stale attempts; a completed transcript waits until its owning editor can accept it.
+- Escape sends cancellation to the active worker. Worker events are tagged by attempt so late output from a cancelled take cannot be delivered into a later one.
+- The transcript is inserted at the caret/selection with surrounding whitespace preserved. The offline path never calls the prompt submission path.
+- Live acceptance checklist remains pending: stop-to-draft, Enter-to-stop-without-send, Escape cancellation, existing-text/caret preservation, silent input, and editor/session changes during transcription.
+
 ### Baseline evidence
 
 - Desktop offline STT: synthetic audio, silence, cancellation, and inverted

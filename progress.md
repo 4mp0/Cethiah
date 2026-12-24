@@ -4,12 +4,12 @@ Last updated: 2026-12-24
 
 ## Stabilization milestone
 
-**Phase 0 complete — baseline documented. Phase 1 is next.** The active plan
+**Phase 3 active — transcript quality and safe delivery. Phases 1 and 2 code verification are complete; live microphone acceptance remains pending.** The active plan
 and phase exit criteria are in [docs/stabilization/README.md](docs/stabilization/README.md).
 
 - Work targets `dev`; `main` is intentionally untouched.
 - Native Linux Whisper dictation is distinct from browser Web Speech recognition.
-- Phase 2 made the native Whisper timeout recording-length-aware (30 seconds plus 1.5 seconds per audio second, capped at 120 seconds). The Linux `cargo check -p opencode-feature-dictation` passed.
+- Phase 1 browser speech lifecycle changes passed Core preflight and TUI regression (4 tests, 21 assertions). Phase 2 made the native Whisper timeout recording-length-aware (30 seconds plus 1.5 seconds per audio second, capped at 120 seconds); Linux `cargo check --locked -p opencode-feature-dictation` passed. [CI run #51494896972](https://github.com/4mp0/cethiah/actions/runs/51494896972) passed all four jobs.
 - Desktop live microphone capture, live Whisper output, and a live spoken
   assistant exchange remain unverified.
 - The separate `cethiah-repair` branch has nine commits beyond the previous
