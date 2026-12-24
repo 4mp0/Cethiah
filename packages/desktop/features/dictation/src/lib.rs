@@ -38,7 +38,7 @@ use hex_client::Cmd;
 use rune::machine::{Attempt, Seq};
 use rune::{Chord, ChordKey, ChordMod, Key, KeyEvent, PhysicalKeyCode, TextEdit, Tx, WakeKey, Waker};
 
-use machine::{Effect, Event, Notice, Phase, Rec, step};
+use machine::{Effect, Event, Notice, Phase, Rec, finish_limit, step};
 pub use view::{overlay, preview, toolbar};
 use watch::Backend;
 
@@ -56,6 +56,8 @@ const FAKE_TRANSCRIBE: f64 = 0.6;
 /// dictation in a few seconds; past this it isn't coming: the words heard so far go into the
 /// draft and the line says it didn't finish, rather than a spinner that never ends.
 pub(crate) const FINISH_LIMIT: f64 = 30.0;
+/// Offline Whisper gets a recording-length-aware budget; the machine must not cancel it early.
+pub(crate) const OFFLINE_FINISH_LIMIT: f64 = 120.0;
 /// An obscured mic may have lost its key-up. Finish it rather than recording out of sight forever.
 const COVER_LIMIT: f64 = 30.0;
 /// How long a transient dictation error without a fix action (such as "Hex heard nothing") stays
@@ -658,7 +660,7 @@ fn next_wake(d: &Dictation, now: f64) -> Option<f64> {
             if rec.is_fake() && !d.stall {
                 next = next.min(*stopped + FAKE_TRANSCRIBE);
             }
-            next.min(*stopped + FINISH_LIMIT)
+            next.min(*stopped + finish_limit(d))
         }
     };
     next.is_finite().then(|| next.max(now + 0.001))
