@@ -38,7 +38,7 @@ delete process.env.OSC7577_TOKEN
 // Profile recovery must work even if a broken config prevents service startup.
 // Never put backup paths or confirmation arguments into the normal CLI log.
 if (process.argv[2] === "profile") {
-  const { run } = await import("./profile")
+  const { run } = await import("@opencode/tui/profile")
   const result = await run(process.argv.slice(3))
   console.log(JSON.stringify(result))
   process.exit(result.ok ? 0 : 1)

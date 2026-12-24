@@ -42,7 +42,7 @@ function allowed(path: string) {
   if (path.length > 240 || !path.endsWith(".md") || !parts.every(name)) return false
   if (reserved.test(parts[parts.length - 1].slice(0, -3))) return false
   if (parts.some((part) => /^(?:con|prn|aux|nul|com\d|lpt\d)(?:\.|$)|\.$/i.test(part))) return false
-  if (parts[0] === "skills") return parts.length === 3 && parts[2] === "SKILL.md"
+  if (parts[0] === "skills") return parts.length >= 3 && path.endsWith(".md")
   return parts.length === 2 && (parts[0] === "agents" || parts[0] === "commands")
 }
 
@@ -144,9 +144,44 @@ function project(input: Record<string, unknown>, cli: boolean, strict: boolean) 
     return { type: "local", disabled: true, command: executable || launcher ? command : ["<set locally>"], environment }
   }
   const command = fields({ template: text, description: text, agent: id, model, subagent: bool })
+  const strings: Filter = (v) => {
+    if (!Array.isArray(v)) return
+    const result = v.map(text).filter((item): item is string => typeof item === "string")
+    if (strict && result.length !== v.length) invalid()
+    return result.length ? result : undefined
+  }
+  const plugins: Filter = (v) => {
+    if (!Array.isArray(v)) return
+    const result = v.flatMap((entry) => {
+      const packageName = typeof entry === "string" ? entry : record(entry) ? entry.package : undefined
+      if (
+        typeof packageName !== "string" ||
+        !/^(?:@[\w-]+\/)?[\w.-]+(?:@[\w.-]+)?$/.test(packageName) ||
+        !safe(packageName)
+      ) {
+        if (strict) invalid()
+        return []
+      }
+      if (strict && record(entry) && Object.keys(entry).some((key) => key !== "package")) invalid()
+      return [packageName]
+    })
+    if (strict && result.length !== v.length) invalid()
+    return result.length ? result : undefined
+  }
   const config = fields({
+    shell: id,
     model,
     default_agent: id,
+    update: choice("disable", "notify", "auto"),
+    share: choice("manual", "auto", "disabled"),
+    username: text,
+    timezone: text,
+    automations: bool,
+    snapshots: bool,
+    instructions: strings,
+    skills: strings,
+    plugins,
+    websearch: (v) => (v === false || v === "random" ? v : id(v)),
     permissions,
     agents: named(
       fields({
@@ -285,7 +320,7 @@ export function snapshot(root: string): { files: Record<string, string>; skipped
     }
     const parts = path.split("/")
     if (stat.isDirectory() && !configs.includes(path)) {
-      if (parts.length > 1 && (parts[0] !== "skills" || parts.length >= 3)) return
+      if (parts.length > 1 && parts[0] !== "skills") return
       for (const entry of readdirSync(file).sort()) {
         if (name(entry)) visit(`${path}/${entry}`)
       }
@@ -316,6 +351,25 @@ export function merge(path: string, current: string, incoming: string, replace: 
   const target = parse(current)
   let result = current
   function edit(keys: string[], before: unknown, after: unknown) {
+    if (
+      !replace &&
+      keys.length === 1 &&
+      ["plugins", "skills"].includes(keys[0]) &&
+      Array.isArray(before) &&
+      Array.isArray(after)
+    ) {
+      // Portable plugin references and skill paths augment local lists without discarding plugin options.
+      const present = new Set(
+        before.flatMap((entry) => {
+          const value = typeof entry === "string" ? entry : record(entry) ? entry.package : undefined
+          return typeof value === "string" ? [value] : []
+        }),
+      )
+      const merged = [...before, ...after.filter((entry) => typeof entry === "string" && !present.has(entry))]
+      if (merged.length === before.length) return
+      result = applyEdits(result, modify(result, keys, merged, { formattingOptions: { insertSpaces: true, tabSize: 2 } }))
+      return
+    }
     // A server or model is one selection, not independently mergeable fields.
     const atomic =
       (keys.at(-1) === "model" && keys.length !== 2) ||

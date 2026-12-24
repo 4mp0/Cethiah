@@ -6,6 +6,7 @@ import { useDialog, type DialogContext } from "../ui/dialog"
 import { DialogSelect, DialogSelectChoice } from "../ui/dialog-select"
 import { useToast } from "../ui/toast"
 import { DialogThemeList } from "./dialog-theme-list"
+import { DialogProfile } from "./dialog-profile"
 
 type Setting = {
   title: string
@@ -25,9 +26,25 @@ type Setting = {
   keywords?: readonly string[]
   /** Under the "new-designs" experiment, enter opens this picker instead of cycling. ←/→ still cycle. */
   open?: (dialog: DialogContext) => void
+  /** Open this setting outside the new-designs experiment. */
+  alwaysOpen?: boolean
 }
 
 export const settings: Setting[] = [
+  {
+    title: "Backup & sync",
+    category: "Cethiah",
+    path: ["cethiah", "profile"],
+    description: "Export or restore portable settings and sync them with a private GitHub repository",
+    default: "Open",
+    values: ["Open"],
+    keywords: ["backup", "restore", "agents", "mcp", "plugins", "skills", "github"],
+    alwaysOpen: true,
+    open: (dialog) =>
+      dialog.replace(() => (
+        <DialogProfile onClose={() => dialog.replace(() => <DialogConfig current="cethiah.profile" />)} />
+      )),
+  },
   {
     title: "Theme",
     category: "Appearance",
@@ -485,8 +502,8 @@ export function DialogConfig(props: { current?: string }) {
       filterThreshold={0.7}
       onMove={(option) => setSelected(option.value)}
       onSelect={(option) => {
-        const open = settings[option.value].open
-        if (newDesigns() && open) return open(dialog)
+        const setting = settings[option.value]
+        if (setting.open && (newDesigns() || setting.alwaysOpen)) return setting.open(dialog)
         void change(1, option.value)
       }}
       footerHints={newDesigns() ? [] : [{ title: "change", label: "←/→" }]}

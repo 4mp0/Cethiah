@@ -1,0 +1,26 @@
+# Cethiah settings backup and sync
+
+Open **Settings → Backup & sync** to export a local profile, import one, or push and pull it through a private GitHub repository.
+
+## First-time GitHub setup
+
+Install the GitHub CLI and sign in on each device with `gh auth login`. Create a private repository in GitHub, or run:
+
+```sh
+gh repo create <owner>/<repo> --private
+```
+
+Enter `<owner>/<repo>` or its GitHub URL in **Private GitHub repository**. Cethiah checks that the repository exists and is private before reading or writing the profile. Cethiah uses the GitHub CLI login for each transfer and does not save its token in Cethiah config, profile files, or local TUI storage.
+
+The profile is one versioned `cethiah-profile.json` file at the repository root. Uploads use the current GitHub file SHA as a concurrency check, so a changed profile must be reviewed again before it is replaced.
+
+## What is included
+
+- Safe global `opencode.json` and `cli.json` settings, including model and agent choices, UI preferences, custom agents, command definitions, plugin package references, skill search paths, and web search selection.
+- Custom agent and command Markdown files, plus skill Markdown files and references under `skills/<name>/`.
+- MCP server names and safe launch details. Imported MCP servers are disabled until you review and enable them locally.
+- Plugin package names only. Arbitrary plugin options are omitted.
+
+Provider credential stores, API keys, OAuth credentials, auth files, MCP environment values, MCP headers, and unrecognized configuration fields are excluded. Local MCP environment variables are retained by name with a `<set locally>` placeholder. Unsafe paths, symlinks, oversized files, and Markdown matching secret patterns are skipped. Review Markdown files in the preview before sharing: automated checks cannot recognize every secret embedded in prose.
+
+Local exports are created with owner-only permissions and do not overwrite an existing file. Imports show a preview, preserve local conflicts by default, disable MCP servers, and create one local rollback record outside the portable profile.

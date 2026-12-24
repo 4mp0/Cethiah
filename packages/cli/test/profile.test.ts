@@ -2,7 +2,7 @@ import { expect, test } from "bun:test"
 import { mkdtempSync, realpathSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { run } from "../src/profile"
+import { run } from "../../tui/src/profile"
 
 function profile() {
   const home = realpathSync(mkdtempSync(join(tmpdir(), "profile-")))
