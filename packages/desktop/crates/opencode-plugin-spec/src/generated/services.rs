@@ -686,6 +686,7 @@ pub static WINDOWS_SERVICE: ServiceSpec = ServiceSpec {
         MethodSpec { name: "IsOpen", yields: false, halves: &[], params: &[ParamSpec { name: "id", ty: "string", optional: false }], ret: "boolean" },
         MethodSpec { name: "SetTitle", yields: false, halves: &[], params: &[ParamSpec { name: "id", ty: "string", optional: false }, ParamSpec { name: "title", ty: "string", optional: false }], ret: "()" },
         MethodSpec { name: "SetAlwaysOnTop", yields: false, halves: &[], params: &[ParamSpec { name: "id", ty: "string", optional: false }, ParamSpec { name: "alwaysOnTop", ty: "boolean", optional: false }], ret: "()" },
+        MethodSpec { name: "SetBounds", yields: false, halves: &[], params: &[ParamSpec { name: "id", ty: "string", optional: false }, ParamSpec { name: "x", ty: "number", optional: false }, ParamSpec { name: "y", ty: "number", optional: false }, ParamSpec { name: "width", ty: "number", optional: false }, ParamSpec { name: "height", ty: "number", optional: false }], ret: "()" },
         MethodSpec { name: "Focus", yields: false, halves: &[], params: &[ParamSpec { name: "id", ty: "string", optional: false }], ret: "()" },
         MethodSpec { name: "List", yields: false, halves: &[], params: &[], ret: "{ WindowInfo }" },
         MethodSpec { name: "Displays", yields: false, halves: &[], params: &[], ret: "{ DisplayInfo }" },

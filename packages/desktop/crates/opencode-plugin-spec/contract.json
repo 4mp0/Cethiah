@@ -1,6 +1,6 @@
 {
   "$comment": "The OpenCode plugin contract: the single source of truth for TypeScript plugin declarations (plugins/opencode.d.ts), plugin.toml schema, API docs and the host's Rust decoders. Edit this file, then run `cargo run -p opencode-plugin-spec -- --write`. Type strings use the canonical contract DSL; `integer` is a whole number (JS `number`), `buffer` maps to `Uint8Array`, and `*Async` methods return `Promise<T>`.",
-  "contract": "1.22",
+  "contract": "1.23",
   "versioning": {
     "format": "MAJOR.MINOR",
     "rules": [
@@ -3407,6 +3407,7 @@
       { "name": "IsOpen", "kind": "method", "sig": "(id: string) -> boolean", "doc": "Whether this plugin's auxiliary window `id` is currently open." },
       { "name": "SetTitle", "kind": "method", "sig": "(id: string, title: string) -> ()", "doc": "Updates the title of this plugin's auxiliary window `id`." },
       { "name": "SetAlwaysOnTop", "kind": "method", "sig": "(id: string, alwaysOnTop: boolean) -> ()", "doc": "Updates whether this plugin's auxiliary window `id` stays above normal windows." },
+      { "name": "SetBounds", "kind": "method", "since": "1.23", "sig": "(id: string, x: number, y: number, width: number, height: number) -> ()", "doc": "Moves and resizes an open auxiliary window without changing focus." },
       { "name": "Focus", "kind": "method", "sig": "(id: string) -> ()", "doc": "Brings this plugin's open auxiliary window `id` to the front." },
       { "name": "List", "kind": "method", "sig": "() -> { WindowInfo }", "doc": "Every window contributed by this plugin, with its current title, open state and focus state." },
       { "name": "Displays", "kind": "method", "since": "1.22", "sig": "() -> { DisplayInfo }", "doc": "Returns geometry, work area, and scale factor for every connected OS display." },

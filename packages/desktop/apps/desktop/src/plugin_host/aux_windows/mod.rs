@@ -53,6 +53,7 @@ mod native {
         Close { id: String },
         SetTitle { id: String, title: String },
         SetAlwaysOnTop { id: String, always_on_top: bool },
+        SetBounds { id: String, x: f64, y: f64, width: f64, height: f64 },
         Focus { id: String },
         Withdraw { id: String, on_close: Option<JsFn> },
     }
@@ -170,6 +171,9 @@ mod native {
         fn set_always_on_top(&self, _ctx: &mut HostCtx<'_>, id: String, always_on_top: bool) -> JsResult<()> {
             self.ask(WindowAction::SetAlwaysOnTop { id, always_on_top })
         }
+        fn set_bounds(&self, _ctx: &mut HostCtx<'_>, id: String, x: f64, y: f64, width: f64, height: f64) -> JsResult<()> {
+            self.ask(WindowAction::SetBounds { id, x, y, width, height })
+        }
         fn focus(&self, _ctx: &mut HostCtx<'_>, id: String) -> JsResult<()> {
             self.ask(WindowAction::Focus { id })
         }
@@ -260,6 +264,14 @@ mod native {
             WindowAction::Close { id } => (id, AuxWindowEvent::RequestClose),
             WindowAction::SetTitle { id, title } => (id, AuxWindowEvent::SetTitle(title)),
             WindowAction::SetAlwaysOnTop { id, always_on_top } => (id, AuxWindowEvent::SetAlwaysOnTop(always_on_top)),
+            WindowAction::SetBounds { id, x, y, width, height } => {
+                let key = entry_key(plugin, &id);
+                with_os_handle(app, &key, |handle| {
+                    handle.set_logical_position((x, y));
+                    handle.resize_instant((width.clamp(64.0, 4096.0) as f32, height.clamp(24.0, 4096.0) as f32));
+                });
+                return;
+            }
             WindowAction::Focus { id } => (id, AuxWindowEvent::RequestFocus),
             WindowAction::Withdraw { id, on_close } => {
                 let key = (plugin.clone(), id.clone());
