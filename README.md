@@ -2,6 +2,18 @@
 
 Private derivative of [OpenCode v2.6.6](https://github.com/anomalyco/opencode/releases/tag/v2.6.6).
 Read [the downstream guide](CETHIAH.md) before developing or syncing upstream.
+
+## Cethiah stabilization
+
+**Current milestone:** Phase 0 complete — baseline documented. Phase 1 (speech
+companion lifecycle in Core/TUI) is next.
+
+The active stabilization plan, phase exit criteria, and validation evidence are
+tracked in [the stabilization README](docs/stabilization/README.md) and
+[progress.md](progress.md). Development targets `dev`; `main` remains
+untouched. Native Linux Whisper dictation and browser Web Speech recognition
+are separate systems and are validated independently.
+
 The installation links and release badges below refer to **upstream OpenCode**, not this build.
 
 <p align="center">
