@@ -21,7 +21,7 @@ base64.workspace = true
 browser-extensions = { path = "../../crates/browser-extensions" }
 browser-pane = { path = "../../crates/browser-pane" }
 getrandom = "0.4"
-jpeg-encoder = { version = "0.6", default-features = false, features = ["std"] }
+jpeg-encoder = { version = "0.7", default-features = false, features = ["std"] }
 opencode-kit = { path = "../../crates/opencode-kit" }
 opencode-platform = { path = "../../crates/opencode-platform" }
 opencode-servers = { path = "../../crates/opencode-servers" }
