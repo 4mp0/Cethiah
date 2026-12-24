@@ -47,9 +47,7 @@
       "loop": false,
       "fps": 8,
       "frames": [
-        "sprites/idle/frame-000.webp",
-        "sprites/expressions/blink.webp",
-        "sprites/idle/frame-000.webp"
+        "sprites/expressions/blink.webp"
       ],
       "required": false
     },
