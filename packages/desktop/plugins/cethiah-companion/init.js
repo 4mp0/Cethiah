@@ -43,6 +43,7 @@ module.exports = plugin.defineWindow((ctx) => {
     let blinkTask = null;
     let isBlinking = false;
     let blinkGeneration = 0;
+    let idleGeneration = 0;
 
     function cancelBlink() {
         blinkGeneration += 1;
@@ -50,6 +51,13 @@ module.exports = plugin.defineWindow((ctx) => {
         blinkTask = null;
         isBlinking = false;
     }
+
+    function cancelAutonomousIdle() {
+        idleGeneration += 1;
+        if (idleTask) task.cancel(idleTask);
+        idleTask = null;
+    }
+
     const characterController = createController();
 
     // Load the required idle state immediately. Other states are lazy-loaded
@@ -136,7 +144,7 @@ module.exports = plugin.defineWindow((ctx) => {
         frameless: true,
         transparent: true,
         onClose: () => {
-            if (idleTask) task.cancel(idleTask);
+            cancelAutonomousIdle();
             if (reactionTask) task.cancel(reactionTask);
             cancelBlink();
             idleTask = null;
@@ -300,12 +308,13 @@ module.exports = plugin.defineWindow((ctx) => {
     }
 
     function scheduleAutonomousIdle() {
-        if (idleTask) task.cancel(idleTask);
-        idleTask = null;
+        cancelAutonomousIdle();
         if (!settings.Get().autonomousBehavior || settings.Get().reducedMotion === true || !Windows.IsOpen(WINDOW_ID)) return;
+        const generation = idleGeneration;
         const idleRevision = characterController.snapshot().revision;
         if (characterController.snapshot().activity !== "idle") return;
         idleTask = task.delay(90, () => {
+            if (generation !== idleGeneration) return;
             idleTask = null;
             const current = characterController.snapshot();
             if (settings.Get().reducedMotion === true ||
@@ -329,10 +338,9 @@ module.exports = plugin.defineWindow((ctx) => {
     Server.OnEvent("session.").Connect((event) => {
         const sessionId = routedSessionId();
         if (!sessionId || !event || !event.data || event.data.sessionID !== sessionId) return;
-        if (idleTask) task.cancel(idleTask);
+        cancelAutonomousIdle();
         if (reactionTask) task.cancel(reactionTask);
         cancelBlink();
-        idleTask = null;
         reactionTask = null;
         blinkTask = null;
         isBlinking = false;
@@ -398,9 +406,8 @@ module.exports = plugin.defineWindow((ctx) => {
                     settings.Set({ ...current, reducedMotion: enabled });
                     if (enabled) {
                         cancelBlink();
-                        if (idleTask) task.cancel(idleTask);
+                        cancelAutonomousIdle();
                         blinkTask = null;
-                        idleTask = null;
                         isBlinking = false;
                     }
                     syncCharacterPose(true);
@@ -452,8 +459,7 @@ module.exports = plugin.defineWindow((ctx) => {
                     settings.Set({ ...current, autonomousBehavior: enabled });
                     if (enabled) scheduleAutonomousIdle();
                     else {
-                        if (idleTask) task.cancel(idleTask);
-                        idleTask = null;
+                        cancelAutonomousIdle();
                     }
                     surface.Refresh();
                 }),
@@ -473,8 +479,7 @@ module.exports = plugin.defineWindow((ctx) => {
             settings.Set({ ...settings.Get(), autonomousBehavior: enabled });
             if (enabled) scheduleAutonomousIdle();
             else {
-                if (idleTask) task.cancel(idleTask);
-                idleTask = null;
+                cancelAutonomousIdle();
             }
             surface.Refresh();
             return null;
