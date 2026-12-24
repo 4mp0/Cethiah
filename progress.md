@@ -2,6 +2,19 @@
 
 Last updated: 2026-12-24
 
+## Stabilization milestone
+
+**Phase 0 complete — baseline documented. Phase 1 is next.** The active plan
+and phase exit criteria are in [docs/stabilization/README.md](docs/stabilization/README.md).
+
+- Work targets `dev`; `main` is intentionally untouched.
+- Native Linux Whisper dictation is distinct from browser Web Speech recognition.
+- Desktop live microphone capture, live Whisper output, and a live spoken
+  assistant exchange remain unverified.
+- The separate `cethiah-repair` branch has nine commits beyond the previous
+  `dev` baseline. Those changes will be reviewed and ported selectively,
+  rather than merging the branch wholesale.
+
 ## Completed and verified
 
 - **Backup & Sync:** Installed native Settings page and `cethiah profile` CLI. Previewed a synthetic OpenCode folder in Settings. Verified local folder import, JSON export, rollback and re-import with the installed binary and isolated config. Six transfer tests passed. Only selected global settings, agent and command definitions and SKILL.md travel; imported MCP entries are disabled. The latest rollback record remains local.
