@@ -463,7 +463,7 @@ module.exports = plugin.defineWindow((ctx) => {
     ctx.AddSetting({
         id: "animation-intensity",
         title: "Animation intensity",
-        description: "Adjust the playback speed of multi-frame character transitions.",
+        description: "Adjust the speed of timed expressions and future sprite animations.",
         render: (view) => ui.settingsRow(
             { id: "animation-intensity", title: "Animation intensity", description: "Adjust animation speed from subtle to lively." },
             ui.slider({
