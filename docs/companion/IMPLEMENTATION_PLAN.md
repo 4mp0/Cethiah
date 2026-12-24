@@ -1,6 +1,6 @@
 # Cethiah Companion v2 — Character and Implementation Plan
 
-**Status:** Phase 0 audit complete. Phase 1 asset contract and baseline assets are implemented and CI-validated; packaged native rendering acceptance is pending. Phase 2 sprite runtime is integrated. PR #16 adds a three-frame blink transition from existing idle/blink assets and a persistent animation-intensity setting; CI and native acceptance are pending. Continuous idle/breathing motion remains outstanding because the repository has only one idle frame. Phase 3 mood/activity, autonomous behavior, reduced-motion, and persistent character-scale controls are implemented; PR #16 adds animation intensity. Phase 4 event adapters are integrated; native event acceptance is pending. Phase 5 rigging is deferred pending layered source artwork. Phase 6 final settings, optimization, and acceptance remain open.  
+**Status:** Phase 0 audit complete. Phase 1 asset contract and baseline assets are implemented and CI-validated; packaged native rendering acceptance is pending. Phase 2 sprite runtime is integrated. PR #16 uses the existing single-frame blink image as a timed closed-eye pose and adds a persistent animation-intensity setting; the latest companion CI run passed, while native acceptance is pending. Continuous idle/breathing motion remains outstanding because the repository has only one idle frame. Phase 3 mood/activity, autonomous behavior, reduced-motion, and persistent character-scale controls are implemented; PR #16 adds animation intensity. Phase 4 event adapters are integrated; native event acceptance is pending. Phase 5 rigging is deferred pending layered source artwork. Phase 6 final settings, optimization, and acceptance remain open.  
 **Target branch:** `dev`  
 **Architecture:** Integrated native desktop companion  
 **Animation approach:** Hybrid sprite animation + layered 2D rigging
@@ -162,7 +162,7 @@ Commit `b4b18ab4773e06efaeeb705a1b9278c667b4f7c2` passed all four jobs in [Actio
 
 ## Acceptance update — 2026-12-24
 
-- PR [#16](https://github.com/4mp0/cethiah/pull/16) adds a real three-frame blink transition by reusing the existing idle portrait as the open-eye frames and the existing blink expression as the closed-eye frame. Manifest FPS and frame count determine the sequence duration; the native animation-intensity setting scales both playback and completion timing.
+- PR [#16](https://github.com/4mp0/cethiah/pull/16) uses the existing single-frame blink expression as a timed closed-eye pose, then returns to idle. It does not create a three-frame blink sequence. The native animation-intensity setting scales sprite playback cadence and timed-pose duration.
 - The existing character art still does not contain multiple idle/breathing frames. Do not mark continuous idle animation complete or fabricate it by repeating identical images. New frames must be reviewed for identity consistency, alpha, canvas size, anchor, and packaged resolution.
 - Current persistent settings: captions, reduced motion, autonomous idle behavior, character scale; animation intensity is proposed in PR #16. Speech, sound, and arbitrary position controls remain deferred until supported native services and UX are verified.
 - Native packaged rendering, actual session-event reactions, session switching, close/reopen/tray lifecycle, CPU/memory measurements, and STT non-regression remain unverified. CI cannot replace these live acceptance checks.
@@ -177,7 +177,7 @@ The same PR branch also inherited the unresolved offline STT conflict block from
 
 ## Latest source correction — 2026-12-24
 
-The animation-intensity handler now reschedules the completion timer if the user changes the setting during an active blink. This keeps the closed-eye pose duration aligned with the newly selected intensity rather than allowing the previous timer to end it early. The setting description now accurately covers timed expressions and future sprite animation speed. CI runs #51530038113 and #51530165471 are pending/in progress for the latest source revisions; native packaged rendering remains unverified.
+The animation-intensity handler now reschedules the completion timer if the user changes the setting during an active blink. This keeps the closed-eye pose duration aligned with the newly selected intensity rather than allowing the previous timer to end it early. The setting description now accurately covers timed expressions and future sprite animation speed. Companion CI run #51530165471 passed all four jobs for the latest source revision; native packaged rendering remains unverified.
 
 
 ## Animation-intensity implementation update — 2026-12-24
