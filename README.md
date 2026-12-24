@@ -28,9 +28,10 @@ untouched.
 
 **Current milestone:** Phase 3 active — transcript quality and safe delivery.
 Phase 1 verification is complete. The STT watchdog merge-conflict repair is in
-[PR #15](https://github.com/4mp0/cethiah/pull/15); Core preflight, TUI regression,
-and desktop guardrails passed in CI run #51526212943, while the native Rust
-dictation build is still running. Live microphone acceptance remains pending.
+[PR #15](https://github.com/4mp0/cethiah/pull/15); the latest clean-source CI run
+#51530025224 has passed Core preflight, TUI regression, and desktop guardrails.
+Its native Rust dictation build is still running. Live microphone acceptance
+remains pending.
 See the documented memory ceiling and configurable watchdog.
 
 The active stabilization plan, phase exit criteria, and validation evidence are
@@ -41,7 +42,7 @@ are separate systems and are validated independently.
 
 ## Cethiah Companion v2
 
-**Current milestone:** Phase 3 settings refinement — manifest-driven sprite runtime, lifecycle hardening, reduced motion, and persistent character scale (0.75×–1.25×) are implemented. PR #16 adds a three-frame blink transition using existing idle/blink art and a persistent animation-intensity control; it awaits CI and native acceptance. The scale control now resizes both the sprite image node and its layout frame. CI run [#51520617702](https://github.com/4mp0/cethiah/actions/runs/51520617702) passed all four jobs, including Core preflight, TUI regression, desktop architecture guardrails, and the Rust build check. Reviewed multi-frame artwork, packaged native rendering, and live event acceptance remain outstanding. The canonical character brief, architecture, phase gates, and acceptance criteria are in [docs/companion/IMPLEMENTATION_PLAN.md](docs/companion/IMPLEMENTATION_PLAN.md). Cethiah must remain an original character visually referenced to Kaguya Shinomiya from *Kaguya-sama: Love Is War*, with a morena/tan Filipina complexion and predominantly black hair with restrained, visible blonde highlights. The character identity is a non-negotiable requirement for every asset and animation. See the [asset pipeline rules](packages/desktop/plugins/cethiah-companion/character/README.md) and [machine-readable manifest](packages/desktop/plugins/cethiah-companion/character/manifest.json). Run `node script/validate-companion-assets.mjs` to validate the manifest identity lock and every referenced asset; the committed idle frame is present; a successful run verifies the current manifest and all referenced files.
+**Current milestone:** Phase 3 settings refinement — manifest-driven sprite runtime, lifecycle hardening, reduced motion, persistent character scale (0.75×–1.25×), and animation-intensity control (0.5×–1.5×) are implemented on PR #16. The existing single-frame blink expression is used as a timed closed-eye pose; this is not a multi-frame blink animation. Latest CI run [#51530165471](https://github.com/4mp0/cethiah/actions/runs/51530165471) passed all four jobs, including the native Rust feature check. Reviewed multi-frame artwork, packaged native rendering, and live event acceptance remain outstanding. The canonical character brief, architecture, phase gates, and acceptance criteria are in [docs/companion/IMPLEMENTATION_PLAN.md](docs/companion/IMPLEMENTATION_PLAN.md). Cethiah must remain an original character visually referenced to Kaguya Shinomiya from *Kaguya-sama: Love Is War*, with a morena/tan Filipina complexion and predominantly black hair with restrained, visible blonde highlights. The character identity is a non-negotiable requirement for every asset and animation. See the [asset pipeline rules](packages/desktop/plugins/cethiah-companion/character/README.md) and [machine-readable manifest](packages/desktop/plugins/cethiah-companion/character/manifest.json). Run `node script/validate-companion-assets.mjs` to validate the manifest identity lock and every referenced asset; the committed idle frame is present; a successful run verifies the current manifest and all referenced files.
 
 The installation links and release badges below refer to **upstream OpenCode**, not this build.
 
@@ -180,4 +181,4 @@ An attempted inline Rust test module was removed because the desktop architectur
 
 ## Latest source correction — 2026-12-24
 
-The attempted inline Rust test module was removed to comply with the desktop workspace's explicit no-automated-tests rule. The latest STT and companion source revisions are being checked by CI runs #51530025224, #51530038113, and #51530165471. The companion blink timer now reschedules when intensity changes mid-blink. Native runtime acceptance remains outstanding.
+The attempted inline Rust test module was removed to comply with the desktop workspace's explicit no-automated-tests rule. The companion source revision passed all four jobs in CI run #51530165471. The latest clean STT source revision passed three jobs in #51530025224; its native Rust check remains in progress. The companion blink timer reschedules when intensity changes mid-blink. Native runtime acceptance remains outstanding.
