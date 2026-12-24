@@ -67,7 +67,7 @@ and phase exit criteria are in [docs/stabilization/README.md](docs/stabilization
 
 ## Cethiah Companion v2
 
-**Phase 1 vertical slice implemented; Phase 2 animation runtime not started.** Work is on `dev`; `main` remains untouched.
+**Phase 1 vertical slice implemented; Phase 2 animation runtime not started.** Work is on `dev`; `main` remains untouched. The CI run for `d253f19` has passed Core preflight, desktop architecture guardrails, and TUI companion regression; the desktop Rust build job is still running at this update.
 
 - Added [the implementation plan](docs/companion/IMPLEMENTATION_PLAN.md), including the mandatory visual identity: original Cethiah referenced to Kaguya Shinomiya from *Kaguya-sama: Love Is War*, morena/tan Filipina complexion, predominantly black hair with visible restrained blonde highlights, and consistent identity across all animation frames.
 - Added `packages/desktop/plugins/cethiah-companion/character/manifest.json` defining the hybrid sprite/optional-rig contract and initial animation states.
@@ -79,3 +79,6 @@ and phase exit criteria are in [docs/stabilization/README.md](docs/stabilization
 - Validation: WebP dimensions and alpha channel verified locally. Manifest validator is expected to pass with the committed idle frame, but a full local repository checkout and execution against GitHub's exact tree have not yet been performed. No desktop build or live native rendering claimed.
 - Next: run the manifest validator against the exact checkout, verify desktop plugin packaging and live rendering, then implement sprite state selection/playback and the mood/activity controller. Tool/session event integration follows only after renderer stability.
 
+
+- API audit confirmed the plugin contract exposes `Timeline.Changed`, `Server.OnEvent`, `Sessions.RoutedChanged`, `Store.Value`/`SessionValue`, `Windows.Changed`, `Images.State`/`Release`, and cooperative `task.delay` scheduling. These are supported primitives for the upcoming runtime and adapters; concrete server event names/payloads still need source-level verification before wiring tool reactions.
+- Corrected the root README validator note: the required idle artwork is now committed, so the validator should no longer be described as intentionally failing.
