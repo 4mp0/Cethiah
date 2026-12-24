@@ -137,3 +137,12 @@ and phase exit criteria are in [docs/stabilization/README.md](docs/stabilization
 - Remaining Phase 2 work: add reviewed multi-frame source artwork and runtime playback, broaden deterministic lifecycle tests, and verify the packaged plugin in the Linux desktop app. STT behavior is outside this companion change.
 
 - Follow-up hardening: mood-only character clicks no longer force the controller activity to idle. Persisted settings are normalized when upgrading from older stored settings, and both the native settings switch and palette command now share the same autonomous-idle scheduling behavior. Manifest fallback policy is explicitly validated as omit-character to prevent mascot substitution.
+
+
+## Companion Phase 2 — manifest-driven sprite playback
+
+- Added a pure sprite player with deterministic frame timing, looping and one-shot sequences, interruption, pause/resume, reset, and disposal. It accepts scheduler functions so timing and cancellation can be regression-tested without desktop mocks.
+- Integrated the player with the character manifest. The idle asset loads first; other pose sequences are lazy-loaded and cached on first use. Pose selection continues to derive from the independent mood/activity controller, with optional states falling back to the required idle portrait.
+- Frame playback is paused while the companion window is closed and restarted on open. New session events, route changes, click reactions, and autonomous state transitions interrupt the previous pose sequence.
+- Added the sprite-player regression test to the automated preflight. Corrected the mood-only controller regression assertion to check activity preservation while the controller is actually in the working state.
+- Important limitation: all currently committed character pose assets are single-frame WebP images. The playback engine is ready for multi-frame manifest entries, but visible breathing/continuous motion still requires reviewed multi-frame artwork. Native desktop rendering remains unverified.

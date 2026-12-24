@@ -10,6 +10,7 @@ fi
 # Companion identity/assets and pure state-machine regression checks.
 bun script/validate-companion-assets.mjs
 bun script/test-companion-controller.mjs
+bun script/test-companion-sprite-player.mjs
 
 git diff --check
 for file in install.sh install script/install-voice.sh script/build-cethiah.sh; do

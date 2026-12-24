@@ -3,6 +3,8 @@
 const plugin = require("@opencode/plugin");
 const ui = require("@opencode/ui");
 const { createController } = require("./character/controller.js");
+const { createSpritePlayer } = require("./character/sprite-player.js");
+const characterManifest = require("./character/manifest.json");
 
 const WINDOW_ID = "companion";
 const MAX_TEXT = 700;
@@ -42,18 +44,26 @@ module.exports = plugin.defineWindow((ctx) => {
     let isBlinking = false;
     const characterController = createController();
 
-    // The required idle frame and expression poses are packaged beside the
-    // manifest. A failed expression falls back to the idle portrait; if idle
-    // also fails, the character is omitted rather than replaced by another mascot.
-    const characterAssets = {
-        idle: Images.Load("character/sprites/idle/frame-000.webp"),
-        curious: Images.Load("character/sprites/expressions/curious.webp"),
-        happy: Images.Load("character/sprites/expressions/happy.webp"),
-        annoyed: Images.Load("character/sprites/expressions/annoyed.webp"),
-        shy: Images.Load("character/sprites/expressions/shy.webp"),
-        sleepy: Images.Load("character/sprites/expressions/sleepy.webp"),
-        blink: Images.Load("character/sprites/expressions/blink.webp"),
-    };
+    // Load the required idle state immediately. Other states are lazy-loaded
+    // from the manifest when first selected, and each image handle is reused.
+    const sequenceCache = Object.create(null);
+    function loadSequence(name) {
+        const spec = characterManifest.states && characterManifest.states[name];
+        if (!spec || !Array.isArray(spec.frames) || spec.frames.length === 0) return null;
+        if (!sequenceCache[name]) {
+            sequenceCache[name] = {
+                frames: spec.frames.map((frame) => Images.Load("character/" + frame)),
+                fps: spec.fps,
+                loop: spec.loop !== false,
+            };
+        }
+        return sequenceCache[name];
+    }
+    const idleSequence = loadSequence("idle");
+    const idleAsset = idleSequence && idleSequence.frames[0] ? idleSequence.frames[0] : null;
+    let activeCharacterFrame = idleAsset;
+    let activePose = null;
+    let spritePlayer = null;
     const balloon = Images.FromSvg(BALLOON);
 
 
@@ -96,6 +106,7 @@ module.exports = plugin.defineWindow((ctx) => {
             return;
         }
         Windows.Open(WINDOW_ID);
+        syncCharacterPose(true);
         scheduleBlink(1.2);
     }
 
@@ -116,22 +127,21 @@ module.exports = plugin.defineWindow((ctx) => {
             reactionTask = null;
             blinkTask = null;
             isBlinking = false;
+            if (spritePlayer) spritePlayer.pause();
             expireAfterReading(null);
             preview = { mode: "new", since: Date.now() };
         },
         render: () => {
             const children = [];
             const characterState = characterController.snapshot();
-            const selectedPose = isBlinking ? "blink"
-                : characterState.activity === "celebrating" ? "happy"
-                : characterState.activity === "resting" ? "sleepy"
-                : characterState.mood;
-            const selectedAsset = characterAssets[selectedPose] || characterAssets.idle;
-            const selectedState = Images.State(selectedAsset);
-            const idleState = selectedAsset === characterAssets.idle ? selectedState : Images.State(characterAssets.idle);
-            const character = selectedState.status === "loaded"
+            const selectedAsset = activeCharacterFrame || idleAsset;
+            const selectedState = selectedAsset ? Images.State(selectedAsset) : null;
+            const idleState = idleAsset
+                ? (selectedAsset === idleAsset ? selectedState : Images.State(idleAsset))
+                : null;
+            const character = selectedState && selectedState.status === "loaded"
                 ? selectedAsset
-                : idleState.status === "loaded" ? characterAssets.idle : null;
+                : idleState && idleState.status === "loaded" ? idleAsset : null;
             const activityLabel = {
                 idle: "",
                 listening: "I'm listening…",
@@ -166,6 +176,7 @@ module.exports = plugin.defineWindow((ctx) => {
                     blinkTask = null;
                     isBlinking = false;
                     characterController.set({ mood: "shy" });
+                    syncCharacterPose();
                     if (reactionTask) task.cancel(reactionTask);
                     const reactionRevision = characterController.snapshot().revision;
                     reactionTask = task.delay(1.8, () => {
@@ -173,6 +184,7 @@ module.exports = plugin.defineWindow((ctx) => {
                         const current = characterController.snapshot();
                         if (current.revision !== reactionRevision || current.mood !== "shy") return;
                         characterController.set({ mood: "neutral" });
+                        syncCharacterPose();
                         surface.Refresh();
                         scheduleBlink(1.5);
                         scheduleAutonomousIdle();
@@ -205,6 +217,42 @@ module.exports = plugin.defineWindow((ctx) => {
         },
     });
 
+    spritePlayer = createSpritePlayer({
+        schedule: (seconds, callback) => task.delay(seconds, callback),
+        cancel: (handle) => task.cancel(handle),
+        onFrame: (frame) => {
+            activeCharacterFrame = frame || idleAsset;
+            if (Windows.IsOpen(WINDOW_ID)) surface.Refresh();
+        },
+    });
+
+    function resolveCharacterPose() {
+        const current = characterController.snapshot();
+        return isBlinking ? "blink"
+            : current.activity === "celebrating" ? "happy"
+            : current.activity === "resting" ? "sleepy"
+            : current.mood;
+    }
+
+    function syncCharacterPose(force = false) {
+        const pose = resolveCharacterPose();
+        if (!force && pose === activePose) return;
+        activePose = pose;
+        const sequence = loadSequence(pose) || idleSequence;
+        if (!sequence || sequence.frames.length === 0) {
+            activeCharacterFrame = null;
+            return;
+        }
+        const visibleFrames = Windows.IsOpen(WINDOW_ID) ? sequence.frames : sequence.frames.slice(0, 1);
+        spritePlayer.play({
+            frames: visibleFrames,
+            fps: sequence.fps,
+            loop: Windows.IsOpen(WINDOW_ID) && sequence.loop,
+        });
+    }
+
+    syncCharacterPose(true);
+
     function scheduleBlink(delaySeconds = 4.5) {
         if (blinkTask) task.cancel(blinkTask);
         blinkTask = null;
@@ -218,10 +266,12 @@ module.exports = plugin.defineWindow((ctx) => {
             if ((current.activity !== "idle" && current.activity !== "resting") ||
                 (current.mood !== "neutral" && current.mood !== "sleepy")) return;
             isBlinking = true;
+            syncCharacterPose();
             surface.Refresh();
             blinkTask = task.delay(0.16, () => {
                 blinkTask = null;
                 isBlinking = false;
+                syncCharacterPose();
                 surface.Refresh();
                 scheduleBlink(4.5);
             });
@@ -239,6 +289,7 @@ module.exports = plugin.defineWindow((ctx) => {
             const current = characterController.snapshot();
             if (current.revision !== idleRevision || current.activity !== "idle") return;
             characterController.set({ mood: "sleepy", activity: "resting" });
+            syncCharacterPose();
             surface.Refresh();
         });
     }
@@ -261,6 +312,7 @@ module.exports = plugin.defineWindow((ctx) => {
         blinkTask = null;
         isBlinking = false;
         const changed = characterController.applyServerEvent(event);
+        syncCharacterPose();
         if (event.type === "session.idle") scheduleAutonomousIdle();
         const current = characterController.snapshot();
         if (current.activity === "idle" || current.activity === "resting") scheduleBlink(4.5);
@@ -276,6 +328,7 @@ module.exports = plugin.defineWindow((ctx) => {
         blinkTask = null;
         isBlinking = false;
         characterController.reset();
+        syncCharacterPose();
         if (Windows.IsOpen(WINDOW_ID)) scheduleBlink(1.5);
         surface.Refresh();
     });

@@ -1,0 +1,102 @@
+"use strict";
+
+function createSpritePlayer({ schedule, cancel, onFrame }) {
+    if (typeof schedule !== "function" || typeof cancel !== "function" || typeof onFrame !== "function") {
+        throw new TypeError("createSpritePlayer requires schedule, cancel, and onFrame functions");
+    }
+
+    let frames = [];
+    let fps = 1;
+    let loop = true;
+    let index = 0;
+    let handle = null;
+    let generation = 0;
+    let playing = false;
+    let disposed = false;
+
+    function snapshot() {
+        return { frame: frames[index] ?? null, index, frameCount: frames.length, fps, loop, playing };
+    }
+
+    function cancelPending() {
+        if (handle !== null) cancel(handle);
+        handle = null;
+    }
+
+    function stop() {
+        generation += 1;
+        cancelPending();
+        playing = false;
+    }
+
+    function scheduleNext(token) {
+        handle = schedule(1 / fps, () => {
+            handle = null;
+            if (disposed || token !== generation || !playing) return;
+            if (index + 1 < frames.length) index += 1;
+            else if (loop) index = 0;
+            else {
+                playing = false;
+                return;
+            }
+            onFrame(frames[index], index);
+            scheduleNext(token);
+        });
+    }
+
+    function play(sequence = {}) {
+        stop();
+        disposed = false;
+        frames = Array.isArray(sequence.frames)
+            ? sequence.frames.filter((frame) => frame !== null && frame !== undefined)
+            : [];
+        fps = Number.isFinite(sequence.fps) && sequence.fps > 0 ? sequence.fps : 1;
+        loop = sequence.loop !== false;
+        index = 0;
+        onFrame(frames[0] ?? null, 0);
+        if (frames.length > 1) {
+            playing = true;
+            scheduleNext(generation);
+        }
+        return snapshot();
+    }
+
+    function pause() {
+        if (!playing) return snapshot();
+        generation += 1;
+        cancelPending();
+        playing = false;
+        return snapshot();
+    }
+
+    function resume() {
+        if (disposed || playing || frames.length < 2) return snapshot();
+        playing = true;
+        scheduleNext(generation);
+        return snapshot();
+    }
+
+    function reset() {
+        if (frames.length === 0) return snapshot();
+        index = 0;
+        onFrame(frames[0], 0);
+        if (playing) {
+            generation += 1;
+            cancelPending();
+            scheduleNext(generation);
+        }
+        return snapshot();
+    }
+
+    function dispose() {
+        stop();
+        frames = [];
+        disposed = true;
+        onFrame(null, 0);
+        return snapshot();
+    }
+
+    return Object.freeze({ play, pause, resume, reset, stop, dispose, snapshot });
+}
+
+module.exports = { createSpritePlayer };

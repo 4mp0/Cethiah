@@ -1,6 +1,6 @@
 # Cethiah Companion v2 — Character and Implementation Plan
 
-**Status:** Phase 0 complete; Phase 1 in progress  
+**Status:** Phase 0 audit complete; Phase 1 asset contract and baseline assets implemented (native asset acceptance pending); Phase 2 sprite playback and Phase 3 personality are in progress. Phase 4 event integration is partially implemented; rigging and final acceptance are not started.  
 **Target branch:** `dev`  
 **Architecture:** Integrated native desktop companion  
 **Animation approach:** Hybrid sprite animation + layered 2D rigging
@@ -57,7 +57,7 @@ Use only supported plugin services/events discovered in the current contract. No
 
 ## Settings and performance
 
-Provide controls for enable/disable, autonomous behavior, animation intensity/quality, character scale/position, reaction sounds (off by default), speech (off by default), speech balloon, reduced motion, and preview. Lazy-load assets, reuse image handles, release unused assets, avoid unnecessary redraws, and stop animation work while hidden. Missing/corrupt assets must fall back safely to a static character/placeholder without crashing the desktop.
+Provide controls for enable/disable, autonomous behavior, animation intensity/quality, character scale/position, reaction sounds (off by default), speech (off by default), speech balloon, reduced motion, and preview. Lazy-load assets, reuse image handles, release unused assets, avoid unnecessary redraws, and stop animation work while hidden. Missing optional states fall back to the required idle portrait. If the required idle asset is missing or corrupt, omit the character rather than substituting an unrelated mascot.
 
 ## Phases and exit criteria
 
@@ -67,22 +67,29 @@ Provide controls for enable/disable, autonomous behavior, animation intensity/qu
 - **Exit:** this plan exists on `dev`; `main` remains untouched.
 
 ### Phase 1 — Character asset contract and pipeline
-- Define machine-readable character/animation manifest and asset naming/validation rules.
-- Lock visual specification to the non-negotiable character brief above.
-- Verify asset resolution/packaging and supported image formats before adding bulk artwork.
-- Produce and validate a small baseline set before expanding to all states.
-- **Exit:** manifest validates; representative transparent idle/expression assets load in the real plugin; visual identity is consistent.
+- [x] Define machine-readable character/animation manifest and asset naming/validation rules.
+- [x] Lock visual specification to the non-negotiable character brief above.
+- [x] Verify asset resolution and supported image formats from the plugin contract.
+- [x] Produce and validate a small baseline set before expanding to all states.
+- [ ] Verify asset resolution and visual identity in the packaged native desktop app.
+- **Exit:** manifest and assets validate in CI; native packaged rendering acceptance remains pending.
 
 ### Phase 2 — Sprite animation runtime
-- Implement manifest loader, sprite player, animation state machine, priorities, interruption, fallback, and hidden-window suspension.
-- **Exit:** idle and expression transitions work deterministically with no stuck state or excessive redraw.
+- [x] Implement a manifest-driven lazy image loader and reusable sprite player with looping, one-shot playback, interruption, pause/resume, and disposal.
+- [x] Integrate frame playback with mood/activity pose selection and suspend playback while the companion window is closed.
+- [ ] Add reviewed multi-frame character artwork for idle, breathing, and expression transitions; current shipped states are still single-frame.
+- [ ] Validate animation cadence and rendering cost in the native Linux app.
+- **Exit:** multi-frame idle and expression transitions work deterministically with no stuck state or excessive redraw.
 
 ### Phase 3 — Personality engine
-- Implement independent mood/activity, deterministic reactions, autonomous idle behavior, and settings.
+- [x] Implement independent mood/activity, deterministic session reactions, interruptible click reactions, and configurable autonomous idle behavior.
+- [x] Expose persistent caption and autonomous-idle settings.
+- [ ] Add reduced-motion and animation-intensity controls; finish enable/disable, scale/position, speech, sound, and preview controls only where supported and justified.
 - **Exit:** behavior is interruptible, configurable, testable, and does not spam reactions.
 
 ### Phase 4 — OpenCode event integration
-- Connect supported session/tool/turn events; deduplicate events; preserve active-session privacy and speech balloon behavior.
+- [x] Connect verified session execution, step, text, tool, and idle events; deduplicate event IDs and filter by the routed session.
+- [ ] Verify all reactions in the native desktop app, including session switching, failures, and stale reply prevention.
 - **Exit:** correct reactions occur for real app events, including session switching and failures.
 
 ### Phase 5 — Rigging experiment
@@ -113,3 +120,8 @@ Create and validate the character asset manifest and asset contract first. Then 
 The current runtime integrates idle, curious, happy, annoyed, shy, sleepy, and blink still-image poses. Mood and activity remain independent. Blink scheduling is tied to the companion window and routed session lifecycle; active work suspends it. Persistent caption and autonomous-idle controls are exposed through native plugin settings.
 
 These pose changes are not a multi-frame sprite animation system. The host Images service documents GIF/APNG decoding, but no animated character asset has been approved and packaged yet. The next implementation gate is to produce consistent frame sequences at a shared canvas/anchor, validate them against the manifest, then wire playback with pause/resume and close/session cancellation. Native Linux packaging and compositor acceptance remain required before declaring the companion complete.
+
+
+## Current implementation update — 2026-12-24 (sprite playback)
+
+A manifest-driven lazy image loader and pure sprite player are now integrated. The player supports looping and one-shot sequences, frame timing from the manifest, interruption when a new pose takes priority, pause/resume when the companion window closes or opens, and disposal. The current packaged states still contain single-frame WebP assets, so this is a functioning playback engine awaiting multi-frame artwork—not a claim that breathing or continuous character motion is already visible.
