@@ -37,7 +37,7 @@ module.exports = plugin.defineWindow((ctx) => {
     const Store = ctx.GetService("Store");
     const settings = Store.Value("companion.settings", { showStatus: true, autonomousBehavior: true, reducedMotion: false });
     const storedSettings = settings.Get() || {};
-    settings.Set({ ...storedSettings, showStatus: storedSettings.showStatus !== false, autonomousBehavior: storedSettings.autonomousBehavior !== false, reducedMotion: storedSettings.reducedMotion === true });
+    settings.Set({ ...storedSettings, showStatus: storedSettings.showStatus !== false, autonomousBehavior: storedSettings.autonomousBehavior !== false, reducedMotion: storedSettings.reducedMotion === true, characterScale: Number.isFinite(storedSettings.characterScale) ? Math.max(0.75, Math.min(1.25, storedSettings.characterScale)) : 1 });
     let idleTask = null;
     let reactionTask = null;
     let blinkTask = null;
@@ -181,7 +181,8 @@ module.exports = plugin.defineWindow((ctx) => {
             const reply = latestReply();
             const shownReply = visible(reply);
             if (character) {
-                const props = { w: 124, h: 136, pin: { right: 0, bottom: 0 } };
+                const characterScale = settings.Get().characterScale || 1;
+                const props = { w: 124 * characterScale, h: 136 * characterScale, pin: { right: 0, bottom: 0 } };
                 props.label = reply ? (shownReply ? "Hide reply" : "Show latest reply") : "Interact with Cethiah";
                 props.onPress = () => {
                     if (reply) {
@@ -407,6 +408,28 @@ module.exports = plugin.defineWindow((ctx) => {
                         scheduleBlink(1.5);
                         scheduleAutonomousIdle();
                     }
+                    surface.Refresh();
+                }),
+            }),
+        ),
+    });
+
+    ctx.AddSetting({
+        id: "character-scale",
+        title: "Character size",
+        description: "Adjust Cethiah's on-screen size without changing the companion window.",
+        render: (view) => ui.settingsRow(
+            { id: "character-scale", title: "Character size", description: "Scale the character from 75% to 125%." },
+            ui.slider({
+                value: settings.Get().characterScale || 1,
+                min: 0.75,
+                max: 1.25,
+                step: 0.05,
+                showValue: true,
+                onChange: view.Handler((event) => {
+                    if (!event || !Number.isFinite(event.numberValue)) return;
+                    const characterScale = Math.round(Math.max(0.75, Math.min(1.25, event.numberValue)) * 20) / 20;
+                    settings.Set({ ...settings.Get(), characterScale });
                     surface.Refresh();
                 }),
             }),
