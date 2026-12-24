@@ -82,7 +82,7 @@ export const info = Skill.Info.make({
     "",
     "## When something fails",
     "",
-    "- `[browser.not_attached]`: no desktop app is attached to this session, or it is still connecting, so the browser is unavailable and no action ran. `tabs.list` does not fail then: it returns no tabs and says the same. Tell the user and continue without the browser until they open the session in the desktop app; retry only once `tabs.list` returns without that message.",
+    "- `[browser.not_attached]`: no desktop app is attached to this session, or it is still connecting, so the browser is unavailable and no action ran. `tabs.list` returns no tabs and says the same when the tool is available. If the browser namespace is missing, don't call an unknown browser tool. Use the regular `websearch` tool for an informational lookup when available; for page interaction, tell the user the browser isn't attached and retry only after `tabs.list` returns without this message.",
     "- `[browser.disconnected]`: the desktop app disconnected before or while the action ran. Call `tabs.list` to check whether it has reconnected, and inspect the tab before you repeat an action that may already have run.",
     "- `[browser.tab_unavailable]`: the error lists the session's open tab IDs; use one of them, or open a tab.",
     "- After a timeout, cancellation or disconnect, the action may already have run. Inspect the tab with `tabs.list` and `snapshot` before you repeat a click, submission, upload or evaluation.",

@@ -34,6 +34,7 @@ test("model-written aliases decode to canonical desktop actions; conflicting cho
 
 test("built-in browser skill uses a virtual skill:// URI", () => {
   expect(String(BrowserSkill.info.path)).toBe("skill://browser/SKILL.md")
+  expect(BrowserSkill.info.content).toContain("Use the regular `websearch` tool")
 })
 
 test("URL normalization refuses extension pages, which would run with the extension's privileges", () => {

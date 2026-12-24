@@ -20,7 +20,7 @@ const httpErrors = new Map([
 const hostedPaymentRequired =
   "OpenCode Web Search requires payment (HTTP 402). Check workspace credits in Console → Settings → Billing or choose another websearch.provider."
 
-export const description = `Search the web using the user's selected search integration. Use this for current information beyond knowledge cutoff.
+export const description = `Search the web using the user's selected search integration. Use this for current information beyond knowledge cutoff, including when interactive browser tools are unavailable. This returns search results without opening a browser tab.
 
 The current year is ${new Date().getFullYear()}. Use this year when searching for recent information or current events.`
 
