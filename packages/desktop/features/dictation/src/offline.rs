@@ -175,6 +175,7 @@ fn capture(
         pcm.copy_within(start..start + 2, index * 2);
     }
     wav.truncate(HEADER + samples * 2);
+    suppress_noise(&mut wav[HEADER..]);
     // Tiny English can hallucinate a word even for a completely silent stream.
     if !wav[HEADER..]
         .chunks_exact(2)
@@ -193,6 +194,76 @@ fn capture(
     wav[32..40].copy_from_slice(b"\x02\0\x10\0data");
     wav[40..44].copy_from_slice(&size.to_le_bytes());
     Ok(wav)
+}
+
+// High-pass rumble removal plus a soft downward expander. The noise floor comes from the
+// quieter frames of this take, so nothing is trained or persisted. It only reduces
+// stationary background sound between words; it does not claim to isolate overlapping voices.
+fn suppress_noise(pcm: &mut [u8]) {
+    let mut samples = pcm
+        .chunks_exact(2)
+        .map(|pair| f32::from(i16::from_le_bytes([pair[0], pair[1]])) / 32768.0)
+        .collect::<Vec<_>>();
+    if samples.is_empty() {
+        return;
+    }
+    // 100 Hz one-pole high-pass removes DC, desk thumps and mains rumble.
+    let dt = 1.0 / SAMPLE_RATE as f32;
+    let rc = 1.0 / (2.0 * std::f32::consts::PI * 100.0);
+    let alpha = rc / (rc + dt);
+    let mut previous_input = samples[0];
+    let mut previous_output = 0.0;
+    for sample in &mut samples {
+        let input = *sample;
+        previous_output = alpha * (previous_output + input - previous_input);
+        previous_input = input;
+        *sample = previous_output;
+    }
+    // Frame energy estimates a conservative background level (15th percentile).
+    let frame = (SAMPLE_RATE / 100) as usize; // 10 ms
+    let mut levels = samples
+        .chunks(frame)
+        .filter(|chunk| chunk.len() == frame)
+        .map(|chunk| (chunk.iter().map(|x| x * x).sum::<f32>() / frame as f32).sqrt())
+        .collect::<Vec<_>>();
+    if levels.is_empty() {
+        return;
+    }
+    levels.sort_by(f32::total_cmp);
+    let floor = levels[levels.len() / 7];
+    // Never gate above a quiet-speech floor, even for a clip with no real pauses.
+    let threshold = (floor * 2.2).max(0.0015).min(0.015);
+    // Per-sample gain smoothing: quick open, slow close, never below -26 dB.
+    let attack = 1.0 - (-1.0 / (SAMPLE_RATE as f32 * 0.004)).exp();
+    let release = 1.0 - (-1.0 / (SAMPLE_RATE as f32 * 0.12)).exp();
+    let hold_frames = 12;
+    let mut gain = 1.0f32;
+    let mut quiet_frames = 0usize;
+    for chunk in samples.chunks_mut(frame) {
+        let rms = (chunk.iter().map(|x| x * x).sum::<f32>() / chunk.len() as f32).sqrt();
+        let target = if rms >= threshold {
+            quiet_frames = 0;
+            1.0
+        } else {
+            quiet_frames += 1;
+            if quiet_frames > hold_frames {
+                (rms / threshold).clamp(0.05, 1.0)
+            } else {
+                1.0
+            }
+        };
+        for sample in chunk.iter_mut() {
+            let step = if target > gain { attack } else { release };
+            gain += (target - gain) * step;
+            let value = (*sample * gain).clamp(-1.0, 1.0);
+            *sample = value;
+        }
+    }
+    for (sample, pair) in samples.iter().zip(pcm.chunks_exact_mut(2)) {
+        pair.copy_from_slice(
+            &((sample * 32768.0).round().clamp(-32768.0, 32767.0) as i16).to_le_bytes(),
+        );
+    }
 }
 
 fn check_limit(start: Instant, bytes: usize) -> Result<(), Failure> {
@@ -239,6 +310,7 @@ fn transcribe(config: &Config, cmds: &Receiver<Cmd>, wav: Vec<u8>) -> Result<Str
         &context.to_string(),
         "-nt",
         "-np",
+        "-sns",
         "-otxt",
         "-of",
         "-",
@@ -267,14 +339,47 @@ fn transcribe(config: &Config, cmds: &Receiver<Cmd>, wav: Vec<u8>) -> Result<Str
             if !status.success() {
                 return Err(WHISPER);
             }
-            let words = std::str::from_utf8(&text).map_err(|_| WHISPER)?.trim();
+            let words = clean_transcript(std::str::from_utf8(&text).map_err(|_| WHISPER)?);
             if words.is_empty() {
                 return Err(Failure::Message("No speech detected. Try again."));
             }
-            return Ok(words.to_owned());
+            return Ok(words);
         }
         check(POLL)?;
     }
+}
+
+// Whisper writes sound events in brackets, parentheses, braces or asterisks. Those are
+// descriptions of audio, not speech, so do not put them in the user's draft.
+fn clean_transcript(text: &str) -> String {
+    let chars = text.chars().collect::<Vec<_>>();
+    let mut spoken = String::with_capacity(text.len());
+    let mut i = 0;
+    while i < chars.len() {
+        let ch = chars[i];
+        let close = match ch {
+            '(' => Some(')'),
+            '[' => Some(']'),
+            '{' => Some('}'),
+            '*' => Some('*'),
+            _ => None,
+        };
+        // Only remove complete annotation pairs: an unmatched opener may be real dictation.
+        if let Some(close) = close
+            && let Some(end) = chars[i + 1..].iter().position(|&c| c == close)
+        {
+            spoken.push(' ');
+            i += end + 2;
+            continue;
+        }
+        if matches!(ch, '♪' | '♫' | '♬' | '🔊' | '🎵') {
+            spoken.push(' ');
+        } else {
+            spoken.push(ch);
+        }
+        i += 1;
+    }
+    spoken.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 struct Process {
