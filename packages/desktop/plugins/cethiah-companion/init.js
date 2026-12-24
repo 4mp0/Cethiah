@@ -37,7 +37,7 @@ module.exports = plugin.defineWindow((ctx) => {
     const Store = ctx.GetService("Store");
     const settings = Store.Value("companion.settings", { showStatus: true, autonomousBehavior: true, reducedMotion: false });
     const storedSettings = settings.Get() || {};
-    settings.Set({ ...storedSettings, showStatus: storedSettings.showStatus !== false, autonomousBehavior: storedSettings.autonomousBehavior !== false, reducedMotion: storedSettings.reducedMotion === true, characterScale: Number.isFinite(storedSettings.characterScale) ? Math.max(0.75, Math.min(1.25, storedSettings.characterScale)) : 1 });
+    settings.Set({ ...storedSettings, showStatus: storedSettings.showStatus !== false, autonomousBehavior: storedSettings.autonomousBehavior !== false, reducedMotion: storedSettings.reducedMotion === true, characterScale: Number.isFinite(storedSettings.characterScale) ? Math.max(0.75, Math.min(1.25, storedSettings.characterScale)) : 1, animationIntensity: Number.isFinite(storedSettings.animationIntensity) ? Math.max(0.5, Math.min(1.5, storedSettings.animationIntensity)) : 1 });
     let idleTask = null;
     let reactionTask = null;
     let reactionGeneration = 0;
@@ -280,7 +280,7 @@ module.exports = plugin.defineWindow((ctx) => {
         const visibleFrames = Windows.IsOpen(WINDOW_ID) && !reducedMotion ? sequence.frames : sequence.frames.slice(0, 1);
         spritePlayer.play({
             frames: visibleFrames,
-            fps: sequence.fps,
+            fps: sequence.fps * (settings.Get().animationIntensity || 1),
             loop: Windows.IsOpen(WINDOW_ID) && !reducedMotion && sequence.loop,
         });
     }
@@ -304,8 +304,11 @@ module.exports = plugin.defineWindow((ctx) => {
             syncCharacterPose();
             surface.Refresh();
             const blinkSequence = loadSequence("blink");
-            const blinkDuration = blinkSequence && blinkSequence.fps > 0
-                ? blinkSequence.frames.length / blinkSequence.fps
+            const blinkFps = blinkSequence && blinkSequence.fps > 0
+                ? blinkSequence.fps * (settings.Get().animationIntensity || 1)
+                : 0;
+            const blinkDuration = blinkFps > 0
+                ? blinkSequence.frames.length / blinkFps
                 : 0.16;
             blinkTask = task.delay(blinkDuration, () => {
                 if (generation !== blinkGeneration) return;
@@ -445,6 +448,29 @@ module.exports = plugin.defineWindow((ctx) => {
                     if (!event || !Number.isFinite(event.numberValue)) return;
                     const characterScale = Math.round(Math.max(0.75, Math.min(1.25, event.numberValue)) * 20) / 20;
                     settings.Set({ ...settings.Get(), characterScale });
+                    surface.Refresh();
+                }),
+            }),
+        ),
+    });
+
+    ctx.AddSetting({
+        id: "animation-intensity",
+        title: "Animation intensity",
+        description: "Adjust the playback speed of multi-frame character transitions.",
+        render: (view) => ui.settingsRow(
+            { id: "animation-intensity", title: "Animation intensity", description: "Adjust animation speed from subtle to lively." },
+            ui.slider({
+                value: settings.Get().animationIntensity || 1,
+                min: 0.5,
+                max: 1.5,
+                step: 0.1,
+                showValue: true,
+                onChange: view.Handler((event) => {
+                    if (!event || !Number.isFinite(event.numberValue)) return;
+                    const animationIntensity = Math.round(Math.max(0.5, Math.min(1.5, event.numberValue)) * 10) / 10;
+                    settings.Set({ ...settings.Get(), animationIntensity });
+                    syncCharacterPose(true);
                     surface.Refresh();
                 }),
             }),
