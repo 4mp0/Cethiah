@@ -67,3 +67,7 @@ Separate layers only after the final character design is approved. Keep the rig 
 - [ ] Frame sequence and timing match the manifest.
 - [ ] Asset paths resolve in the packaged desktop plugin, not only in a development checkout.
 - [ ] Missing optional states fall back safely to idle/static art.
+
+## First shipped asset
+
+The first Cethiah idle portrait is an AI-generated original concept based on the locked brief. It uses predominantly black hair with blonde face-framing highlights, a morena/tan complexion, crimson eyes, and a black uniform with white collar and red ribbon. The 124×136 WebP has a real alpha channel. It is intentionally a single static idle frame; expression variants from the source concept are not yet shipped as runtime assets.
