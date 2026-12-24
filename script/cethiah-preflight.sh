@@ -12,6 +12,7 @@ bun script/test-companion-image-info.mjs
 bun script/validate-companion-assets.mjs
 bun script/test-companion-controller.mjs
 bun script/test-companion-sprite-player.mjs
+bun script/test-wsl-install.mjs
 
 git diff --check
 for file in install.sh install script/install-voice.sh script/build-cethiah.sh; do
