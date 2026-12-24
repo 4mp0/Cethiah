@@ -18,6 +18,12 @@ documents the development workflows:
 All active development automation targets `dev`. The `main` branch remains
 untouched.
 
+- Weekly health reports summarize recent CI outcomes, open/stale PRs, and issues.
+- PR review guidance refreshes a path-aware checklist for tests, STT, companion,
+  workflow security, lockfiles, and documentation; it does not approve or merge.
+- SemVer-style version tags trigger GitHub-generated release notes. Publishing
+  a tag creates a GitHub Release; it does not build or publish binaries.
+
 ## Cethiah stabilization
 
 **Current milestone:** Phase 3 active — transcript quality and safe delivery.
