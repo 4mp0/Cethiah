@@ -1,6 +1,6 @@
 # Cethiah Companion v2 — Character and Implementation Plan
 
-**Status:** Phase 0 audit complete. Phase 1 asset contract and baseline assets are implemented; CI/native acceptance is pending. Phase 2 sprite runtime is integrated, but reviewed multi-frame artwork is still outstanding. Phase 3 mood/activity, autonomous behavior, and reduced-motion controls are implemented; intensity and remaining customization controls are outstanding. Phase 4 event adapters are integrated; native event acceptance is pending. Phase 5 rigging is deferred pending layered source artwork. Phase 6 final settings, optimization, and acceptance remain open.  
+**Status:** Phase 0 audit complete. Phase 1 asset contract and baseline assets are implemented and CI-validated; packaged native rendering acceptance is pending. Phase 2 sprite runtime is integrated, but reviewed multi-frame artwork is still outstanding. Phase 3 mood/activity, autonomous behavior, reduced-motion, and persistent character-scale controls are implemented; intensity and remaining customization controls are outstanding. Phase 4 event adapters are integrated; native event acceptance is pending. Phase 5 rigging is deferred pending layered source artwork. Phase 6 final settings, optimization, and acceptance remain open.  
 **Target branch:** `dev`  
 **Architecture:** Integrated native desktop companion  
 **Animation approach:** Hybrid sprite animation + layered 2D rigging
@@ -85,8 +85,10 @@ Provide controls for enable/disable, autonomous behavior, animation intensity/qu
 - [x] Implement independent mood/activity, deterministic session reactions, interruptible click reactions, and configurable autonomous idle behavior.
 - [x] Expose persistent caption and autonomous-idle settings.
 - [x] Add a reduced-motion control that disables frame loops, blinking, and autonomous idle behavior.
-- [ ] Add animation-intensity controls; finish enable/disable, scale/position, speech, sound, and preview controls only where supported and justified.
+- [x] Add persistent character-scale control (0.75×–1.25×) using the documented native slider API; apply the selected dimensions to both the image node and its layout frame.
+- [ ] Add animation-intensity controls; finish enable/disable, position, speech, sound, and preview controls only where supported and justified.
 - **Exit:** behavior is interruptible, configurable, testable, and does not spam reactions.
+- Scale-setting implementation and image-node sizing correction are on `dev` at `ac2b88b` and `23db41c`; CI run [#51520617702](https://github.com/4mp0/cethiah/actions/runs/51520617702) passed all four jobs. Native slider interaction and visual sizing still require live desktop acceptance.
 
 ### Phase 4 — OpenCode event integration
 - [x] Connect verified session execution, step, text, tool, and idle events; deduplicate event IDs and filter by the routed session.
