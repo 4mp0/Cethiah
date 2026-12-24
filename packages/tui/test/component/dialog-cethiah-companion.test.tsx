@@ -108,6 +108,7 @@ test("companion returns to idle after recognition ends and displays runtime erro
     row = frame.split("\\n").findIndex((line) => line.includes("Start Voice"))
     await app.mockMouse.click(frame.split("\\n")[row].indexOf("Start Voice"), row)
     recognition?.onerror?.({ error: "not-allowed", message: "Microphone permission denied" })
+    recognition?.onend?.()
     await app.renderOnce()
     frame = app.captureCharFrame()
     expect(frame).toContain("Speech error: Microphone permission denied")
