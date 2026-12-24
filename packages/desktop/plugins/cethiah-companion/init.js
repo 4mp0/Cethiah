@@ -297,10 +297,14 @@ module.exports = plugin.defineWindow((ctx) => {
 
     function resolveCharacterPose() {
         const current = characterController.snapshot();
-        return isBlinking ? "blink"
-            : current.activity === "celebrating" ? "happy"
-            : current.activity === "resting" ? "sleepy"
-            : current.mood;
+        if (isBlinking) return "blink";
+        // Prefer a dedicated mood when it has artwork, then give activity
+        // states a visible expression instead of changing only the caption.
+        if (current.activity === "celebrating") return "happy";
+        if (current.activity === "resting") return "sleepy";
+        if (current.activity === "working") return current.mood === "concerned" ? "curious" : "annoyed";
+        if (current.activity === "listening" || current.activity === "thinking") return "curious";
+        return current.mood;
     }
 
     function syncCharacterPose(force = false) {
