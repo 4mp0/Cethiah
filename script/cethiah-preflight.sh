@@ -7,6 +7,10 @@ if ! command -v bun >/dev/null; then
 fi
 [[ $(bun --version) == 1.4.4 ]] || { echo "Bun 1.4.4 required" >&2; exit 1; }
 
+# Companion identity/assets and pure state-machine regression checks.
+bun script/validate-companion-assets.mjs
+bun script/test-companion-controller.mjs
+
 git diff --check
 for file in install.sh install script/install-voice.sh script/build-cethiah.sh; do
   bash -n "$file"
