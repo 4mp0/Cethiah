@@ -16,9 +16,13 @@
     },
     "assetPolicy": {
       "background": "transparent",
-      "preferredFormats": ["webp", "png"],
+      "preferredFormats": [
+        "webp",
+        "png"
+      ],
       "fallback": "static-placeholder",
-      "noUnapprovedIdentityDrift": true
+      "noUnapprovedIdentityDrift": true,
+      "assetProvenance": "AI-generated original Cethiah concept artwork, reviewed against the character brief."
     }
   },
   "renderer": {
@@ -29,22 +33,108 @@
     "defaultState": "idle"
   },
   "states": {
-    "idle": { "kind": "sprite", "loop": true, "fps": 8, "frames": [], "required": true },
-    "blink": { "kind": "sprite", "loop": false, "fps": 12, "frames": [], "required": false },
-    "greeting": { "kind": "sprite", "loop": false, "fps": 10, "frames": [], "required": false },
-    "happy": { "kind": "sprite", "loop": false, "fps": 10, "frames": [], "required": false },
-    "annoyed": { "kind": "sprite", "loop": false, "fps": 8, "frames": [], "required": false },
-    "curious": { "kind": "sprite", "loop": false, "fps": 8, "frames": [], "required": false },
-    "sleepy": { "kind": "sprite", "loop": true, "fps": 6, "frames": [], "required": false },
-    "thinking": { "kind": "sprite", "loop": true, "fps": 8, "frames": [], "required": false },
-    "working": { "kind": "sprite", "loop": true, "fps": 8, "frames": [], "required": false },
-    "concerned": { "kind": "sprite", "loop": false, "fps": 8, "frames": [], "required": false },
-    "celebrating": { "kind": "sprite", "loop": false, "fps": 12, "frames": [], "required": false }
+    "idle": {
+      "kind": "sprite",
+      "loop": true,
+      "fps": 1,
+      "frames": [
+        "sprites/idle/frame-000.webp"
+      ],
+      "required": true
+    },
+    "blink": {
+      "kind": "sprite",
+      "loop": false,
+      "fps": 12,
+      "frames": [],
+      "required": false
+    },
+    "greeting": {
+      "kind": "sprite",
+      "loop": false,
+      "fps": 10,
+      "frames": [],
+      "required": false
+    },
+    "happy": {
+      "kind": "sprite",
+      "loop": false,
+      "fps": 10,
+      "frames": [],
+      "required": false
+    },
+    "annoyed": {
+      "kind": "sprite",
+      "loop": false,
+      "fps": 8,
+      "frames": [],
+      "required": false
+    },
+    "curious": {
+      "kind": "sprite",
+      "loop": false,
+      "fps": 8,
+      "frames": [],
+      "required": false
+    },
+    "sleepy": {
+      "kind": "sprite",
+      "loop": true,
+      "fps": 6,
+      "frames": [],
+      "required": false
+    },
+    "thinking": {
+      "kind": "sprite",
+      "loop": true,
+      "fps": 8,
+      "frames": [],
+      "required": false
+    },
+    "working": {
+      "kind": "sprite",
+      "loop": true,
+      "fps": 8,
+      "frames": [],
+      "required": false
+    },
+    "concerned": {
+      "kind": "sprite",
+      "loop": false,
+      "fps": 8,
+      "frames": [],
+      "required": false
+    },
+    "celebrating": {
+      "kind": "sprite",
+      "loop": false,
+      "fps": 12,
+      "frames": [],
+      "required": false
+    }
   },
   "rig": {
     "enabled": false,
-    "layers": ["body", "hair-back", "clothing", "face", "eyes", "eyelids", "mouth", "hair-front", "accessories"],
-    "parameters": ["head-rotation-x", "head-rotation-y", "eye-look-x", "eye-look-y", "blink", "mouth-open", "hair-sway"],
+    "layers": [
+      "body",
+      "hair-back",
+      "clothing",
+      "face",
+      "eyes",
+      "eyelids",
+      "mouth",
+      "hair-front",
+      "accessories"
+    ],
+    "parameters": [
+      "head-rotation-x",
+      "head-rotation-y",
+      "eye-look-x",
+      "eye-look-y",
+      "blink",
+      "mouth-open",
+      "hair-sway"
+    ],
     "fallback": "sprite"
   }
 }
