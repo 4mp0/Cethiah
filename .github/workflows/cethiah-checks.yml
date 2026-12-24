@@ -48,6 +48,31 @@ jobs:
         working-directory: packages/tui
         run: bun test test/component/dialog-cethiah-companion.test.tsx
 
+  desktop-dictation-build:
+    name: Native dictation Rust build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      CARGO_INCREMENTAL: "0"
+      CARGO_TERM_COLOR: always
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Install Rust toolchain
+        working-directory: packages/desktop
+        run: rustup toolchain install
+      - name: Install Linux build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang cmake pkg-config nasm binutils zstd jq \
+            libfontconfig1-dev libxkbcommon-dev libwayland-dev libx11-dev libxcb1-dev \
+            libdbus-1-dev libudev-dev libssl-dev
+      - name: Check native dictation feature
+        working-directory: packages/desktop
+        run: cargo check --locked -p opencode-feature-dictation
+
   desktop-guardrails:
     name: Desktop architecture guardrails
     runs-on: ubuntu-latest
