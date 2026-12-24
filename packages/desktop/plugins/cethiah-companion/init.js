@@ -46,7 +46,7 @@ module.exports = plugin.defineWindow((ctx) => {
 
     function cancelBlink() {
         blinkGeneration += 1;
-        cancelBlink();
+        if (blinkTask) task.cancel(blinkTask);
         blinkTask = null;
         isBlinking = false;
     }
