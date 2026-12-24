@@ -1,0 +1,118 @@
+name: PR merge gate
+
+on:
+  workflow_run:
+    workflows: ["Cethiah checks"]
+    types: [completed]
+  pull_request_review:
+    types: [submitted]
+
+permissions:
+  actions: read
+  checks: read
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: pr-merge-gate-${{ github.event.workflow_run.pull_requests[0].number || github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  gate:
+    name: Gate squash auto-merge
+    if: >-
+      (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request') ||
+      github.event_name == 'pull_request_review'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Evaluate CI and review requirements
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
+        with:
+          script: |
+            const { owner, repo } = context.repo
+            const sha = context.eventName === "workflow_run"
+              ? context.payload.workflow_run.head_sha
+              : context.payload.pull_request.head.sha
+
+            let pullNumber = context.eventName === "pull_request_review"
+              ? context.payload.pull_request.number
+              : context.payload.workflow_run.pull_requests?.[0]?.number
+
+            if (!pullNumber) {
+              const open = await github.paginate(github.rest.pulls.list, {
+                owner, repo, state: "open", base: "dev", per_page: 100,
+              })
+              pullNumber = open.find((pr) => pr.head.sha === sha)?.number
+            }
+            if (!pullNumber) {
+              core.notice("No open pull request found for this workflow run.")
+              return
+            }
+
+            const { data: pr } = await github.rest.pulls.get({
+              owner, repo, pull_number: pullNumber,
+            })
+            if (pr.state !== "open" || pr.base.ref !== "dev" || pr.head.sha !== sha) {
+              core.notice("Skipping: PR is closed, targets something other than dev, or its head changed.")
+              return
+            }
+
+            const { data: checks } = await github.rest.checks.listForRef({
+              owner, repo, ref: sha, per_page: 100,
+            })
+            const ciChecks = checks.check_runs.filter((check) =>
+              check.app?.slug === "github-actions"
+            )
+            if (ciChecks.length === 0 || ciChecks.some((check) =>
+              check.status !== "completed" || check.conclusion !== "success"
+            )) {
+              core.notice("Blocked: one or more GitHub Actions checks are pending or not successful.")
+              return
+            }
+
+            const files = await github.paginate(github.rest.pulls.listFiles, {
+              owner, repo, pull_number: pullNumber, per_page: 100,
+            })
+            const docsOnly = files.length > 0 && files.every((file) =>
+              file.filename.endsWith(".md") &&
+              (file.filename.startsWith("docs/") ||
+                file.filename === "README.md" ||
+                file.filename === "progress.md")
+            )
+
+            if (!docsOnly) {
+              const reviews = await github.paginate(github.rest.pulls.listReviews, {
+                owner, repo, pull_number: pullNumber, per_page: 100,
+              })
+              const latestByReviewer = new Map()
+              for (const review of reviews) {
+                if (review.user?.type !== "User" || review.user.login === pr.user.login) continue
+                latestByReviewer.set(review.user.login, review.state)
+              }
+              if (![...latestByReviewer.values()].includes("APPROVED")) {
+                core.notice("Blocked: code, dependency, and workflow changes require an approval from another human reviewer.")
+                return
+              }
+            }
+
+            if (pr.auto_merge) {
+              core.notice("Squash auto-merge is already enabled.")
+              return
+            }
+
+            await github.graphql(
+              `mutation($pullRequestId: ID!) {
+                enablePullRequestAutoMerge(input: {
+                  pullRequestId: $pullRequestId,
+                  mergeMethod: SQUASH
+                }) {
+                  pullRequest {
+                    number
+                    autoMergeRequest { enabledAt }
+                  }
+                }
+              }`,
+              { pullRequestId: pr.node_id },
+            )
+            core.notice(`Enabled squash auto-merge for #${pullNumber} into dev.`)
