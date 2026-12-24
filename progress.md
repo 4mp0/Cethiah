@@ -120,3 +120,5 @@ and phase exit criteria are in [docs/stabilization/README.md](docs/stabilization
 - Character interaction is now available even when no assistant reply is present; clicking Cethiah triggers a brief shy pose that yields immediately to newer session state.
 
 - Lifecycle hardening: click-reaction timers are now tracked and cancelled on a newer server event, session route change, or window close. Autonomous idle scheduling is only armed while the companion window is open, and its timer is cancelled on close. Removed stale documentation that implied the old comet SVG was still the fallback.
+
+- CI coverage expanded: `script/cethiah-preflight.sh` now runs both `script/validate-companion-assets.mjs` and `script/test-companion-controller.mjs` before the existing Core checks. This turns the character identity/asset contract and deterministic mood/activity state machine into regular CI gates rather than one-off local checks.
