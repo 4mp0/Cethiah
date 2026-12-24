@@ -112,3 +112,8 @@ and phase exit criteria are in [docs/stabilization/README.md](docs/stabilization
 - Companion PR #16: its first CI run #51527004976 failed for two specific reasons: the branch still contained the old STT conflict block from dev, and the proposed three-frame blink sequence violated the manifest validator's same-canvas rule (idle 124×136; blink expression 93×102). The PR branch has now been updated with the verified STT helper and a single-frame blink pose. A fresh CI run is still required; do not report that branch as green yet.
 - The current art supports a short closed-eye pose followed by a return to the idle image, not a three-frame manifest animation or continuous breathing. Additional reviewed art is needed for idle motion.
 - No native packaged rendering, compositor, real session-switch, microphone, or performance acceptance was run in this environment. These remain explicit blockers.
+
+
+## STT test coverage follow-up — 2026-12-24
+
+STT regression coverage was expanded on PR #15 with Rust unit tests for complete audio-annotation removal, unmatched annotation openers, music-symbol spacing, and the 64 MiB audio ceiling. CI run #51529758853 is running against this test revision; results are not yet claimed.
