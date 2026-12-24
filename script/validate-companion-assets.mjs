@@ -40,33 +40,75 @@ if (!Array.isArray(states.idle?.frames) || states.idle.frames.length === 0) {
 }
 
 for (const [stateName, state] of Object.entries(states)) {
-  if (!Array.isArray(state.frames)) {
-    fail(`states.${stateName}.frames must be an array`);
+  if (!Number.isFinite(state.fps) || state.fps <= 0) fail(`states.${stateName}.fps must be positive`);
+  if (Array.isArray(state.frames)) {
+    let stateDimensions = null;
+    for (const frame of state.frames) {
+      if (typeof frame !== "string" || !frame.trim()) {
+        fail(`states.${stateName} contains an invalid frame path`);
+        continue;
+      }
+      if (path.isAbsolute(frame) || frame.split(/[\\\\/]/).includes("..")) {
+        fail(`states.${stateName} frame path must stay inside character/: ${frame}`);
+        continue;
+      }
+      try {
+        const bytes = await readFile(path.join(characterRoot, frame));
+        const info = inspectImage(bytes);
+        if (!info.hasAlpha) fail(`states.${stateName} frame has no alpha transparency: ${frame}`);
+        if (stateDimensions && (info.width !== stateDimensions.width || info.height !== stateDimensions.height)) {
+          fail(`states.${stateName} frames must share canvas dimensions (${frame}: ${info.width}x${info.height}, expected ${stateDimensions.width}x${stateDimensions.height})`);
+        } else if (!stateDimensions) {
+          stateDimensions = { width: info.width, height: info.height };
+        }
+      } catch (error) {
+        fail(`states.${stateName} has an invalid or unreadable image ${frame}: ${error.message}`);
+      }
+    }
     continue;
   }
-  if (!Number.isFinite(state.fps) || state.fps <= 0) fail(`states.${stateName}.fps must be positive`);
-  let stateDimensions = null;
-  for (const frame of state.frames) {
-    if (typeof frame !== "string" || !frame.trim()) {
-      fail(`states.${stateName} contains an invalid frame path`);
+
+  const sheet = state.sheet;
+  if (!sheet || typeof sheet.image !== "string" || !sheet.image.trim()) {
+    fail(`states.${stateName} must define frames or a sprite sheet`);
+    continue;
+  }
+  if (path.isAbsolute(sheet.image) || sheet.image.split(/[\\\\/]/).includes("..")) {
+    fail(`states.${stateName} sheet path must stay inside character/: ${sheet.image}`);
+    continue;
+  }
+
+  const dimensions = [sheet.frameWidth, sheet.frameHeight, sheet.columns, sheet.count];
+  if (dimensions.some((value) => !Number.isSafeInteger(value) || value <= 0)) {
+    fail(`states.${stateName} sheet frame dimensions, columns, and count must be positive integers`);
+    continue;
+  }
+  const startFrame = sheet.startFrame ?? 0;
+  if (!Number.isSafeInteger(startFrame) || startFrame < 0) {
+    fail(`states.${stateName} sheet startFrame must be a non-negative integer`);
+    continue;
+  }
+
+  try {
+    const bytes = await readFile(path.join(characterRoot, sheet.image));
+    const info = inspectImage(bytes);
+    const width = sheet.sheetWidth ?? info.width;
+    const height = sheet.sheetHeight ?? info.height;
+    if (!info.hasAlpha) fail(`states.${stateName} sheet has no alpha transparency: ${sheet.image}`);
+    if (!Number.isSafeInteger(width) || width <= 0 || width > info.width) {
+      fail(`states.${stateName} sheetWidth must fit the image: ${sheet.image}`);
       continue;
     }
-    if (path.isAbsolute(frame) || frame.split(/[\\\\/]/).includes("..")) {
-      fail(`states.${stateName} frame path must stay inside character/: ${frame}`);
+    if (!Number.isSafeInteger(height) || height <= 0 || height > info.height) {
+      fail(`states.${stateName} sheetHeight must fit the image: ${sheet.image}`);
       continue;
     }
-    try {
-      const bytes = await readFile(path.join(characterRoot, frame));
-      const info = inspectImage(bytes);
-      if (!info.hasAlpha) fail(`states.${stateName} frame has no alpha transparency: ${frame}`);
-      if (stateDimensions && (info.width !== stateDimensions.width || info.height !== stateDimensions.height)) {
-        fail(`states.${stateName} frames must share canvas dimensions (${frame}: ${info.width}x${info.height}, expected ${stateDimensions.width}x${stateDimensions.height})`);
-      } else if (!stateDimensions) {
-        stateDimensions = { width: info.width, height: info.height };
-      }
-    } catch (error) {
-      fail(`states.${stateName} has an invalid or unreadable image ${frame}: ${error.message}`);
+    const rows = Math.floor(height / sheet.frameHeight);
+    if (sheet.columns > Math.floor(width / sheet.frameWidth) || startFrame + sheet.count > sheet.columns * rows) {
+      fail(`states.${stateName} sheet frame range exceeds image bounds: ${sheet.image}`);
     }
+  } catch (error) {
+    fail(`states.${stateName} has an invalid or unreadable sheet ${sheet.image}: ${error.message}`);
   }
 }
 
