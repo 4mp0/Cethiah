@@ -8,22 +8,35 @@ Closes #
 - [ ] New feature
 - [ ] Refactor / code improvement
 - [ ] Documentation
+- [ ] Build / CI / automation
 
-### What does this PR do?
+### Summary
 
-Please provide a description of the issue, the changes you made to fix it, and why they work. It is expected that you understand why your changes work and if you do not understand why at least say as much so a maintainer knows how much to value the PR.
+What changed, why was it needed, and what behavior should reviewers expect?
 
-**If you paste a large clearly AI generated description here your PR may be IGNORED or CLOSED!**
+### Verification evidence
 
-### How did you verify your code works?
+List the exact commands/checks run and their results. If a check was not run,
+state why. Do not describe CI or hardware validation as passing until it has
+actually completed.
+
+### Risk and rollback
+
+What could regress? Is there a safe rollback or feature-disable path?
 
 ### Screenshots / recordings
 
-_If this is a UI change, please include a screenshot or recording._
+Include these for UI, desktop companion, or interaction changes where useful.
+For native microphone or compositor behavior, distinguish fixture/CI results
+from tests on a real Linux desktop.
 
 ### Checklist
 
-- [ ] I have tested my changes locally
-- [ ] I have not included unrelated changes in this PR
+- [ ] I tested the relevant behavior locally or documented why that was not possible.
+- [ ] I added or updated focused tests/fixtures where the architecture permits.
+- [ ] I updated README/progress/stabilization docs when the milestone changed.
+- [ ] I checked for secrets, generated files, and unrelated changes.
+- [ ] I did not claim unverified hardware, provider, or live-desktop results.
 
-_If you do not follow this template your PR will be automatically rejected._
+PR labels are inferred automatically from the title and changed paths. Use
+`fix:`, `feat:`, or `docs:` prefixes when they accurately describe the change.
