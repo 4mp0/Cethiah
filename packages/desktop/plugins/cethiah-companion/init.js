@@ -137,23 +137,23 @@ module.exports = plugin.defineWindow((ctx) => {
             const shownReply = visible(reply);
             if (character) {
                 const props = { w: 124, h: 136, pin: { right: 0, bottom: 0 } };
-                if (reply) {
-                    props.label = shownReply ? "Hide reply" : "Show latest reply";
-                    props.onPress = () => {
+                props.label = reply ? (shownReply ? "Hide reply" : "Show latest reply") : "Interact with Cethiah";
+                props.onPress = () => {
+                    if (reply) {
                         preview = shownReply
                             ? { mode: "new", since: Date.now() }
                             : { mode: "show", id: reply.id, since: Date.now() };
-                        characterController.set({ mood: "shy" });
-                        const reactionRevision = characterController.snapshot().revision;
-                        task.delay(1.8, () => {
-                            const current = characterController.snapshot();
-                            if (current.revision !== reactionRevision || current.mood !== "shy") return;
-                            characterController.set({ mood: "neutral" });
-                            surface.Refresh();
-                        });
+                    }
+                    characterController.set({ mood: "shy" });
+                    const reactionRevision = characterController.snapshot().revision;
+                    task.delay(1.8, () => {
+                        const current = characterController.snapshot();
+                        if (current.revision !== reactionRevision || current.mood !== "shy") return;
+                        characterController.set({ mood: "neutral" });
                         surface.Refresh();
-                    };
-                }
+                    });
+                    surface.Refresh();
+                };
                 children.push(ui.frame(props, [ui.image({ image: character, label: "Cethiah", w: 124, h: 136 })]));
             }
             if (settings.Get().showStatus && statusLabel) {
