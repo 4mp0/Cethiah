@@ -169,3 +169,8 @@ merged wholesale. Relevant fixes will be reviewed and ported deliberately.
 - PR #15's resolved offline transcription helper passed all four jobs in CI run #51526212943, including the native Rust dictation feature check. This closes the compile/build gate for that branch only; live microphone and transcript-delivery acceptance remain pending.
 - The companion PR branch also carried the old conflict block because it was branched from dev; the branch has now been updated with the same conflict-free helper. The first companion CI run failed before that correction; a fresh run is required to verify the corrected branch.
 - Do not close Phase 3 until real editor delivery, caret/selection preservation, no automatic submission, silence/noise, stale editor/session cancellation, and cancellation during inference are verified in the native application.
+
+
+## STT test coverage follow-up — 2026-12-24
+
+PR #15 now includes focused unit coverage for transcript cleanup (complete annotations, unmatched openers, music-symbol spacing) and the in-memory audio ceiling boundary. CI run #51529758853 is still running for this revision. Keep Phase 3 open until the run passes and live editor/microphone acceptance is recorded.
