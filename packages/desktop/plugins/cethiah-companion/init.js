@@ -33,7 +33,8 @@ module.exports = plugin.defineWindow((ctx) => {
     const Server = ctx.GetService("Server");
     const Sessions = ctx.GetService("Sessions");
     const Store = ctx.GetService("Store");
-    const settings = Store.Value("companion.settings", { showStatus: true });
+    const settings = Store.Value("companion.settings", { showStatus: true, autonomousBehavior: true });
+    let idleTask = null;
     const characterController = createController();
 
     // The required idle frame is packaged beside the manifest. Keep the
@@ -107,7 +108,9 @@ module.exports = plugin.defineWindow((ctx) => {
         render: () => {
             const children = [];
             const characterState = characterController.snapshot();
-            const selectedPose = characterState.activity === "celebrating" ? "happy" : characterState.mood;
+            const selectedPose = characterState.activity === "celebrating" ? "happy"
+                : characterState.activity === "resting" ? "sleepy"
+                : characterState.mood;
             const selectedAsset = characterAssets[selectedPose] || characterAssets.idle;
             const selectedState = Images.State(selectedAsset);
             const idleState = selectedAsset === characterAssets.idle ? selectedState : Images.State(characterAssets.idle);
@@ -144,7 +147,7 @@ module.exports = plugin.defineWindow((ctx) => {
                             ? { mode: "new", since: Date.now() }
                             : { mode: "show", id: reply.id, since: Date.now() };
                     }
-                    characterController.set({ mood: "shy" });
+                    characterController.set({ mood: "shy", activity: "idle" });
                     const reactionRevision = characterController.snapshot().revision;
                     task.delay(1.8, () => {
                         const current = characterController.snapshot();
@@ -190,12 +193,44 @@ module.exports = plugin.defineWindow((ctx) => {
     Server.OnEvent("session.").Connect((event) => {
         const sessionId = routedSessionId();
         if (!sessionId || !event || !event.data || event.data.sessionID !== sessionId) return;
-        if (characterController.applyServerEvent(event)) surface.Refresh();
+        if (idleTask) task.cancel(idleTask);
+        idleTask = null;
+        const changed = characterController.applyServerEvent(event);
+        if (event.type === "session.idle" && settings.Get().autonomousBehavior) {
+            const idleRevision = characterController.snapshot().revision;
+            idleTask = task.delay(90, () => {
+                idleTask = null;
+                const current = characterController.snapshot();
+                if (current.revision !== idleRevision || current.activity !== "idle") return;
+                characterController.set({ mood: "sleepy", activity: "resting" });
+                surface.Refresh();
+            });
+        }
+        if (changed) surface.Refresh();
     });
 
     Sessions.RoutedChanged.Connect(() => {
+        if (idleTask) task.cancel(idleTask);
+        idleTask = null;
         characterController.reset();
         surface.Refresh();
+    });
+
+    ctx.AddCommand({
+        id: "toggle-autonomous",
+        title: "Toggle Cethiah idle behavior",
+        description: "Allow Cethiah to enter a sleepy resting pose after 90 seconds of session inactivity",
+        keywords: "companion autonomous idle sleepy",
+        group: "Cethiah",
+        section: "general",
+        run: () => {
+            const current = settings.Get();
+            settings.Set({ ...current, autonomousBehavior: !current.autonomousBehavior });
+            if (idleTask) task.cancel(idleTask);
+            idleTask = null;
+            surface.Refresh();
+            return null;
+        },
     });
 
     ctx.AddCommand({
