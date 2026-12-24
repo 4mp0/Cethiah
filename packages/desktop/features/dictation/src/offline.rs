@@ -15,9 +15,9 @@ use hex_client::{Cmd, Heard, Problem};
 const SAMPLE_RATE: u32 = 16_000;
 const BYTES_PER_SECOND: u32 = SAMPLE_RATE * 2;
 const HEADER: usize = 44;
-const CAPTURE_LIMIT: Duration = Duration::from_secs(60);
-const AUDIO_LIMIT: usize =
-    HEADER + 2 * BYTES_PER_SECOND as usize * CAPTURE_LIMIT.as_secs() as usize;
+// Bound in-memory audio by bytes, not elapsed recording time. This is a resource/RIFF
+// safety ceiling (about 17 minutes of stereo PCM), not a dictation timer.
+const AUDIO_LIMIT: usize = 64 * 1024 * 1024;
 const TEXT_LIMIT: usize = 64 * 1024;
 const POLL: Duration = Duration::from_millis(25);
 
@@ -129,7 +129,7 @@ fn capture(
     loop {
         let first = wav.len() == HEADER;
         let eof = mic.read(&mut wav, AUDIO_LIMIT).map_err(|_| MIC)?;
-        check_limit(start, wav.len())?;
+        check_limit(wav.len())?;
         if eof || (wav.len() == HEADER && start.elapsed() >= Duration::from_secs(5)) {
             return Err(MIC);
         }
@@ -146,7 +146,7 @@ fn capture(
             Ok(Cmd::Stop) => {
                 // Drain the audio already queued when Stop was pressed.
                 mic.read(&mut wav, AUDIO_LIMIT).map_err(|_| MIC)?;
-                check_limit(start, wav.len())?;
+                check_limit(wav.len())?;
                 break;
             }
             Ok(Cmd::Cancel) | Err(RecvTimeoutError::Disconnected) => {
@@ -266,25 +266,34 @@ fn suppress_noise(pcm: &mut [u8]) {
     }
 }
 
-fn check_limit(start: Instant, bytes: usize) -> Result<(), Failure> {
-    if start.elapsed() >= CAPTURE_LIMIT || bytes >= AUDIO_LIMIT {
+fn check_limit(bytes: usize) -> Result<(), Failure> {
+    if bytes >= AUDIO_LIMIT {
         return Err(Failure::Message(
-            "Recording reached the one-minute limit. Try a shorter dictation.",
+            "Recording reached the safe in-memory audio limit. Stop and transcribe this take, then continue in a new take.",
         ));
     }
     Ok(())
 }
 
+/// Local Whisper watchdog. Set CETHIAH_STT_WATCHDOG_SECS to a larger number of seconds,
+/// or 0 to disable the deadline. Cancellation remains available either way.
+pub(crate) fn finish_limit() -> f64 {
+    std::env::var("CETHIAH_STT_WATCHDOG_SECS")
+        .ok()
+        .and_then(|value| value.parse::<u64>().ok())
+        .map(|seconds| seconds as f64)
+        .unwrap_or(600.0)
+}
+
 fn transcribe(config: &Config, cmds: &Receiver<Cmd>, wav: Vec<u8>) -> Result<String, Failure> {
-    // Keep a worker-side deadline too: a hidden window may stop ticking. Longer takes need
-    // proportionally more CPU time on low-end machines; the state machine uses the same 120 s cap.
-    let audio_seconds = (wav.len() - HEADER) as f64 / BYTES_PER_SECOND as f64;
-    let timeout = (30.0 + audio_seconds * 1.5).min(crate::OFFLINE_FINISH_LIMIT);
-    let deadline = Instant::now() + Duration::from_secs_f64(timeout);
+    // Keep a worker-side watchdog too: a hidden window may stop ticking. It is deliberately
+    // generous and configurable; set it to 0 to disable it. Cancellation is independent.
+    let deadline = (finish_limit() > 0.0)
+        .then(|| Instant::now() + Duration::from_secs_f64(finish_limit()));
     let check = |delay| {
-        if Instant::now() >= deadline {
+        if deadline.is_some_and(|deadline| Instant::now() >= deadline) {
             return Err(Failure::Message(
-                "Offline transcription timed out. Try a shorter dictation.",
+                "Offline transcription exceeded CETHIAH_STT_WATCHDOG_SECS. Increase that setting or set it to 0 to disable the watchdog.",
             ));
         }
         match cmds.recv_timeout(delay) {
