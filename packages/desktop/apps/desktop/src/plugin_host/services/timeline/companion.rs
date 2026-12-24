@@ -48,9 +48,10 @@ pub(super) fn preview(app: &App, sid: &str) -> Option<TurnSummary> {
         Some((end, _)) => format!("{}…", &text[..end]),
         None => text.to_owned(),
     };
+    let id = id?;
     Some(TurnSummary {
-        id: id?,
-        message_id: id?,
+        id: id.clone(),
+        message_id: id,
         role: spec::TurnRole::Assistant,
         text,
         timestamp: timestamp as f64,
