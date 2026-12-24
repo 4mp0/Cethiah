@@ -36,6 +36,8 @@ module.exports = plugin.defineWindow((ctx) => {
     const settings = Store.Value("companion.settings", { showStatus: true, autonomousBehavior: true });
     let idleTask = null;
     let reactionTask = null;
+    let blinkTask = null;
+    let isBlinking = false;
     const characterController = createController();
 
     // The required idle frame and expression poses are packaged beside the
@@ -48,6 +50,7 @@ module.exports = plugin.defineWindow((ctx) => {
         annoyed: Images.Load("character/sprites/expressions/annoyed.webp"),
         shy: Images.Load("character/sprites/expressions/shy.webp"),
         sleepy: Images.Load("character/sprites/expressions/sleepy.webp"),
+        blink: Images.Load("character/sprites/expressions/blink.webp"),
     };
     const balloon = Images.FromSvg(BALLOON);
 
@@ -105,15 +108,19 @@ module.exports = plugin.defineWindow((ctx) => {
         onClose: () => {
             if (idleTask) task.cancel(idleTask);
             if (reactionTask) task.cancel(reactionTask);
+            if (blinkTask) task.cancel(blinkTask);
             idleTask = null;
             reactionTask = null;
+            blinkTask = null;
+            isBlinking = false;
             expireAfterReading(null);
             preview = { mode: "new", since: Date.now() };
         },
         render: () => {
             const children = [];
             const characterState = characterController.snapshot();
-            const selectedPose = characterState.activity === "celebrating" ? "happy"
+            const selectedPose = isBlinking ? "blink"
+                : characterState.activity === "celebrating" ? "happy"
                 : characterState.activity === "resting" ? "sleepy"
                 : characterState.mood;
             const selectedAsset = characterAssets[selectedPose] || characterAssets.idle;
@@ -190,6 +197,30 @@ module.exports = plugin.defineWindow((ctx) => {
         },
     });
 
+    function scheduleBlink(delaySeconds = 4.5) {
+        if (blinkTask) task.cancel(blinkTask);
+        blinkTask = null;
+        if (!Windows.IsOpen(WINDOW_ID)) return;
+        blinkTask = task.delay(delaySeconds, () => {
+            blinkTask = null;
+            if (!Windows.IsOpen(WINDOW_ID)) return;
+            const current = characterController.snapshot();
+            if ((current.activity !== "idle" && current.activity !== "resting") ||
+                (current.mood !== "neutral" && current.mood !== "sleepy")) {
+                scheduleBlink(2.5);
+                return;
+            }
+            isBlinking = true;
+            surface.Refresh();
+            blinkTask = task.delay(0.16, () => {
+                blinkTask = null;
+                isBlinking = false;
+                surface.Refresh();
+                scheduleBlink(4.5);
+            });
+        });
+    }
+
     // Translate documented server events for the currently routed session.
     // Tool completion does not end assistant activity; execution-level events do.
     function routedSessionId() {
@@ -202,8 +233,11 @@ module.exports = plugin.defineWindow((ctx) => {
         if (!sessionId || !event || !event.data || event.data.sessionID !== sessionId) return;
         if (idleTask) task.cancel(idleTask);
         if (reactionTask) task.cancel(reactionTask);
+        if (blinkTask) task.cancel(blinkTask);
         idleTask = null;
         reactionTask = null;
+        blinkTask = null;
+        isBlinking = false;
         const changed = characterController.applyServerEvent(event);
         if (event.type === "session.idle" && settings.Get().autonomousBehavior && Windows.IsOpen(WINDOW_ID)) {
             const idleRevision = characterController.snapshot().revision;
@@ -215,14 +249,18 @@ module.exports = plugin.defineWindow((ctx) => {
                 surface.Refresh();
             });
         }
+        if (event.type === "session.idle") scheduleBlink(4.5);
         if (changed) surface.Refresh();
     });
 
     Sessions.RoutedChanged.Connect(() => {
         if (idleTask) task.cancel(idleTask);
         if (reactionTask) task.cancel(reactionTask);
+        if (blinkTask) task.cancel(blinkTask);
         idleTask = null;
         reactionTask = null;
+        blinkTask = null;
+        isBlinking = false;
         characterController.reset();
         surface.Refresh();
     });

@@ -84,3 +84,5 @@ These are individual transparent pose assets, not a multi-frame animation. The r
 
 - `sprites/expressions/shy.webp` — shy mood.
 - `sprites/expressions/sleepy.webp` — sleepy mood.
+
+- `sprites/expressions/blink.webp` — short eye-close pose used by the timed idle blink scheduler.
