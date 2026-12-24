@@ -9,7 +9,7 @@ and phase exit criteria are in [docs/stabilization/README.md](docs/stabilization
 
 - Work targets `dev`; `main` is intentionally untouched.
 - Native Linux Whisper dictation is distinct from browser Web Speech recognition.
-- Phase 1 browser speech lifecycle changes passed Core preflight and TUI regression (4 tests, 21 assertions). Phase 2 made the native Whisper timeout recording-length-aware (30 seconds plus 1.5 seconds per audio second, capped at 120 seconds); Linux `cargo check --locked -p opencode-feature-dictation` passed. [CI run #51494896972](https://github.com/4mp0/cethiah/actions/runs/51494896972) passed all four jobs.
+- Phase 1 browser speech lifecycle changes passed Core preflight and TUI regression (4 tests, 21 assertions). Phase 2 initially made the native Whisper timeout recording-length-aware. The follow-up STT change removes the elapsed-time recording cutoff and replaces it with a 64 MiB in-memory audio ceiling (about 17 minutes of stereo capture). The fixed 120-second transcription budget is replaced by a configurable 600-second watchdog; set `CETHIAH_STT_WATCHDOG_SECS=0` to disable it. Cancellation remains available. New code awaits CI build verification. [CI run #51494896972](https://github.com/4mp0/cethiah/actions/runs/51494896972) passed all four jobs.
 - Desktop live microphone capture, live Whisper output, and a live spoken
   assistant exchange remain unverified.
 - The separate `cethiah-repair` branch has nine commits beyond the previous
@@ -48,7 +48,7 @@ and phase exit criteria are in [docs/stabilization/README.md](docs/stabilization
 ## Validation gaps
 
 - A managed Big Pickle request reached the provider but hit its free usage limit. A successful reply still requires available quota and an accessible model. Go is an optional provider, not a prerequisite for other providers.
-- Synthetic-speech offline transcription was tested; a live microphone press-to-dictate flow has not been verified on this machine.
+- Synthetic-speech offline transcription was tested; a live microphone press-to-dictate flow has not been verified on this machine. The new extended-recording buffer ceiling and configurable watchdog also require CI build verification and live acceptance.
 - Companion bubble creation was verified; a live end-to-end spoken exchange has not been verified.
 - Multi-window tray handoff and behavior on compositors other than Hyprland remain unverified.
 - **Private GitHub Push/Pull:** Live round trip pending. Requires `/usr/bin/gh`, user authentication and an existing private repository. No live settings were uploaded. Review exported free text before sharing; secret filtering is heuristic.
