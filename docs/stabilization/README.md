@@ -173,4 +173,4 @@ merged wholesale. Relevant fixes will be reviewed and ported deliberately.
 
 ## STT test coverage follow-up — 2026-12-24
 
-PR #15 now includes focused unit coverage for transcript cleanup (complete annotations, unmatched openers, music-symbol spacing) and the in-memory audio ceiling boundary. CI run #51529758853 is still running for this revision. Keep Phase 3 open until the run passes and live editor/microphone acceptance is recorded.
+An attempted inline Rust test module was removed after the desktop architecture guardrail rejected automated tests in this workspace. No test framework or exception was added. The native build and live microphone/editor acceptance remain the valid verification gates.
