@@ -6,6 +6,8 @@ on:
     types: [completed]
   pull_request_review:
     types: [submitted]
+  issue_comment:
+    types: [created]
 
 permissions:
   actions: read
@@ -22,7 +24,8 @@ jobs:
     name: Gate squash auto-merge
     if: >-
       (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request') ||
-      github.event_name == 'pull_request_review'
+      github.event_name == 'pull_request_review' ||
+      (github.event_name == 'issue_comment' && github.event.issue.pull_request)
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -31,20 +34,18 @@ jobs:
         with:
           script: |
             const { owner, repo } = context.repo
+            const pullNumber = context.eventName === "workflow_run"
+              ? context.payload.workflow_run.pull_requests?.[0]?.number
+              : context.eventName === "pull_request_review"
+                ? context.payload.pull_request.number
+                : context.payload.issue.number
+
             const sha = context.eventName === "workflow_run"
               ? context.payload.workflow_run.head_sha
-              : context.payload.pull_request.head.sha
+              : (await github.rest.pulls.get({
+                  owner, repo, pull_number: pullNumber,
+                })).data.head.sha
 
-            let pullNumber = context.eventName === "pull_request_review"
-              ? context.payload.pull_request.number
-              : context.payload.workflow_run.pull_requests?.[0]?.number
-
-            if (!pullNumber) {
-              const open = await github.paginate(github.rest.pulls.list, {
-                owner, repo, state: "open", base: "dev", per_page: 100,
-              })
-              pullNumber = open.find((pr) => pr.head.sha === sha)?.number
-            }
             if (!pullNumber) {
               core.notice("No open pull request found for this workflow run.")
               return
