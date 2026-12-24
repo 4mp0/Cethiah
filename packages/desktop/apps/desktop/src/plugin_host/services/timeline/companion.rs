@@ -40,7 +40,7 @@ pub(super) fn preview(app: &App, sid: &str) -> Option<TurnSummary> {
                     reply.completed.unwrap_or(0)
                 } as f64,
                 steps: 1,
-                completed: reply.completed.is_some() || reply.has_error(),
+                completed: !app.busy(sid) && (reply.completed.is_some() || reply.has_error()),
             });
         }
     }
