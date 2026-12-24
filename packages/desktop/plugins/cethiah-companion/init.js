@@ -184,6 +184,24 @@ module.exports = plugin.defineWindow((ctx) => {
         },
     });
 
+    // Translate documented server events for the currently routed session.
+    // Tool completion does not end assistant activity; execution-level events do.
+    function routedSessionId() {
+        const session = Sessions.Routed();
+        return session && session.id;
+    }
+
+    Server.OnEvent("session.").Connect((event) => {
+        const sessionId = routedSessionId();
+        if (!sessionId || !event || !event.data || event.data.sessionID !== sessionId) return;
+        if (characterController.applyServerEvent(event)) surface.Refresh();
+    });
+
+    Sessions.RoutedChanged.Connect(() => {
+        characterController.reset();
+        surface.Refresh();
+    });
+
     ctx.AddCommand({
         id: "toggle",
         title: "Cethiah Companion",
