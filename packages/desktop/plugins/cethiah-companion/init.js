@@ -10,11 +10,10 @@ const WINDOW_ID = "companion";
 const MAX_TEXT = 700;
 const REPLY_SECONDS = 8;
 const DEFAULT_BLINK_INTERVAL_SECONDS = 4.5;
-const BREATHING_PERIOD_SECONDS = 3.6;
-const BREATHING_TICK_SECONDS = 1 / 24;
-const BREATHING_SCALE = 0.012;
-const BREATHING_ROTATION_DEGREES = 0.6;
-const POSE_CROSSFADE_SECONDS = 0.12;
+const BREATHING_PERIOD_SECONDS = 5.2;
+const BREATHING_TICK_SECONDS = 1 / 16;
+const BREATHING_SCALE = 0.008;
+const POSE_CROSSFADE_SECONDS = 0.18;
 const POSE_FALLBACKS = Object.freeze({ concerned: "curious", affectionate: "happy" });
 
 const BALLOON = `<svg xmlns="http://www.w3.org/2000/svg" width="504" height="296" viewBox="0 0 252 148">
@@ -55,7 +54,6 @@ module.exports = plugin.defineWindow((ctx) => {
     let breathingTask = null;
     let breathingGeneration = 0;
     let breathingScale = 1;
-    let breathingRotation = 0;
     let poseTransition = null;
 
     function cancelBlink() {
@@ -70,7 +68,6 @@ module.exports = plugin.defineWindow((ctx) => {
         if (breathingTask) task.cancel(breathingTask);
         breathingTask = null;
         breathingScale = 1;
-        breathingRotation = 0;
         poseTransition = null;
     }
 
@@ -79,7 +76,6 @@ module.exports = plugin.defineWindow((ctx) => {
         if (!Windows.IsOpen(WINDOW_ID) || settings.Get().reducedMotion === true) {
             breathingTask = null;
             breathingScale = 1;
-            breathingRotation = 0;
             return;
         }
         const generation = ++breathingGeneration;
@@ -89,14 +85,12 @@ module.exports = plugin.defineWindow((ctx) => {
             if (!Windows.IsOpen(WINDOW_ID) || settings.Get().reducedMotion === true) {
                 breathingTask = null;
                 breathingScale = 1;
-                breathingRotation = 0;
                 poseTransition = null;
                 return;
             }
             const period = BREATHING_PERIOD_SECONDS / (settings.Get().animationIntensity || 1);
             const phase = ((Date.now() - startedAt) / (period * 1000)) % 1;
             breathingScale = 1 + ((1 - Math.cos(phase * Math.PI * 2)) / 2) * BREATHING_SCALE;
-            breathingRotation = Math.sin(phase * Math.PI * 2) * BREATHING_ROTATION_DEGREES;
             surface.Refresh();
             breathingTask = task.delay(BREATHING_TICK_SECONDS, tick);
         };
@@ -261,7 +255,7 @@ module.exports = plugin.defineWindow((ctx) => {
             const shownReply = visible(reply);
             if (character) {
                 const characterScale = settings.Get().characterScale || 1;
-                const props = { w: 124 * characterScale, h: 136 * characterScale, scale: breathingScale, rotate: breathingRotation, origin: { x: 0.5, y: 1 }, pin: { right: 0, bottom: 0 } };
+                const props = { w: 124 * characterScale, h: 136 * characterScale, scale: breathingScale, origin: { x: 0.5, y: 1 }, pin: { right: 0, bottom: 0 } };
                 props.label = reply ? (shownReply ? "Hide reply" : "Show latest reply") : "Interact with Cethiah";
                 props.onPress = () => {
                     if (reply) {
