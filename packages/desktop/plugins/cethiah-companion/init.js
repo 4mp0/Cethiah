@@ -15,6 +15,7 @@ const BREATHING_TICK_SECONDS = 1 / 16;
 const BREATHING_SCALE = 0.008;
 const COMPACT_BOUNDS = Object.freeze({ width: 132, height: 142 });
 const REPLY_BOUNDS = Object.freeze({ width: 300, height: 164 });
+const RESIZE_RETRY_DELAYS = Object.freeze([0.12, 0.28, 0.55]);
 const POSE_FALLBACKS = Object.freeze({ concerned: "curious", affectionate: "happy" });
 
 const BALLOON = `<svg xmlns="http://www.w3.org/2000/svg" width="504" height="296" viewBox="0 0 252 148">
@@ -42,7 +43,11 @@ module.exports = plugin.defineWindow((ctx) => {
     const Server = ctx.GetService("Server");
     const Sessions = ctx.GetService("Sessions");
     const Store = ctx.GetService("Store");
+    const Layout = ctx.GetService("Layout");
     const settings = Store.Value("companion.settings", { autonomousBehavior: true, reducedMotion: false });
+    const notes = Store.Value("companion.notes", "");
+    const notesEditor = ctx.CreateEditor(typeof notes.Get() === "string" ? notes.Get() : "");
+    notesEditor.Changed.Connect((text) => notes.Set(text.slice(0, 100000)));
     const storedSettings = settings.Get() || {};
     settings.Set({ ...storedSettings, autonomousBehavior: storedSettings.autonomousBehavior !== false, reducedMotion: storedSettings.reducedMotion === true, blinkIntervalSeconds: Number.isFinite(storedSettings.blinkIntervalSeconds) ? Math.max(2.5, Math.min(8, storedSettings.blinkIntervalSeconds)) : DEFAULT_BLINK_INTERVAL_SECONDS, characterScale: Number.isFinite(storedSettings.characterScale) ? Math.max(0.75, Math.min(1.25, storedSettings.characterScale)) : 1, animationIntensity: Number.isFinite(storedSettings.animationIntensity) ? Math.max(0.5, Math.min(1.5, storedSettings.animationIntensity)) : 1 });
     let idleTask = null;
@@ -58,6 +63,7 @@ module.exports = plugin.defineWindow((ctx) => {
     let roamTask = null;
     let roamGeneration = 0;
     let resizeRetry = null;
+    let resizeGeneration = 0;
     let currentBounds = { x: -1, y: -1, ...COMPACT_BOUNDS };
 
     function cancelBlink() {
@@ -109,6 +115,12 @@ module.exports = plugin.defineWindow((ctx) => {
         roamGeneration += 1;
         if (roamTask) task.cancel(roamTask);
         roamTask = null;
+    }
+
+    function cancelResizeRetries() {
+        resizeGeneration += 1;
+        if (resizeRetry) task.cancel(resizeRetry);
+        resizeRetry = null;
     }
 
     function cancelReaction() {
@@ -234,16 +246,19 @@ module.exports = plugin.defineWindow((ctx) => {
         if (!random && !force && !sizeChanged) return;
         currentBounds = destination(size.width, size.height, random);
         Windows.SetBounds(WINDOW_ID, currentBounds.x, currentBounds.y, currentBounds.width, currentBounds.height);
-        if (!sizeChanged) return;
-        if (resizeRetry) task.cancel(resizeRetry);
+        cancelResizeRetries();
+        if (!sizeChanged && !force) return;
         const target = { ...currentBounds };
-        resizeRetry = task.delay(0.2, () => {
-            resizeRetry = null;
-            if (!Windows.IsOpen(WINDOW_ID)) return;
+        const generation = resizeGeneration;
+        const retry = (index) => {
+            if (generation !== resizeGeneration || !Windows.IsOpen(WINDOW_ID)) return;
             const latest = windowSize();
             if (latest.width !== target.width || latest.height !== target.height) return;
             Windows.SetBounds(WINDOW_ID, target.x, target.y, target.width, target.height);
-        });
+            if (index + 1 >= RESIZE_RETRY_DELAYS.length) return;
+            resizeRetry = task.delay(RESIZE_RETRY_DELAYS[index + 1], () => retry(index + 1));
+        };
+        resizeRetry = task.delay(RESIZE_RETRY_DELAYS[0], () => retry(0));
     }
 
     function scheduleRoaming() {
@@ -290,8 +305,7 @@ module.exports = plugin.defineWindow((ctx) => {
         frameless: true,
         transparent: true,
         onClose: () => {
-            if (resizeRetry) task.cancel(resizeRetry);
-            resizeRetry = null;
+            cancelResizeRetries();
             cancelBreathing();
             cancelAutonomousIdle();
             cancelRoaming();
@@ -684,6 +698,51 @@ module.exports = plugin.defineWindow((ctx) => {
         slash: { name: "companion" },
         run: () => {
             toggle();
+            return null;
+        },
+    });
+
+    ctx.AddSettingsPage({
+        id: "cethiah-notes",
+        icon: "outline-text",
+        title: "Cethiah Notes",
+        description: "Write and save notes on this device.",
+        entries: [{ id: "cethiah-notes", title: "Cethiah Notes", keywords: "companion notes save memo" }],
+        render: (view) => view.Memo("cethiah-notes", `${notes.Version()}|${notesEditor.Version()}`, () =>
+            ui.col({ key: "cethiah-notes-page", w: "full", gap: 12 }, [
+                ui.text("Notes are saved locally as you type.", { size: 13, color: "text-muted", wrap: true }),
+                ui.field({
+                    key: "cethiah-notes-editor",
+                    editor: notesEditor,
+                    label: "Notes",
+                    placeholder: "Write a note…",
+                    multiline: true,
+                    minH: 280,
+                    w: "full",
+                    keys: ["Mod+S"],
+                    onSubmit: view.Handler(() => notes.Set(notesEditor.Text().slice(0, 100000))),
+                }),
+                ui.row({ gap: 8 }, [
+                    ui.button({
+                        key: "cethiah-notes-save",
+                        text: "Save notes",
+                        variant: "primary",
+                        onPress: view.Handler(() => notes.Set(notesEditor.Text().slice(0, 100000))),
+                    }),
+                ]),
+            ])
+        ),
+    });
+
+    ctx.AddCommand({
+        id: "notes",
+        title: "Cethiah Notes",
+        description: "Open your saved Cethiah notes",
+        keywords: "companion notes memo",
+        group: "Cethiah",
+        section: "general",
+        run: () => {
+            Layout.OpenSettings("cethiah-notes");
             return null;
         },
     });

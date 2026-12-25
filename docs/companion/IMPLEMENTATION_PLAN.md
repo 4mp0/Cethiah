@@ -77,6 +77,7 @@ Provide controls for enable/disable, autonomous behavior, animation intensity/qu
 ### Phase 2 — Sprite animation runtime
 - [x] Implement a manifest-driven lazy image loader and reusable sprite player with looping, one-shot playback, interruption, pause/resume, and disposal.
 - [x] Integrate frame playback with mood/activity pose selection and suspend playback while the companion window is closed.
+- [x] Accept up to 60 animation frames per state and play at 60 fps; focused tests cover a full 60-frame loop and reject 61-frame states.
 - [ ] Add reviewed multi-frame character artwork for idle, breathing, and expression transitions. The image-generation tool is unavailable in this session, so this remains blocked on approved generated artwork; the current assets are static poses and must not be described as full frame animation.
 - [ ] Validate pose playback, timed blink, reduced-motion stop, and breathing cadence in the native Linux window. Source checks and CI cover state logic, but this live visual/performance run is still required.
 - **Exit:** current state changes and timers are bounded and interruptible; full multi-frame animation remains blocked on artwork.
@@ -161,8 +162,19 @@ Commit `b4b18ab4773e06efaeeb705a1b9278c667b4f7c2` passed all four jobs in [Actio
 
 ## Compact window and character identity update — 2026-12-25
 
-- The idle transparent window is 132×142; a visible reply expands it to 300×164 and reply expiry returns it to compact bounds. A reply visibility transition now forces a native bounds request from the render path and retries once after the host applies the first action. Activity captions and their obsolete toggle command are removed.
+- The idle transparent window is 132×142; a visible reply expands it to 300×164 and reply expiry returns it to compact bounds. A reply visibility transition forces a native bounds request, then retries the exact target after 120ms, 280ms, and 550ms. A new target and window close cancel the pending retries. Live expansion still needs a visible reply for native acceptance. Activity captions and their obsolete toggle command are removed.
 - Runtime assets use the original transparent idle portrait and expression atlas: predominantly black hair with blonde highlights. No recolored variants remain referenced or packaged.
 - Installed Linux smoke evidence: the Cethiah companion window reported 132×142 under Hyprland, and a live compositor capture showed the original black hair with blonde highlights and no caption. The desktop was built from `dev` commit `f95bb04` and the plugin files/assets were installed into the active Cethiah release.
 - `node script/validate-companion-assets.mjs` passed after the asset change. The focused controller/sprite tests remain the CI gate.
 - Still open: live reply expand/shrink and session-event acceptance; reviewed multi-frame artwork cannot be completed until an image-generation tool or approved animation frames are available. Static expression poses are not full animation.
+
+## Saved notes
+
+- Added a Cethiah Notes settings page with a multiline editor, Save notes button, and `Cethiah Notes` command-palette entry.
+- Notes persist in the desktop plugin store (`companion.notes`) and are capped at 100,000 characters. They remain local to this Cethiah desktop profile.
+
+## Workspace pin and user configuration sync
+
+- The Hyprland launcher rule now matches the runtime Cethiah companion class as well as the intended Cethiah bundle class. The live companion was confirmed `pinned=true` after launching through Cethiah's launcher.
+- The active Cethiah profile now has all 23 user agents, including the `orchestrator` default and `researcher`, all 10 user skills, and all 7 local plugins from the OpenCode user configuration. The 9 MCP definitions are copied with each server disabled; local service files, credentials, and runtime databases were left out.
+- The reply window is configured to grow from 132×142 to 300×164, but live expansion and shrink still need a visible reply to verify the native resize action.

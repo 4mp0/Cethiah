@@ -49,8 +49,9 @@ Cethiah repository.
   native Linux build is installed. The idle window is 132×142 with no activity
   text; a live Hyprland capture confirms the original black hair with blonde
   highlights is visible.
-  The 300×164 reply state and multi-frame art still need acceptance; atlas
-  cells remain static poses.
+  The 300×164 reply state still needs a live reply acceptance run; the window
+  is confirmed pinned across Hyprland workspaces. Atlas cells remain static
+  poses, while the renderer now accepts up to 60 frames at 60 fps.
 - **Skills and web search:** the native browser tool issue was addressed in
   earlier pushed work; confirm its PR/CI status during integration.
 - **WSL:** the direct integration branch removes the helper's fetch of
@@ -89,8 +90,9 @@ Cethiah repository.
   run #51683217928; the native binary was installed and launched.
 - [ ] Finish Linux acceptance for reply expansion/shrink, click interaction,
   state changes, roaming/display bounds, and session transitions. The compact
-  idle window and original black hair with blonde highlights were verified in a
-  live 132×142 Hyprland capture.
+  132×142 idle window, original black hair with blonde highlights, and
+  cross-workspace pinning were verified live; a visible reply is still needed
+  to verify expansion/shrink.
 - [x] PR #24 and the other standalone feature PRs were closed at the user's
   request; their code is integrated on `dev`.
 - [x] Install workspace dependencies, build the Linux CLI/TUI, and verify the

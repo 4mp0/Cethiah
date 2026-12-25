@@ -84,7 +84,7 @@ These are individual transparent pose assets, not a multi-frame animation. The r
 
 ## Sprite sheet states
 
-The runtime accepts a sheet in place of a `frames` list. Frames are read left to right, then top to bottom, and each cell is clipped to its own viewport. For example:
+The runtime accepts a sheet in place of a `frames` list. A state can contain up to 60 frames and can play at 60 frames per second. Frames are read left to right, then top to bottom, and each cell is clipped to its own viewport. For example:
 
 ```json
 "thinking": {
@@ -102,7 +102,7 @@ The runtime accepts a sheet in place of a `frames` list. Frames are read left to
 }
 ```
 
-This plays 12 cells at 8 frames per second and loops. The sheet image must be in the plugin's `character/` directory; all cells should use the same canvas and baseline. Existing one-file-per-frame states remain supported. A sheet may include `startFrame` to select a cell range for a named state.
+This plays 12 cells at 8 frames per second and loops. The runtime and asset validator support up to 60 cells per state, including 60 cells at 60 frames per second. The sheet image must be in the plugin's `character/` directory; all cells should use the same canvas and baseline. Existing one-file-per-frame states remain supported. A sheet may include `startFrame` to select a cell range for a named state.
 
 The runtime uses the original `sprites/idle/frame-000.webp` portrait and the original six-cell `sprites/states/expressions.webp` atlas. The atlas contains blink, curious, happy, annoyed, shy, and sleepy poses in that order; each manifest entry selects one still pose with `startFrame`. These are not multi-frame animation clips.
 

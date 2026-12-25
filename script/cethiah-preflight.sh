@@ -10,6 +10,7 @@ fi
 # Companion identity/assets and pure state-machine regression checks.
 bun script/test-companion-image-info.mjs
 bun script/validate-companion-assets.mjs
+bun script/test-companion-assets-validator.mjs
 bun script/test-companion-controller.mjs
 bun script/test-companion-sprite-player.mjs
 bun script/test-wsl-install.mjs

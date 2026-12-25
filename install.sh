@@ -79,10 +79,10 @@ case "${0##*/}" in
     # pinning and the blur behind transparent pixels. No config files edited.
     if [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]] && command -v hyprctl >/dev/null; then
       hyprctl eval '
-        if not cethiah_comet_rule then
-          cethiah_comet_rule = hl.window_rule({
-            name = "cethiah-comet",
-            match = { class = "^ai[.]cethiah[.]desktop$", title = "^Cethiah Companion$" },
+        if not cethiah_comet_rule_v2 then
+          cethiah_comet_rule_v2 = hl.window_rule({
+            name = "cethiah-comet-v2",
+            match = { class = "^ai[.](cethiah[.]desktop|opencode[.]desktop[.]local)$", title = "^Cethiah Companion$" },
             float = true, pin = true, no_initial_focus = true,
             border_size = 0, no_shadow = true, no_blur = true, rounding = 0,
             move = "monitor_w-window_w-22 monitor_h-window_h-52"

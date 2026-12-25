@@ -82,4 +82,16 @@ state = player.play({ frames: ["still"], fps: -1 });
 assert.deepEqual([state.frame, state.frameCount, state.fps, state.playing], ["still", 1, 1, false]);
 assert.equal(player.resume().playing, false);
 assert.throws(() => createSpritePlayer({ schedule: null, cancel, onFrame() {} }), TypeError);
-console.log("[companion-sprite-player] Playback, stale callback rejection, empty/single-frame handling, looping, interruption, pause/resume, and disposal checks passed.");
+
+const sixtyFrames = Array.from({ length: 60 }, (_, index) => `frame-${index}`);
+state = player.play({ frames: sixtyFrames, fps: 60, loop: true });
+assert.deepEqual([state.frame, state.index, state.frameCount, state.fps, state.playing], ["frame-0", 0, 60, 60, true]);
+assert.equal(pending.at(-1).delay, 1 / 60);
+for (let index = 1; index < 60; index += 1) tick();
+assert.deepEqual([player.snapshot().frame, player.snapshot().index], ["frame-59", 59]);
+tick();
+assert.deepEqual([player.snapshot().frame, player.snapshot().index], ["frame-0", 0], "a 60-frame sequence loops to its first frame at 60 fps");
+assert.throws(() => player.play({ frames: [...sixtyFrames, "frame-60"], fps: 60 }), RangeError);
+assert.equal(player.snapshot().playing, true, "rejecting an oversized replacement keeps the current sequence running");
+
+console.log("[companion-sprite-player] Playback, 60-frame 60fps looping, frame cap, stale callback rejection, empty/single-frame handling, interruption, pause/resume, and disposal checks passed.");

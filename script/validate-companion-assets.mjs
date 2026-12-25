@@ -5,8 +5,9 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const characterRoot = path.join(root, "packages/desktop/plugins/cethiah-companion/character");
+const characterRoot = process.env.CETHIAH_COMPANION_CHARACTER_ROOT || path.join(root, "packages/desktop/plugins/cethiah-companion/character");
 const manifestPath = path.join(characterRoot, "manifest.json");
+const MAX_FRAMES_PER_STATE = 60;
 const errors = [];
 
 function fail(message) {
@@ -42,6 +43,10 @@ if (!Array.isArray(states.idle?.frames) || states.idle.frames.length === 0) {
 for (const [stateName, state] of Object.entries(states)) {
   if (!Number.isFinite(state.fps) || state.fps <= 0) fail(`states.${stateName}.fps must be positive`);
   if (Array.isArray(state.frames)) {
+    if (state.frames.length > MAX_FRAMES_PER_STATE) {
+      fail(`states.${stateName} may contain at most ${MAX_FRAMES_PER_STATE} animation frames`);
+      continue;
+    }
     let stateDimensions = null;
     for (const frame of state.frames) {
       if (typeof frame !== "string" || !frame.trim()) {
@@ -81,6 +86,10 @@ for (const [stateName, state] of Object.entries(states)) {
   const dimensions = [sheet.frameWidth, sheet.frameHeight, sheet.columns, sheet.count];
   if (dimensions.some((value) => !Number.isSafeInteger(value) || value <= 0)) {
     fail(`states.${stateName} sheet frame dimensions, columns, and count must be positive integers`);
+    continue;
+  }
+  if (sheet.count > MAX_FRAMES_PER_STATE) {
+    fail(`states.${stateName} may contain at most ${MAX_FRAMES_PER_STATE} animation frames`);
     continue;
   }
   const startFrame = sheet.startFrame ?? 0;

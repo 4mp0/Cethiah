@@ -1,5 +1,7 @@
 "use strict";
 
+const MAX_FRAMES_PER_SEQUENCE = 60;
+
 function createSpritePlayer({ schedule, cancel, onFrame }) {
     if (typeof schedule !== "function" || typeof cancel !== "function" || typeof onFrame !== "function") {
         throw new TypeError("createSpritePlayer requires schedule, cancel, and onFrame functions");
@@ -47,11 +49,15 @@ function createSpritePlayer({ schedule, cancel, onFrame }) {
     }
 
     function play(sequence = {}) {
-        stop();
-        disposed = false;
-        frames = Array.isArray(sequence.frames)
+        const nextFrames = Array.isArray(sequence.frames)
             ? sequence.frames.filter((frame) => frame !== null && frame !== undefined)
             : [];
+        if (nextFrames.length > MAX_FRAMES_PER_SEQUENCE) {
+            throw new RangeError(`sprite sequences may contain at most ${MAX_FRAMES_PER_SEQUENCE} frames`);
+        }
+        stop();
+        disposed = false;
+        frames = nextFrames;
         fps = Number.isFinite(sequence.fps) && sequence.fps > 0 ? sequence.fps : 1;
         loop = sequence.loop !== false;
         index = 0;
