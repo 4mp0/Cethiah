@@ -89,7 +89,18 @@ impl RowSpec {
         resolved_chips: Option<Vec<crate::session_chips::ResolvedChip>>,
     ) -> El {
         let (message, prompt) = (t.messages[mi].id(), prompt_dir(t, mi));
-        let stream_key = super::stream_key::for_text_part(s, &t.session, message, part, &self.key, shown_body.len(), full_len, streaming, proof);
+        // Display-only cleanup changes byte offsets, so do not reuse source-indexed
+        // scans, chips, or streaming keys for the shortened Markdown.
+        let fully_shown = shown_body.len() == full_len;
+        let display_body = crate::assistant_display_text(shown_body, streaming);
+        let cleaned = display_body.len() != shown_body.len();
+        let (shown_body, body_scan, resolved_chips) =
+            (display_body, if cleaned { None } else { body_scan }, if cleaned { None } else { resolved_chips });
+        let stream_key = if cleaned {
+            None
+        } else {
+            super::stream_key::for_text_part(s, &t.session, message, part, &self.key, shown_body.len(), full_len, streaming, proof)
+        };
         let facts = reply_facts(shown_body, stream_key.map(|k| k.epoch));
         let media_skip = if !streaming && s.transcript_media() && ((body_scan.is_none_or(|sc| sc.has(FLAG_TICK)) && opencode_kit::path::mentions_inline_media(shown_body)) || s.reply_index(&t.session).is_some_and(|i| i.contains(message)))
             && crate::media::Config::read(true, s.knobs()).dedupe == crate::media::Dedupe::Tools {
@@ -116,7 +127,7 @@ impl RowSpec {
         // Keep md-tail and its reveal while the last ink lands, but tell the
         // growth track it has the final target. Otherwise it still paces the
         // last fraction of a line as if more text were coming.
-        let final_target = !live && shown_body.len() == full_len;
+        let final_target = !live && fully_shown;
         let row = if facts.release_floor || final_target { row.streaming(false) } else { row };
         match reply_hover(t, mi, part, live, footer) {
             Some(group) => row.hover_group_shared(group),

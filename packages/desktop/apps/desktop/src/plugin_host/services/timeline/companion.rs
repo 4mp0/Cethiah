@@ -33,7 +33,14 @@ pub(super) fn preview(app: &App, sid: &str) -> Option<TurnSummary> {
             if let Part::Text { text } = part
                 && !text.is_blank()
             {
-                texts.push(text.with_str(|s| s.trim().to_owned()));
+                let text = text.with_str(|s| {
+                    session_view::assistant_display_text(s.trim(), reply.completed.is_none())
+                        .trim()
+                        .to_owned()
+                });
+                if !text.is_empty() {
+                    texts.push(text);
+                }
             }
         }
     }

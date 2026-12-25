@@ -243,9 +243,10 @@ module.exports = plugin.defineWindow((ctx) => {
         const sizeChanged = size.width !== currentBounds.width || size.height !== currentBounds.height;
         if (!random && !force && !sizeChanged) return;
         const nextBounds = destination(size.width, size.height, random);
-        const positionChanges = nextBounds.x !== currentBounds.x || nextBounds.y !== currentBounds.y;
         currentBounds = nextBounds;
-        if (App.Platform === "linux" && sizeChanged && positionChanges) {
+        // Linux compositors can ignore resize requests even when the window
+        // stays at the same position. Reopen at the desired content size.
+        if (App.Platform === "linux" && sizeChanged) {
             cancelResizeRetries();
             resizeReopenBounds = nextBounds;
             Windows.Close(WINDOW_ID);
@@ -362,7 +363,7 @@ module.exports = plugin.defineWindow((ctx) => {
             }
             if (character) {
                 const characterScale = settings.Get().characterScale || 1;
-                const props = { w: (shownReply ? 128 : 124) * characterScale, h: 140 * characterScale, scale: breathingScale, origin: { x: 0.5, y: 1 }, pin: shownReply ? { left: 0, bottom: 0 } : { right: 0, bottom: 0 } };
+                const props = { w: (shownReply ? 128 : 124) * characterScale, h: 140 * characterScale, scale: breathingScale, origin: { x: 0.5, y: 1 }, pin: { right: 0, bottom: 0 } };
                 props.label = reply ? (shownReply ? "Hide reply" : "Show latest reply") : "Interact with Cethiah";
                 props.onPress = () => {
                     if (reply) {
@@ -405,13 +406,13 @@ module.exports = plugin.defineWindow((ctx) => {
             const paper = shownReply && balloon && Images.State(balloon).status === "loaded" ? balloon : null;
             expireAfterReading(paper ? reply : null);
             if (paper) {
-                const text = reply.text.trim();
+                const text = reply.text.trim().replace(/^§\d{1,6}§(?:\s+|$)/, "");
                 const end = text.codePointAt(MAX_TEXT - 1) > 0xffff ? MAX_TEXT - 1 : MAX_TEXT;
                 const shown = text.length > MAX_TEXT ? `${text.slice(0, end)}…` : text;
                 children.push(
-                    ui.image({ key: `bubble-${reply.id}`, image: paper, w: 224, h: 132, pin: { right: 0, top: 0 }, enter: settings.Get().reducedMotion ? "none" : "slide-up spring:0.22:0.12", exit: settings.Get().reducedMotion ? "none" : "slide-down spring:0.16:0.08" }),
+                    ui.image({ key: `bubble-${reply.id}`, image: paper, w: 224, h: 132, pin: { left: 0, top: 0 }, enter: settings.Get().reducedMotion ? "none" : "slide-up spring:0.22:0.12", exit: settings.Get().reducedMotion ? "none" : "slide-down spring:0.16:0.08" }),
                     ui.col(
-                        { key: `reply-${reply.id}`, pin: { right: 32, top: 24 }, w: 158, h: 82, scrollY: true, clip: true },
+                        { key: `reply-${reply.id}`, pin: { left: 34, top: 24 }, w: 158, h: 82, scrollY: true, clip: true },
                         [ui.col({ w: "full", minH: 82, shrink: false, justify: "center" }, [ui.text(shown, BODY)])],
                     ),
                 );

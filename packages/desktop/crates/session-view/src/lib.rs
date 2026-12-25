@@ -15,6 +15,8 @@ pub use opencode_ui::{dialog, focus, inline, keycap, odometer, palette, portal, 
 
 pub mod activity;
 pub mod arrivals;
+mod assistant_text;
+pub use assistant_text::assistant_display_text;
 pub mod compaction;
 pub mod composer;
 pub mod copied;
