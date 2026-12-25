@@ -173,6 +173,7 @@ module.exports = plugin.defineWindow((ctx) => {
     // the character can reveal that reply, or dismiss a new one while it streams.
     let preview = { mode: "new", since: Date.now() };
     let expiry = null;
+    let renderedReplyVisible = false;
 
     function expireAfterReading(reply) {
         // Redraws must not extend the timer. Wait until streaming has ended.
@@ -226,11 +227,11 @@ module.exports = plugin.defineWindow((ctx) => {
         };
     }
 
-    function syncWindowBounds(random = false) {
+    function syncWindowBounds(random = false, force = false) {
         if (!Windows.IsOpen(WINDOW_ID)) return;
         const size = windowSize();
         const sizeChanged = size.width !== currentBounds.width || size.height !== currentBounds.height;
-        if (!random && !sizeChanged) return;
+        if (!random && !force && !sizeChanged) return;
         currentBounds = destination(size.width, size.height, random);
         Windows.SetBounds(WINDOW_ID, currentBounds.x, currentBounds.y, currentBounds.width, currentBounds.height);
         if (!sizeChanged) return;
@@ -315,6 +316,10 @@ module.exports = plugin.defineWindow((ctx) => {
                 : idleState && idleState.status === "loaded" ? idleAsset : null;
             const reply = latestReply();
             const shownReply = visible(reply);
+            if (shownReply !== renderedReplyVisible) {
+                renderedReplyVisible = shownReply;
+                syncWindowBounds(false, true);
+            }
             if (character) {
                 const characterScale = settings.Get().characterScale || 1;
                 const props = { w: (shownReply ? 128 : 124) * characterScale, h: 140 * characterScale, scale: breathingScale, origin: { x: 0.5, y: 1 }, pin: shownReply ? { left: 0, bottom: 0 } : { right: 0, bottom: 0 } };

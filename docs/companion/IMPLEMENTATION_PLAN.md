@@ -161,7 +161,7 @@ Commit `b4b18ab4773e06efaeeb705a1b9278c667b4f7c2` passed all four jobs in [Actio
 
 ## Compact window and character identity update — 2026-12-25
 
-- The idle transparent window is 132×142; a visible reply expands it to 332×190 and reply expiry returns it to compact bounds. Native resize requests are retried after the host applies the first window action so the chat balloon cannot outgrow a stale compact window. Activity captions and their obsolete toggle command are removed.
+- The idle transparent window is 132×142; a visible reply expands it to 332×190 and reply expiry returns it to compact bounds. A reply visibility transition now forces a native bounds request from the render path and retries once after the host applies the first action. Activity captions and their obsolete toggle command are removed.
 - Runtime assets use the original transparent idle portrait and expression atlas: predominantly black hair with blonde highlights. No recolored variants remain referenced or packaged.
 - Installed Linux smoke evidence: the Cethiah companion window reported 132×142 under Hyprland, and a live compositor capture showed the original black hair with blonde highlights and no caption. The desktop was built from `dev` commit `f95bb04` and the plugin files/assets were installed into the active Cethiah release.
 - `node script/validate-companion-assets.mjs` passed after the asset change. The focused controller/sprite tests remain the CI gate.
