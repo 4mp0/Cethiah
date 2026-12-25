@@ -1,5 +1,12 @@
 # Progress
 
+## Windows compatibility and Linux build
+
+- [x] Added a native Windows PowerShell build that stages the desktop, CLI, plugins, and launchers in a new folder.
+- [x] Limit companion window recreation to Linux and use the host-resolved CLI for desktop backup operations. Windows backup path entry accepts drive and UNC paths.
+- [ ] Verify Windows build, companion placement, and backup operations on a Windows machine.
+- [ ] Finish the Linux build and install the resulting binaries and plugins.
+
 ## Current integration
 
 - [x] Consolidated the companion and repair histories into `dev` and pushed them to GitHub.

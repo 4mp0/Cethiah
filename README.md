@@ -32,6 +32,12 @@ profile as documented in [PLAN.md](PLAN.md).
 The local `./script/build-cethiah.sh` command reports each build stage and its
 elapsed time. Use `--cli-only` or `--desktop-only` to build one component.
 
+On native Windows, install Bun 1.4.4 and the Rust MSVC toolchain, then run
+`powershell -ExecutionPolicy Bypass -File script/build-cethiah.ps1` from the
+repository root. The script stages a portable folder with the desktop, CLI,
+plugins, and launchers. Run `cethiah-desktop.cmd` from that folder to launch it.
+Use `-CliOnly` for the CLI and `-Output <new-directory>` to choose the destination.
+
 ## Companion
 
 The Cethiah companion lives in

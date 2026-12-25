@@ -9,7 +9,7 @@ const operations = [
     { action: "rollback", label: "Roll back", field: "rollback" },
 ];
 
-function step(state, event) {
+function step(state, event, platform) {
     if (event.type === "finished") {
         if (state !== event.request) return state;
         const result = event.result;
@@ -34,7 +34,8 @@ function step(state, event) {
     if (event.type === "preview") {
         const target = event.target;
         const operation = event.operation;
-        if (operation.field === "file" && (!target.startsWith("/") || (operation.action === "export" && !target.endsWith(".json")))) {
+        const absolute = platform === "windows" ? /^(?:[a-z]:[\\/]|\\\\[^\\]+\\[^\\]+)/i.test(target) : target.startsWith("/");
+        if (operation.field === "file" && (!absolute || (operation.action === "export" && !target.endsWith(".json")))) {
             return { phase: "error", operation, message: "Enter an absolute path. Exports need a new .json file." };
         }
         if (operation.field === "repo" && !/^[a-z0-9][a-z0-9-]*\/[a-z0-9_.-]+$/i.test(target)) {
@@ -55,7 +56,8 @@ function step(state, event) {
 }
 
 module.exports = plugin.defineWindow((ctx) => {
-    if (ctx.GetService("App").Platform === "web") return;
+    const App = ctx.GetService("App");
+    if (App.Platform === "web") return;
     const Process = ctx.GetService("Process");
     const changed = ctx.CreateSignal();
     const file = ctx.CreateEditor("");
@@ -66,10 +68,12 @@ module.exports = plugin.defineWindow((ctx) => {
 
     async function run(request) {
         const action = request.phase === "previewing" ? `${request.operation.action}-preview` : request.action;
+        const cli = App.CliCommand();
+        if (!cli) return { ok: false, message: "The Cethiah CLI is unavailable. Check the desktop installation." };
         try {
             const out = await Process.RunAsync({
-                program: "opencode",
-                args: ["profile", action, request.target, request.token || ""],
+                program: cli.program,
+                args: [...cli.args, "profile", action, request.target, request.token || ""],
                 timeout: 60,
             });
             if (out.timedOut) return { ok: false, message: "Command timed out. Check the target before retrying." };
@@ -88,7 +92,7 @@ module.exports = plugin.defineWindow((ctx) => {
     }
 
     function dispatch(event) {
-        const next = step(state, event);
+        const next = step(state, event, App.Platform);
         if (next === state) return;
         state = next;
         changed.Fire();
@@ -174,7 +178,7 @@ module.exports = plugin.defineWindow((ctx) => {
         render: (v) => v.Memo("backup", `${changed.Version()}|${file.Version()}|${repo.Version()}`, () =>
             ui.col({ key: "backup-page", w: "full", gap: 20 }, [
                 note("Use only backups you trust. Manually review Markdown files for instructions and sensitive information before sharing or importing them."),
-                section("file", "Local backup or OpenCode import", "Export to a new .json file. Import a backup or an OpenCode config folder (absolute path). MCP servers import disabled; some values require local setup.", file, "/path/to/profile.json"),
+                section("file", "Local backup or OpenCode import", "Export to a new .json file. Import a backup or an OpenCode config folder (absolute path). MCP servers import disabled; some values require local setup.", file, App.Platform === "windows" ? "C:\\path\\to\\profile.json" : "/path/to/profile.json"),
                 section("repo", "Private GitHub repository", "Use gh auth login first. Review a local export before pushing. Push commits cethiah-profile.json to the default branch.", repo, "owner/repo"),
                 section("rollback", "Rollback", "Review the previous local state before restoring it."),
             ])

@@ -41,6 +41,7 @@ module.exports = plugin.defineWindow((ctx) => {
     const Images = ctx.GetService("Images");
     const Timeline = ctx.GetService("Timeline");
     const Windows = ctx.GetService("Windows");
+    const App = ctx.GetService("App");
     const Server = ctx.GetService("Server");
     const Sessions = ctx.GetService("Sessions");
     const Store = ctx.GetService("Store");
@@ -244,7 +245,7 @@ module.exports = plugin.defineWindow((ctx) => {
         const nextBounds = destination(size.width, size.height, random);
         const positionChanges = nextBounds.x !== currentBounds.x || nextBounds.y !== currentBounds.y;
         currentBounds = nextBounds;
-        if (sizeChanged && positionChanges) {
+        if (App.Platform === "linux" && sizeChanged && positionChanges) {
             cancelResizeRetries();
             resizeReopenBounds = nextBounds;
             Windows.Close(WINDOW_ID);
