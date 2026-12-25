@@ -15,9 +15,12 @@ const BREATHING_PERIOD_SECONDS = 5.2;
 const BREATHING_TICK_SECONDS = 1 / 16;
 const BREATHING_SCALE = 0.008;
 const COMPACT_BOUNDS = Object.freeze({ width: 132, height: 142 });
-const REPLY_BOUNDS = Object.freeze({ width: 300, height: 164 });
+const REPLY_BOUNDS = Object.freeze({ width: 306, height: 164 });
 const RESIZE_RETRY_DELAYS = Object.freeze([0.12, 0.28, 0.55]);
-const POSE_FALLBACKS = Object.freeze({ concerned: "curious", affectionate: "happy" });
+const POSE_FALLBACKS = Object.freeze({
+    concerned: "curious", affectionate: "happy", responding: "idle",
+    thinking: "curious", working: "curious", celebrating: "happy",
+});
 
 const BALLOON = `<svg xmlns="http://www.w3.org/2000/svg" width="504" height="296" viewBox="0 0 252 148">
     <path fill="#fffbee" stroke="#241d42" stroke-width="3.5" stroke-linejoin="round"
@@ -71,6 +74,35 @@ module.exports = plugin.defineWindow((ctx) => {
     let resizeReopenBounds = null;
     let reactionPreviousMood = "neutral";
     let reactionMood = null;
+    let terminalTask = null;
+    let terminalGeneration = 0;
+
+    function cancelTerminal() {
+        terminalGeneration += 1;
+        if (terminalTask) task.cancel(terminalTask);
+        terminalTask = null;
+    }
+
+    function settleTerminal() {
+        cancelTerminal();
+        const generation = terminalGeneration;
+        const finish = () => {
+            if (generation !== terminalGeneration) return;
+            if (reactionTask) {
+                terminalTask = task.delay(0.3, finish);
+                return;
+            }
+            terminalTask = null;
+            const current = characterController.snapshot();
+            if (current.activity !== "celebrating" && !(current.activity === "idle" && current.mood === "concerned")) return;
+            characterController.set({ mood: "neutral", activity: "idle" });
+            syncCharacterPose();
+            surface.Refresh();
+            scheduleBlink(1.5);
+            scheduleAutonomousIdle();
+        };
+        terminalTask = task.delay(2.5, finish);
+    }
 
     function cancelBlink() {
         blinkGeneration += 1;
@@ -104,6 +136,11 @@ module.exports = plugin.defineWindow((ctx) => {
             }
             const period = BREATHING_PERIOD_SECONDS / (settings.Get().animationIntensity || 1);
             const phase = ((Date.now() - startedAt) / (period * 1000)) % 1;
+            if (["thinking", "working", "responding", "celebrating"].includes(activePose)) {
+                breathingScale = 1;
+                breathingTask = task.delay(BREATHING_TICK_SECONDS, tick);
+                return;
+            }
             breathingScale = 1 + ((1 - Math.cos(phase * Math.PI * 2)) / 2) * BREATHING_SCALE;
             surface.Refresh();
             breathingTask = task.delay(BREATHING_TICK_SECONDS, tick);
@@ -531,12 +568,18 @@ module.exports = plugin.defineWindow((ctx) => {
     Server.OnEvent("session.").Connect((event) => {
         const session = Sessions.Routed();
         if (!session || !event || !event.data || event.data.sessionID !== session.id || event.serverId !== session.serverId) return;
+        const changed = characterController.applyServerEvent(event);
+        if (changed) cancelTerminal();
+        if (event.type === "session.execution.succeeded" || event.type === "session.execution.failed") settleTerminal();
+        if (!changed && event.type !== "session.idle") return;
         cancelAutonomousIdle();
-        settleReaction();
+        if (changed) {
+            cancelReaction();
+            reactionMood = null;
+        }
         cancelBlink();
         blinkTask = null;
         isBlinking = false;
-        const changed = characterController.applyServerEvent(event);
         syncCharacterPose();
         if (event.type === "session.idle") {
             scheduleAutonomousIdle();
@@ -548,6 +591,7 @@ module.exports = plugin.defineWindow((ctx) => {
     });
 
     Sessions.RoutedChanged.Connect(() => {
+        cancelTerminal();
         cancelAutonomousIdle();
         settleReaction();
         cancelBlink();

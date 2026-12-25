@@ -1,14 +1,15 @@
 "use strict";
 
 const MOODS = Object.freeze(["neutral", "happy", "curious", "annoyed", "shy", "sleepy", "affectionate", "concerned"]);
-const ACTIVITIES = Object.freeze(["idle", "listening", "thinking", "working", "celebrating", "resting"]);
+const ACTIVITIES = Object.freeze(["idle", "listening", "thinking", "working", "responding", "celebrating", "resting"]);
 const CLICK_REACTIONS = Object.freeze(["shy", "happy", "curious", "affectionate"]);
 
 const ACTIVITY_POSES = Object.freeze({
   listening: "curious",
-  thinking: "curious",
-  working: "annoyed",
-  celebrating: "happy",
+  thinking: "thinking",
+  working: "working",
+  responding: "responding",
+  celebrating: "celebrating",
   resting: "sleepy",
 });
 
@@ -16,6 +17,7 @@ const ACTIVITY_TRANSITIONS = Object.freeze({
   listening: "slide-up spring:0.22:0.12",
   thinking: "scale spring:0.2:0.08",
   working: "slide-right spring:0.18:0.08",
+  responding: "scale spring:0.2:0.1",
   celebrating: "scale spring:0.34:0.22",
   resting: "slide-down spring:0.28:0.08",
   idle: "scale spring:0.22:0.12",
@@ -23,9 +25,9 @@ const ACTIVITY_TRANSITIONS = Object.freeze({
 
 const EVENT_TRANSITIONS = Object.freeze({
   "session.execution.started": { mood: "curious", activity: "thinking" },
-  "session.step.started": { mood: null, activity: "thinking" },
+  "session.step.started": { mood: "curious", activity: "thinking" },
   "session.step.first-token": { mood: "curious", activity: "thinking" },
-  "session.text.started": { mood: null, activity: "thinking" },
+  "session.text.started": { mood: "neutral", activity: "responding" },
   "session.tool.input.started": { mood: "curious", activity: "working" },
   "session.tool.called": { mood: null, activity: "working" },
   "session.tool.success": { mood: null, activity: "working" },
@@ -81,10 +83,13 @@ function createController(initial = {}) {
       return false;
     }
 
+    if (event.type === "session.step.first-token" && state.activity === "responding") return false;
+    if (event.type === "session.idle" && (state.activity === "celebrating" || state.mood === "concerned") && pendingUserInboxIds.size === 0) return false;
     const transition = EVENT_TRANSITIONS[event.type];
     if (!transition) return false;
     const patch = {};
     if (transition.mood) patch.mood = transition.mood;
+    if (event.type === "session.idle") patch.mood = "neutral";
     if (transition.activity) patch.activity = transition.activity;
     if (transition.activity === "idle" && pendingUserInboxIds.size > 0) patch.activity = "listening";
     const changed = set(patch);
@@ -105,7 +110,7 @@ function createController(initial = {}) {
 }
 
 function visualForState(state) {
-  const pose = ["happy", "annoyed", "shy", "affectionate"].includes(state.mood)
+  const pose = ["annoyed", "shy", "affectionate"].includes(state.mood) || (state.mood === "happy" && state.activity !== "celebrating")
     ? state.mood
     : state.activity === "working" && state.mood === "concerned"
       ? "curious"

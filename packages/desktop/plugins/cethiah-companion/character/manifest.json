@@ -37,14 +37,23 @@
       "kind": "sprite",
       "loop": true,
       "fps": 1,
-      "frames": ["sprites/idle/frame-000.webp"],
+      "frames": [
+        "sprites/idle/frame-000.webp"
+      ],
       "required": true
     },
     "blink": {
       "kind": "sprite",
       "loop": false,
       "fps": 8,
-      "sheet": { "image": "sprites/states/expressions.webp", "frameWidth": 93, "frameHeight": 102, "columns": 6, "count": 1, "startFrame": 0 },
+      "sheet": {
+        "image": "sprites/states/expressions.webp",
+        "frameWidth": 93,
+        "frameHeight": 102,
+        "columns": 6,
+        "count": 1,
+        "startFrame": 0
+      },
       "required": false
     },
     "greeting": {
@@ -58,42 +67,82 @@
       "kind": "sprite",
       "loop": false,
       "fps": 1,
-      "sheet": { "image": "sprites/states/expressions.webp", "frameWidth": 93, "frameHeight": 102, "columns": 6, "count": 1, "startFrame": 2 },
+      "sheet": {
+        "image": "sprites/states/expressions.webp",
+        "frameWidth": 93,
+        "frameHeight": 102,
+        "columns": 6,
+        "count": 1,
+        "startFrame": 2
+      },
       "required": false
     },
     "annoyed": {
       "kind": "sprite",
       "loop": false,
       "fps": 1,
-      "sheet": { "image": "sprites/states/expressions.webp", "frameWidth": 93, "frameHeight": 102, "columns": 6, "count": 1, "startFrame": 3 },
+      "sheet": {
+        "image": "sprites/states/expressions.webp",
+        "frameWidth": 93,
+        "frameHeight": 102,
+        "columns": 6,
+        "count": 1,
+        "startFrame": 3
+      },
       "required": false
     },
     "curious": {
       "kind": "sprite",
       "loop": false,
       "fps": 1,
-      "sheet": { "image": "sprites/states/expressions.webp", "frameWidth": 93, "frameHeight": 102, "columns": 6, "count": 1, "startFrame": 1 },
+      "sheet": {
+        "image": "sprites/states/expressions.webp",
+        "frameWidth": 93,
+        "frameHeight": 102,
+        "columns": 6,
+        "count": 1,
+        "startFrame": 1
+      },
       "required": false
     },
     "sleepy": {
       "kind": "sprite",
       "loop": false,
       "fps": 1,
-      "sheet": { "image": "sprites/states/expressions.webp", "frameWidth": 93, "frameHeight": 102, "columns": 6, "count": 1, "startFrame": 5 },
+      "sheet": {
+        "image": "sprites/states/expressions.webp",
+        "frameWidth": 93,
+        "frameHeight": 102,
+        "columns": 6,
+        "count": 1,
+        "startFrame": 5
+      },
       "required": false
     },
     "thinking": {
       "kind": "sprite",
       "loop": true,
       "fps": 8,
-      "frames": [],
+      "sheet": {
+        "image": "sprites/motion/thinking.webp",
+        "frameWidth": 124,
+        "frameHeight": 136,
+        "columns": 4,
+        "count": 12
+      },
       "required": false
     },
     "working": {
       "kind": "sprite",
       "loop": true,
-      "fps": 8,
-      "frames": [],
+      "fps": 10,
+      "sheet": {
+        "image": "sprites/motion/working.webp",
+        "frameWidth": 124,
+        "frameHeight": 136,
+        "columns": 4,
+        "count": 12
+      },
       "required": false
     },
     "concerned": {
@@ -107,14 +156,40 @@
       "kind": "sprite",
       "loop": false,
       "fps": 12,
-      "frames": [],
+      "sheet": {
+        "image": "sprites/motion/celebrating.webp",
+        "frameWidth": 124,
+        "frameHeight": 136,
+        "columns": 4,
+        "count": 12
+      },
       "required": false
     },
     "shy": {
       "kind": "sprite",
       "loop": false,
       "fps": 1,
-      "sheet": { "image": "sprites/states/expressions.webp", "frameWidth": 93, "frameHeight": 102, "columns": 6, "count": 1, "startFrame": 4 },
+      "sheet": {
+        "image": "sprites/states/expressions.webp",
+        "frameWidth": 93,
+        "frameHeight": 102,
+        "columns": 6,
+        "count": 1,
+        "startFrame": 4
+      },
+      "required": false
+    },
+    "responding": {
+      "kind": "sprite",
+      "loop": true,
+      "fps": 10,
+      "sheet": {
+        "image": "sprites/motion/responding.webp",
+        "frameWidth": 124,
+        "frameHeight": 136,
+        "columns": 4,
+        "count": 12
+      },
       "required": false
     }
   },

@@ -1,5 +1,13 @@
 # Cethiah Companion v2 — Character and Implementation Plan
 
+## Response motion update
+
+The response state follows `session.text.started` until the next step or
+execution transition. Thinking, working, responding, and celebration now use
+12-frame motion atlases derived from the existing portraits. Celebration
+settles back to idle after a bounded delay. The atlases add subtle movement;
+independently drawn facial and mouth animation remains an artwork task.
+
 **Status:** The sprite runtime, mood/activity behavior, window interaction, and supported settings are implemented. The native window is now compact with no activity captions and grows only for a visible reply. Cethiah's original predominantly black hair and blonde highlights are restored. Remaining gates are reviewed multi-frame artwork and live native acceptance of all session transitions.
 **Target branch:** `dev`  
 **Architecture:** Integrated native desktop companion  
