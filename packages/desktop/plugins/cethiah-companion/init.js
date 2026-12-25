@@ -50,7 +50,7 @@ module.exports = plugin.defineWindow((ctx) => {
     const notesEditor = ctx.CreateEditor(typeof notes.Get() === "string" ? notes.Get() : "");
     notesEditor.Changed.Connect((text) => notes.Set(text.slice(0, 100000)));
     const storedSettings = settings.Get() || {};
-    settings.Set({ ...storedSettings, autonomousBehavior: storedSettings.autonomousBehavior !== false, reducedMotion: storedSettings.reducedMotion === true, blinkIntervalSeconds: Number.isFinite(storedSettings.blinkIntervalSeconds) ? Math.max(2.5, Math.min(8, storedSettings.blinkIntervalSeconds)) : DEFAULT_BLINK_INTERVAL_SECONDS, characterScale: Number.isFinite(storedSettings.characterScale) ? Math.max(0.75, Math.min(1.25, storedSettings.characterScale)) : 1, animationIntensity: Number.isFinite(storedSettings.animationIntensity) ? Math.max(0.5, Math.min(1.5, storedSettings.animationIntensity)) : 1 });
+    settings.Set({ ...storedSettings, autonomousBehavior: storedSettings.autonomousBehavior !== false, roaming: storedSettings.roaming !== false, reducedMotion: storedSettings.reducedMotion === true, blinkIntervalSeconds: Number.isFinite(storedSettings.blinkIntervalSeconds) ? Math.max(2.5, Math.min(8, storedSettings.blinkIntervalSeconds)) : DEFAULT_BLINK_INTERVAL_SECONDS, characterScale: Number.isFinite(storedSettings.characterScale) ? Math.max(0.75, Math.min(1.25, storedSettings.characterScale)) : 1, animationIntensity: Number.isFinite(storedSettings.animationIntensity) ? Math.max(0.5, Math.min(1.5, storedSettings.animationIntensity)) : 1 });
     let idleTask = null;
     let reactionTask = null;
     let reactionGeneration = 0;
@@ -268,10 +268,10 @@ module.exports = plugin.defineWindow((ctx) => {
 
     function scheduleRoaming() {
         cancelRoaming();
-        if (settings.Get().reducedMotion === true || !Windows.IsOpen(WINDOW_ID)) return;
+        if (settings.Get().reducedMotion === true || !settings.Get().roaming || !Windows.IsOpen(WINDOW_ID)) return;
         const generation = roamGeneration;
         roamTask = task.delay(55 + Math.random() * 35, () => {
-            if (generation !== roamGeneration || !Windows.IsOpen(WINDOW_ID)) return;
+            if (generation !== roamGeneration || settings.Get().reducedMotion || !settings.Get().roaming || !Windows.IsOpen(WINDOW_ID)) return;
             roamTask = null;
             const activity = characterController.snapshot().activity;
             if (activity === "idle" || activity === "resting") syncWindowBounds(true);
@@ -660,6 +660,27 @@ module.exports = plugin.defineWindow((ctx) => {
                     const blinkIntervalSeconds = Math.round(Math.max(2.5, Math.min(8, event.numberValue)) * 2) / 2;
                     settings.Set({ ...settings.Get(), blinkIntervalSeconds });
                     if (Windows.IsOpen(WINDOW_ID)) scheduleBlink(1);
+                    surface.Refresh();
+                }),
+            }),
+        ),
+    });
+
+    ctx.AddSetting({
+        id: "roaming",
+        title: "Roaming",
+        description: "Allow Cethiah to move to another position while idle.",
+        render: (view) => ui.settingsRow(
+            { id: "roaming", title: "Roaming", description: "Move around the display while idle. Turn off to keep the companion in place." },
+            ui.switch({
+                key: "cethiah-roaming",
+                label: "Roaming",
+                checked: !!settings.Get().roaming,
+                onChange: view.Handler((event) => {
+                    const enabled = event.checked === true;
+                    settings.Set({ ...settings.Get(), roaming: enabled });
+                    if (enabled) scheduleRoaming();
+                    else cancelRoaming();
                     surface.Refresh();
                 }),
             }),

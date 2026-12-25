@@ -1,6 +1,21 @@
 #!/usr/bin/env bash
 # Build the native Linux desktop and its matching local CLI sidecar, not Rune Web.
 set -euo pipefail
+started_at=$SECONDS
+stage=setup
+report_build_exit() {
+  local status=$?
+  if (( status == 0 )); then
+    printf 'Cethiah build finished in %ss\n' "$((SECONDS - started_at))"
+  else
+    printf 'Cethiah build failed during %s after %ss (exit %s)\n' "$stage" "$((SECONDS - started_at))" "$status" >&2
+  fi
+}
+trap report_build_exit EXIT
+build_stage() {
+  stage=$1
+  printf '\n[%ss] %s\n' "$((SECONDS - started_at))" "$stage"
+}
 cd -- "$(dirname -- "$0")/.."
 [[ $(uname -sm) == "Linux x86_64" ]] || { echo "Linux x86_64 required" >&2; exit 1; }
 if ! command -v bun >/dev/null; then
@@ -13,17 +28,22 @@ case "${1:-all}" in
   *) echo 'Usage: ./script/build-cethiah.sh [--cli-only|--desktop-only]' >&2; exit 2 ;;
 esac
 if [[ ${1:-} != --desktop-only ]]; then
+  build_stage 'CLI preflight'
   ./script/cethiah-preflight.sh
+  build_stage 'Workspace dependencies'
   HUSKY=0 bun install --frozen-lockfile --ignore-scripts
   # Keep the package version for provider compatibility, but match the desktop's
   # local registration and port. The latest channel belongs to upstream OpenCode.
   version=$(bun -p 'require("./packages/cli/package.json").version')
+  build_stage 'CLI compilation'
   (cd packages/cli && OPENCODE_CHANNEL=local OPENCODE_VERSION="$version" bun run build --single --skip-web-ui --skip-install --skip-ripgrep)
 fi
 if [[ ${1:-} != --cli-only ]]; then
+  build_stage 'Desktop compilation (one Cargo job)'
   cd packages/desktop
   export OPENCODE_RUNE_BUILD_CHANNEL=local OPENCODE_RUNE_BUNDLE_ID=ai.cethiah.desktop
   export OPENCODE_RUNE_WINDOW_TITLE=Cethiah OPENCODE_RUNE_URL_SCHEME=cethiah
   export CARGO_INCREMENTAL=0
-  cargo build --locked -j 1 --profile dev-fast --no-default-features --features embed-plugins,knobs -p opencode-desktop
+  cargo build --locked -j 1 --profile dev-fast --no-default-features --features embed-plugins,knobs -p opencode-desktop \
+    --config 'profile.dev-fast.package.rune-runtime.opt-level=0'
 fi

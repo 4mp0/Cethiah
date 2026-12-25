@@ -52,8 +52,12 @@ Cethiah repository.
   The 300×164 reply state still needs a live reply acceptance run; the window
   is confirmed pinned across Hyprland workspaces. Atlas cells remain static
   poses, while the renderer now accepts up to 60 frames at 60 fps.
-- **Skills and web search:** the native browser tool issue was addressed in
-  earlier pushed work; confirm its PR/CI status during integration.
+- **Skills and agents:** the integrated branch includes the Cethiah specialist
+  agent definitions. The active profile has the orchestrator and researcher,
+  user skills and plugins, and disabled MCP definitions. Verify discovery in
+  the installed app after profile changes.
+- **Web search:** automatic provider fallback is implemented. A live query
+  with an available provider is still needed to confirm end-to-end behavior.
 - **WSL:** the direct integration branch removes the helper's fetch of
   OpenCode's installer. Automatic WSL CLI installation is disabled
   until Cethiah has a distributable CLI artifact; manual setup is explained in
@@ -104,8 +108,9 @@ Cethiah repository.
   desktop build, and TUI companion regression passed. Core preflight exposed
   an incorrect relative `cd` in the preflight script; that fix is included in
   the current follow-up.
-- [x] Confirm integrated feature commits are present on `origin/dev` at
-  `51371928664004a8c8721a9bb30446b873a0a3f8`.
+- [x] Confirm the consolidated local `dev` revision is present on GitHub.
+  The direct push of `30d3f3e002` succeeded. CI and live acceptance remain
+  separate checks.
 
 ### P1 — finish companion artwork and interaction
 
@@ -123,8 +128,10 @@ Cethiah repository.
 
 ### P1 — verify settings backup and sync
 
-- [ ] Run CLI profile tests and package type checks from the correct package
-  directories after dependencies are installed.
+- [x] Implement local import/export and GitHub profile transfer with preview
+  and rollback. Focused profile tests passed in CI.
+- [ ] Verify installed GUI preview, conflict messaging, and a private GitHub
+  round trip using a disposable profile.
 - [ ] Exercise export, preview, import, conflict handling, rollback, and
   GitHub optimistic concurrency with a disposable private repo.
 - [ ] Confirm profile payloads contain no provider auth, OAuth files, MCP env
@@ -177,8 +184,42 @@ Do not run another Cargo build while this attempt is active.
 - [x] PR #21 merged into `dev` for web search fallback.
 - [x] PRs #22, #23, #24, and #25 closed at the user's request.
 - [x] Their commits are collected on the integrated `direct-dev` branch.
-- [ ] Push `direct-dev` to `origin/dev`; verify the commit on GitHub.
+- [x] Push consolidated `dev` to `origin/dev` and verify the GitHub revision
+  `30d3f3e002`.
+  The local consolidation includes the repair branch specialist definitions.
 - [ ] Cethiah's own WSL CLI artifact remains a tracked dependency before
   automatic install can return.
 - [ ] Do not force-push `dev`, merge a failed build, or claim a live Linux
   acceptance test that was not run.
+
+## Next implementation checkpoints
+
+The companion detail is tracked in [its implementation plan](docs/companion/IMPLEMENTATION_PLAN.md).
+Settings behavior is described in [the backup guide](docs/settings-backup-sync.md).
+
+1. **Companion placement and motion** — Implement display-aware placement and
+   state feedback, then check a real reply at each screen edge, rapid session
+   changes, click reactions, reduced motion, and workspace switching. Keep the
+   idle window compact and the reply readable. Record compositor and results.
+   The Roaming setting now lets users stop automatic movement while retaining
+   reply resizing. Verify the switch in the installed desktop app.
+2. **Settings usability** — Improve the settings screen's transfer feedback
+   and recovery guidance. Verify export/import and GitHub push/pull with a
+   disposable profile, including a conflicting update and local rollback.
+   The restore dialog now offers merge or replace behavior before preview.
+3. **Character animation** — Obtain reviewed transparent multi-frame artwork
+   matching the original character. Add it to the manifest, validate frame
+   dimensions and playback, and review the packaged result. Existing poses
+   remain the fallback until approved frames are available.
+4. **Release readiness** — Run the focused package checks and the repository
+   check when preparing the integrated release. Build one desktop target at a
+   time with the memory-limited command above. Record the exact revision,
+   platform, build result, and live acceptance gaps before distribution.
+
+### Progress rules
+
+- Mark work complete only after the implementation and its stated verification
+  are available. Distinguish source checks from installed-app acceptance.
+- Keep local changes intact during branch integration. Use ordinary pushes to
+  `dev` and record any remote rejection or pending CI result.
+- Track remaining work here and in the focused companion plan as appropriate.

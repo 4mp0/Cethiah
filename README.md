@@ -29,6 +29,8 @@ cargo build -p opencode-desktop --no-default-features --features knobs
 
 For a memory constrained desktop build, use one Cargo job and the `dev-fast`
 profile as documented in [PLAN.md](PLAN.md).
+The local `./script/build-cethiah.sh` command reports each build stage and its
+elapsed time. Use `--cli-only` or `--desktop-only` to build one component.
 
 ## Companion
 

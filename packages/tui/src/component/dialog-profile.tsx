@@ -10,6 +10,7 @@ import { useToast } from "../ui/toast"
 import { run } from "../profile"
 
 type Action = "export" | "import" | "push" | "pull" | "rollback"
+type ImportMode = "merge" | "replace"
 type Preview = { readonly token: string; readonly message: string; readonly items: string[] }
 
 export function DialogProfile(props: { readonly onClose: () => void }) {
@@ -36,7 +37,7 @@ export function DialogProfile(props: { readonly onClose: () => void }) {
     ))
   }
 
-  async function preview(action: Action, target = "") {
+  async function preview(action: Action, target = "", mode: ImportMode = "merge") {
     setBusy(true)
     const result = await run([`${action}-preview`, target]).finally(() => setBusy(false))
     if (!result.ok || !("token" in result) || !result.token) {
@@ -48,16 +49,18 @@ export function DialogProfile(props: { readonly onClose: () => void }) {
     dialog.replace(() => (
       <DialogConfirm
         title="Review settings backup"
-        message={`${current.message}\n\n${current.items.join("\n")}`}
-        label={{ confirm: action === "pull" || action === "import" ? "review import" : "continue", cancel: "back" }}
-        onConfirm={() => void apply(action, target, current)}
-        onCancel={() => dialog.replace(() => <DialogProfile onClose={props.onClose} />)}
+        message={`${action === "import" || action === "pull" ? `Import mode: ${mode}\n` : ""}${current.message}\n\n${current.items.join("\n")}`}
+        label={{ confirm: "continue", cancel: "back" }}
+        onConfirm={() => void apply(action, target, current, mode)}
+        onCancel={() => queueMicrotask(() => dialog.replace(() => <DialogProfile onClose={props.onClose} />))}
       />
     ))
   }
 
-  async function apply(action: Action, target: string, current: Preview) {
-    const result = await run([action, target, current.token])
+  async function apply(action: Action, target: string, current: Preview, mode: ImportMode) {
+    const operation =
+      mode === "replace" && action === "import" ? "replace" : mode === "replace" && action === "pull" ? "pull-replace" : action
+    const result = await run([operation, target, current.token])
     if (result.ok) {
       toast.show({ variant: "success", message: result.message })
       return
@@ -65,9 +68,24 @@ export function DialogProfile(props: { readonly onClose: () => void }) {
     toast.error(result.message)
   }
 
+  function importMode(action: "import" | "pull", target: string) {
+    dialog.replace(() => (
+      <DialogSelect<ImportMode>
+        title="Choose import behavior"
+        options={[
+          { value: "merge", title: "Merge settings", description: "Keep existing definitions when they conflict" },
+          { value: "replace", title: "Replace conflicts", description: "Use incoming definitions for conflicting files" },
+        ]}
+        onCancel={() => dialog.replace(() => <DialogProfile onClose={props.onClose} />)}
+        onSelect={(option) => void preview(action, target, option.value)}
+      />
+    ))
+  }
+
   function github(action: "push" | "pull") {
     if (profile.repo.trim()) {
-      void preview(action, profile.repo.trim())
+      if (action === "pull") importMode(action, profile.repo.trim())
+      else void preview(action, profile.repo.trim())
       return
     }
     prompt(
@@ -75,7 +93,8 @@ export function DialogProfile(props: { readonly onClose: () => void }) {
       "",
       (value) => {
         void updateProfile((draft) => (draft.repo = value.trim()))
-        void preview(action, value.trim())
+        if (action === "pull") importMode(action, value.trim())
+        else void preview(action, value.trim())
       },
       "Enter owner/repo or a GitHub repository URL. Use a private repo and run gh auth login first.",
     )
@@ -120,8 +139,8 @@ export function DialogProfile(props: { readonly onClose: () => void }) {
           prompt(
             "Import local backup",
             "",
-            (value) => void preview("import", value.trim()),
-            "Enter an absolute path to a Cethiah profile JSON backup.",
+            (value) => importMode("import", value.trim()),
+            "Enter an absolute path to a Cethiah JSON backup or an OpenCode config folder.",
           )
           return
         }

@@ -1,5 +1,14 @@
 # Progress
 
+## Current integration
+
+- [x] Consolidated the companion and repair histories into `dev` and pushed them to GitHub.
+- [x] Added build stage timing and failure reporting to `script/build-cethiah.sh`. Desktop builds use one Cargo job and the documented runtime optimization setting.
+- [x] Added a persistent Roaming switch to companion settings. It stops automatic movement immediately and leaves reply resizing available.
+- [x] Added merge or replace selection to settings restore, with the chosen mode shown before confirmation. Local folder imports are now discoverable in the prompt.
+- [ ] Verify the new settings flow and roaming switch in the installed app.
+- [ ] Review and integrate the next companion and settings improvements.
+
 Last updated: 2026-12-24
 
 ## GitHub automation milestone
