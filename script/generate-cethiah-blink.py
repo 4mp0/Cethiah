@@ -31,6 +31,9 @@ for index, amount in enumerate((0, 0.3, 0.65, 1, 0.65, 0.3, 0)):
         mask = mask.filter(ImageFilter.GaussianBlur(0.7))
     frame = Image.composite(closed, opened, mask)
     atlas.paste(frame, (index * SIZE[0], 0))
+    directory = ROOT / "motion/blink"
+    directory.mkdir(parents=True, exist_ok=True)
+    frame.save(directory / f"frame-{index:03}.webp", "WEBP", lossless=True, method=6)
 
 destination = ROOT / "motion/blink.webp"
 destination.parent.mkdir(parents=True, exist_ok=True)

@@ -53,7 +53,16 @@
         "columns": 7,
         "count": 7
       },
-      "required": false
+      "required": false,
+      "frames": [
+        "sprites/motion/blink/frame-000.webp",
+        "sprites/motion/blink/frame-001.webp",
+        "sprites/motion/blink/frame-002.webp",
+        "sprites/motion/blink/frame-003.webp",
+        "sprites/motion/blink/frame-004.webp",
+        "sprites/motion/blink/frame-005.webp",
+        "sprites/motion/blink/frame-006.webp"
+      ]
     },
     "greeting": {
       "kind": "sprite",
@@ -66,7 +75,33 @@
         "columns": 6,
         "count": 24
       },
-      "required": false
+      "required": false,
+      "frames": [
+        "sprites/motion/greeting/frame-000.webp",
+        "sprites/motion/greeting/frame-001.webp",
+        "sprites/motion/greeting/frame-002.webp",
+        "sprites/motion/greeting/frame-003.webp",
+        "sprites/motion/greeting/frame-004.webp",
+        "sprites/motion/greeting/frame-005.webp",
+        "sprites/motion/greeting/frame-006.webp",
+        "sprites/motion/greeting/frame-007.webp",
+        "sprites/motion/greeting/frame-008.webp",
+        "sprites/motion/greeting/frame-009.webp",
+        "sprites/motion/greeting/frame-010.webp",
+        "sprites/motion/greeting/frame-011.webp",
+        "sprites/motion/greeting/frame-011.webp",
+        "sprites/motion/greeting/frame-010.webp",
+        "sprites/motion/greeting/frame-009.webp",
+        "sprites/motion/greeting/frame-008.webp",
+        "sprites/motion/greeting/frame-007.webp",
+        "sprites/motion/greeting/frame-006.webp",
+        "sprites/motion/greeting/frame-005.webp",
+        "sprites/motion/greeting/frame-004.webp",
+        "sprites/motion/greeting/frame-003.webp",
+        "sprites/motion/greeting/frame-002.webp",
+        "sprites/motion/greeting/frame-001.webp",
+        "sprites/motion/greeting/frame-000.webp"
+      ]
     },
     "happy": {
       "kind": "sprite",
@@ -80,7 +115,10 @@
         "count": 1,
         "startFrame": 2
       },
-      "required": false
+      "required": false,
+      "frames": [
+        "sprites/expressions/happy.webp"
+      ]
     },
     "annoyed": {
       "kind": "sprite",
@@ -94,7 +132,10 @@
         "count": 1,
         "startFrame": 3
       },
-      "required": false
+      "required": false,
+      "frames": [
+        "sprites/expressions/annoyed.webp"
+      ]
     },
     "curious": {
       "kind": "sprite",
@@ -108,7 +149,10 @@
         "count": 1,
         "startFrame": 1
       },
-      "required": false
+      "required": false,
+      "frames": [
+        "sprites/expressions/curious.webp"
+      ]
     },
     "sleepy": {
       "kind": "sprite",
@@ -122,7 +166,10 @@
         "count": 1,
         "startFrame": 5
       },
-      "required": false
+      "required": false,
+      "frames": [
+        "sprites/expressions/sleepy.webp"
+      ]
     },
     "thinking": {
       "kind": "sprite",
@@ -135,7 +182,33 @@
         "columns": 6,
         "count": 24
       },
-      "required": false
+      "required": false,
+      "frames": [
+        "sprites/motion/thinking/frame-000.webp",
+        "sprites/motion/thinking/frame-001.webp",
+        "sprites/motion/thinking/frame-002.webp",
+        "sprites/motion/thinking/frame-003.webp",
+        "sprites/motion/thinking/frame-004.webp",
+        "sprites/motion/thinking/frame-005.webp",
+        "sprites/motion/thinking/frame-006.webp",
+        "sprites/motion/thinking/frame-005.webp",
+        "sprites/motion/thinking/frame-004.webp",
+        "sprites/motion/thinking/frame-003.webp",
+        "sprites/motion/thinking/frame-002.webp",
+        "sprites/motion/thinking/frame-001.webp",
+        "sprites/motion/thinking/frame-000.webp",
+        "sprites/motion/thinking/frame-013.webp",
+        "sprites/motion/thinking/frame-014.webp",
+        "sprites/motion/thinking/frame-015.webp",
+        "sprites/motion/thinking/frame-016.webp",
+        "sprites/motion/thinking/frame-017.webp",
+        "sprites/motion/thinking/frame-018.webp",
+        "sprites/motion/thinking/frame-017.webp",
+        "sprites/motion/thinking/frame-016.webp",
+        "sprites/motion/thinking/frame-015.webp",
+        "sprites/motion/thinking/frame-014.webp",
+        "sprites/motion/thinking/frame-013.webp"
+      ]
     },
     "working": {
       "kind": "sprite",
@@ -148,7 +221,33 @@
         "columns": 6,
         "count": 24
       },
-      "required": false
+      "required": false,
+      "frames": [
+        "sprites/motion/working/frame-000.webp",
+        "sprites/motion/working/frame-001.webp",
+        "sprites/motion/working/frame-002.webp",
+        "sprites/motion/working/frame-003.webp",
+        "sprites/motion/working/frame-002.webp",
+        "sprites/motion/working/frame-001.webp",
+        "sprites/motion/working/frame-000.webp",
+        "sprites/motion/working/frame-007.webp",
+        "sprites/motion/working/frame-008.webp",
+        "sprites/motion/working/frame-009.webp",
+        "sprites/motion/working/frame-008.webp",
+        "sprites/motion/working/frame-007.webp",
+        "sprites/motion/working/frame-000.webp",
+        "sprites/motion/working/frame-001.webp",
+        "sprites/motion/working/frame-002.webp",
+        "sprites/motion/working/frame-003.webp",
+        "sprites/motion/working/frame-002.webp",
+        "sprites/motion/working/frame-001.webp",
+        "sprites/motion/working/frame-000.webp",
+        "sprites/motion/working/frame-007.webp",
+        "sprites/motion/working/frame-008.webp",
+        "sprites/motion/working/frame-009.webp",
+        "sprites/motion/working/frame-008.webp",
+        "sprites/motion/working/frame-007.webp"
+      ]
     },
     "concerned": {
       "kind": "sprite",
@@ -161,7 +260,33 @@
         "columns": 6,
         "count": 24
       },
-      "required": false
+      "required": false,
+      "frames": [
+        "sprites/motion/concerned/frame-000.webp",
+        "sprites/motion/concerned/frame-001.webp",
+        "sprites/motion/concerned/frame-002.webp",
+        "sprites/motion/concerned/frame-003.webp",
+        "sprites/motion/concerned/frame-004.webp",
+        "sprites/motion/concerned/frame-005.webp",
+        "sprites/motion/concerned/frame-006.webp",
+        "sprites/motion/concerned/frame-007.webp",
+        "sprites/motion/concerned/frame-008.webp",
+        "sprites/motion/concerned/frame-009.webp",
+        "sprites/motion/concerned/frame-010.webp",
+        "sprites/motion/concerned/frame-011.webp",
+        "sprites/motion/concerned/frame-011.webp",
+        "sprites/motion/concerned/frame-010.webp",
+        "sprites/motion/concerned/frame-009.webp",
+        "sprites/motion/concerned/frame-008.webp",
+        "sprites/motion/concerned/frame-007.webp",
+        "sprites/motion/concerned/frame-006.webp",
+        "sprites/motion/concerned/frame-005.webp",
+        "sprites/motion/concerned/frame-004.webp",
+        "sprites/motion/concerned/frame-003.webp",
+        "sprites/motion/concerned/frame-002.webp",
+        "sprites/motion/concerned/frame-001.webp",
+        "sprites/motion/concerned/frame-000.webp"
+      ]
     },
     "celebrating": {
       "kind": "sprite",
@@ -174,7 +299,33 @@
         "columns": 6,
         "count": 24
       },
-      "required": false
+      "required": false,
+      "frames": [
+        "sprites/motion/celebrating/frame-000.webp",
+        "sprites/motion/celebrating/frame-001.webp",
+        "sprites/motion/celebrating/frame-002.webp",
+        "sprites/motion/celebrating/frame-003.webp",
+        "sprites/motion/celebrating/frame-004.webp",
+        "sprites/motion/celebrating/frame-005.webp",
+        "sprites/motion/celebrating/frame-006.webp",
+        "sprites/motion/celebrating/frame-007.webp",
+        "sprites/motion/celebrating/frame-008.webp",
+        "sprites/motion/celebrating/frame-009.webp",
+        "sprites/motion/celebrating/frame-010.webp",
+        "sprites/motion/celebrating/frame-011.webp",
+        "sprites/motion/celebrating/frame-011.webp",
+        "sprites/motion/celebrating/frame-010.webp",
+        "sprites/motion/celebrating/frame-009.webp",
+        "sprites/motion/celebrating/frame-008.webp",
+        "sprites/motion/celebrating/frame-007.webp",
+        "sprites/motion/celebrating/frame-006.webp",
+        "sprites/motion/celebrating/frame-005.webp",
+        "sprites/motion/celebrating/frame-004.webp",
+        "sprites/motion/celebrating/frame-003.webp",
+        "sprites/motion/celebrating/frame-002.webp",
+        "sprites/motion/celebrating/frame-001.webp",
+        "sprites/motion/celebrating/frame-000.webp"
+      ]
     },
     "shy": {
       "kind": "sprite",
@@ -188,7 +339,10 @@
         "count": 1,
         "startFrame": 4
       },
-      "required": false
+      "required": false,
+      "frames": [
+        "sprites/expressions/shy.webp"
+      ]
     },
     "responding": {
       "kind": "sprite",
@@ -201,7 +355,33 @@
         "columns": 6,
         "count": 24
       },
-      "required": false
+      "required": false,
+      "frames": [
+        "sprites/motion/responding/frame-000.webp",
+        "sprites/motion/responding/frame-001.webp",
+        "sprites/motion/responding/frame-002.webp",
+        "sprites/motion/responding/frame-003.webp",
+        "sprites/motion/responding/frame-004.webp",
+        "sprites/motion/responding/frame-005.webp",
+        "sprites/motion/responding/frame-006.webp",
+        "sprites/motion/responding/frame-005.webp",
+        "sprites/motion/responding/frame-004.webp",
+        "sprites/motion/responding/frame-003.webp",
+        "sprites/motion/responding/frame-002.webp",
+        "sprites/motion/responding/frame-001.webp",
+        "sprites/motion/responding/frame-000.webp",
+        "sprites/motion/responding/frame-013.webp",
+        "sprites/motion/responding/frame-014.webp",
+        "sprites/motion/responding/frame-015.webp",
+        "sprites/motion/responding/frame-016.webp",
+        "sprites/motion/responding/frame-017.webp",
+        "sprites/motion/responding/frame-018.webp",
+        "sprites/motion/responding/frame-017.webp",
+        "sprites/motion/responding/frame-016.webp",
+        "sprites/motion/responding/frame-015.webp",
+        "sprites/motion/responding/frame-014.webp",
+        "sprites/motion/responding/frame-013.webp"
+      ]
     },
     "listening": {
       "kind": "sprite",
@@ -214,7 +394,33 @@
         "columns": 6,
         "count": 24
       },
-      "required": false
+      "required": false,
+      "frames": [
+        "sprites/motion/listening/frame-000.webp",
+        "sprites/motion/listening/frame-001.webp",
+        "sprites/motion/listening/frame-002.webp",
+        "sprites/motion/listening/frame-003.webp",
+        "sprites/motion/listening/frame-004.webp",
+        "sprites/motion/listening/frame-005.webp",
+        "sprites/motion/listening/frame-006.webp",
+        "sprites/motion/listening/frame-005.webp",
+        "sprites/motion/listening/frame-004.webp",
+        "sprites/motion/listening/frame-003.webp",
+        "sprites/motion/listening/frame-002.webp",
+        "sprites/motion/listening/frame-001.webp",
+        "sprites/motion/listening/frame-000.webp",
+        "sprites/motion/listening/frame-013.webp",
+        "sprites/motion/listening/frame-014.webp",
+        "sprites/motion/listening/frame-015.webp",
+        "sprites/motion/listening/frame-016.webp",
+        "sprites/motion/listening/frame-017.webp",
+        "sprites/motion/listening/frame-018.webp",
+        "sprites/motion/listening/frame-017.webp",
+        "sprites/motion/listening/frame-016.webp",
+        "sprites/motion/listening/frame-015.webp",
+        "sprites/motion/listening/frame-014.webp",
+        "sprites/motion/listening/frame-013.webp"
+      ]
     }
   },
   "rig": {

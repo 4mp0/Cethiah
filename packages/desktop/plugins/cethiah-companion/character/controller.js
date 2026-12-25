@@ -10,17 +10,7 @@ const ACTIVITY_POSES = Object.freeze({
   working: "working",
   responding: "responding",
   celebrating: "celebrating",
-  resting: "sleepy",
-});
-
-const ACTIVITY_TRANSITIONS = Object.freeze({
-  listening: "scale spring:0.18:0.04",
-  thinking: "scale spring:0.18:0.04",
-  working: "scale spring:0.18:0.04",
-  responding: "scale spring:0.18:0.04",
-  celebrating: "scale spring:0.24:0.08",
-  resting: "scale spring:0.18:0.04",
-  idle: "scale spring:0.18:0.04",
+  resting: "idle",
 });
 
 const EVENT_TRANSITIONS = Object.freeze({
@@ -120,10 +110,9 @@ function visualForState(state) {
       : ["annoyed", "shy", "affectionate"].includes(state.mood)
         ? state.mood
         : ACTIVITY_POSES[state.activity] || state.mood;
-  const transition = ACTIVITY_TRANSITIONS[state.activity] || ACTIVITY_TRANSITIONS.idle;
   // The old sprite must disappear immediately when a new pose takes over.
   // Animating both layers produces a visible double character on transparency.
-  return { pose, enter: transition, exit: "none" };
+  return { pose, enter: "none", exit: "none" };
 }
 
 module.exports = { MOODS, ACTIVITIES, createController, visualForState };

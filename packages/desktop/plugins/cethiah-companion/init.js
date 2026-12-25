@@ -12,9 +12,6 @@ const WINDOW_ID = "companion";
 const MAX_TEXT = 700;
 const REPLY_SECONDS = 8;
 const DEFAULT_BLINK_INTERVAL_SECONDS = 4.5;
-const BREATHING_PERIOD_SECONDS = 5.2;
-const BREATHING_TICK_SECONDS = 1 / 16;
-const BREATHING_SCALE = 0.008;
 const COMPACT_BOUNDS = Object.freeze({ width: 132, height: 142 });
 const REPLY_BOUNDS = Object.freeze({ width: 306, height: 164 });
 const RESIZE_RETRY_DELAYS = Object.freeze([0.12, 0.28, 0.55]);
@@ -69,9 +66,6 @@ module.exports = plugin.defineWindow((ctx) => {
     let isBlinking = false;
     let blinkGeneration = 0;
     let idleGeneration = 0;
-    let breathingTask = null;
-    let breathingGeneration = 0;
-    let breathingScale = 1;
     let roamTask = null;
     let roamGeneration = 0;
     let resizeRetry = null;
@@ -79,7 +73,6 @@ module.exports = plugin.defineWindow((ctx) => {
     let scaleResizeTask = null;
     let currentBounds = { x: -1, y: -1, ...COMPACT_BOUNDS };
     let resizeReopenBounds = null;
-    let reactionPreviousMood = "neutral";
     let reactionMood = null;
     let terminalTask = null;
     let terminalGeneration = 0;
@@ -159,47 +152,6 @@ module.exports = plugin.defineWindow((ctx) => {
         isBlinking = false;
     }
 
-    function cancelBreathing() {
-        breathingGeneration += 1;
-        if (breathingTask) task.cancel(breathingTask);
-        breathingTask = null;
-        breathingScale = 1;
-    }
-
-    function scheduleBreathing() {
-        if (breathingTask) task.cancel(breathingTask);
-        if (!Windows.IsOpen(WINDOW_ID) || motionReduced()) {
-            breathingTask = null;
-            breathingScale = 1;
-            return;
-        }
-        const generation = ++breathingGeneration;
-        const startedAt = Date.now();
-        const tick = () => {
-            if (generation !== breathingGeneration) return;
-            if (!Windows.IsOpen(WINDOW_ID) || motionReduced()) {
-                breathingTask = null;
-                breathingScale = 1;
-                return;
-            }
-            const period = BREATHING_PERIOD_SECONDS / (settings.Get().animationIntensity || 1);
-            const phase = ((Date.now() - startedAt) / (period * 1000)) % 1;
-            if (["listening", "thinking", "working", "responding", "celebrating", "greeting", "concerned"].includes(activePose)) {
-                breathingScale = 1;
-                breathingTask = task.delay(BREATHING_TICK_SECONDS, tick);
-                return;
-            }
-            // Avoid redrawing the transparent window for imperceptible changes.
-            const scale = 1 + Math.round(((1 - Math.cos(phase * Math.PI * 2)) / 2) * BREATHING_SCALE / 0.002) * 0.002;
-            if (scale !== breathingScale) {
-                breathingScale = scale;
-                surface.Refresh();
-            }
-            breathingTask = task.delay(BREATHING_TICK_SECONDS, tick);
-        };
-        breathingTask = task.delay(BREATHING_TICK_SECONDS, tick);
-    }
-
     function cancelAutonomousIdle() {
         idleGeneration += 1;
         if (idleTask) task.cancel(idleTask);
@@ -225,35 +177,29 @@ module.exports = plugin.defineWindow((ctx) => {
     }
 
     function settleReaction() {
-        if (!reactionTask) return;
-        if (characterController.snapshot().mood === reactionMood) characterController.set({ mood: reactionPreviousMood });
         reactionMood = null;
         cancelReaction();
     }
 
     const characterController = createController();
+    const reactionController = createController();
 
     // Load the required idle state immediately. Other states are lazy-loaded
     // from the manifest when first selected, and each image handle is reused.
     const sequenceCache = Object.create(null);
+    const frameCache = new Map();
     function loadSequence(name) {
         const spec = characterManifest.states && characterManifest.states[name];
         if (!spec) return null;
         if (!sequenceCache[name]) {
-            const sheet = spec.sheet;
-            const sheetImage = sheet && typeof sheet.image === "string" ? Images.Load("character/" + sheet.image) : null;
-            const startFrame = Math.max(0, Math.floor(sheet && sheet.startFrame || 0));
-            const frames = sheet && typeof sheet.image === "string" && sheet.columns > 0 && sheet.frameWidth > 0 && sheet.frameHeight > 0
-                ? Array.from({ length: Math.max(0, Math.floor(sheet.count || 0)) }, (_, index) => ({
-                    image: sheetImage,
-                    x: ((index + startFrame) % sheet.columns) * sheet.frameWidth,
-                    y: Math.floor((index + startFrame) / sheet.columns) * sheet.frameHeight,
-                    width: sheet.frameWidth,
-                    height: sheet.frameHeight,
-                    sheetWidth: sheet.sheetWidth || sheet.columns * sheet.frameWidth,
-                    sheetHeight: sheet.sheetHeight || Math.ceil(sheet.count / sheet.columns) * sheet.frameHeight,
-                }))
-                : Array.isArray(spec.frames) ? spec.frames.map((frame) => ({ image: Images.Load("character/" + frame) })) : [];
+            // Native images are individual frames. Atlas offsets can place
+            // texture bounds outside the window and produce clipped frames.
+            const frames = Array.isArray(spec.frames)
+                ? spec.frames.map((frame) => {
+                    if (!frameCache.has(frame)) frameCache.set(frame, { image: Images.Load("character/" + frame) });
+                    return frameCache.get(frame);
+                })
+                : [];
             if (frames.length === 0) return null;
             sequenceCache[name] = {
                 frames,
@@ -266,22 +212,18 @@ module.exports = plugin.defineWindow((ctx) => {
     const idleSequence = loadSequence("idle");
     const idleAsset = idleSequence && idleSequence.frames[0] ? idleSequence.frames[0] : null;
     let activeCharacterFrame = idleAsset;
+    let lastReadyCharacterFrame = null;
     let activePose = null;
     let pausedPose = null;
     let spritePlayer = null;
+    let sequenceTask = null;
+    let sequenceGeneration = 0;
+    loadSequence("blink");
     const balloon = Images.FromSvg(BALLOON);
 
-    function renderCharacterFrame(frame, width, height, opacity = 1, label) {
-        if (frame.x === undefined) {
-            return ui.image({ image: frame.image, label, w: width, h: height, pin: { left: 0, top: 0 }, opacity });
-        }
-        const scale = width / frame.width;
-        return ui.frame(
-            { w: width, h: height, pin: { left: 0, top: 0 }, clip: true, opacity },
-            [ui.image({ image: frame.image, label, w: frame.sheetWidth * scale, h: frame.sheetHeight * scale, pin: { left: -frame.x * scale, top: -frame.y * scale } })],
-        );
+    function renderCharacterFrame(frame, width, height) {
+        return ui.image({ image: frame.image, label: "Cethiah", w: width, h: height, pin: { left: 0, top: 0 } });
     }
-
 
     // Don't expose a restored conversation when the desktop starts. Clicking
     // the character can reveal that reply, or dismiss a new one while it streams.
@@ -397,7 +339,6 @@ module.exports = plugin.defineWindow((ctx) => {
         }
         pausedPose = null;
         scheduleBlink(1.2);
-        scheduleBreathing();
         scheduleRoaming();
         // Re-arm autonomous idle when the companion becomes visible again.
         scheduleAutonomousIdle();
@@ -427,7 +368,6 @@ module.exports = plugin.defineWindow((ctx) => {
                         syncWindowBounds(false, true);
                         syncCharacterPose(true);
                         scheduleBlink(1.2);
-                        scheduleBreathing();
                         scheduleRoaming();
                         scheduleAutonomousIdle();
                         surface.Refresh();
@@ -438,14 +378,15 @@ module.exports = plugin.defineWindow((ctx) => {
             cancelResizeRetries();
             if (scaleResizeTask) task.cancel(scaleResizeTask);
             scaleResizeTask = null;
-            cancelBreathing();
             cancelAutonomousIdle();
             cancelRoaming();
             settleReaction();
             cancelBlink();
             blinkTask = null;
             isBlinking = false;
-            pausedPose = activePose;
+            const wasPreparing = sequenceTask !== null;
+            cancelSequencePreparation();
+            pausedPose = !wasPreparing && spritePlayer && spritePlayer.snapshot().frameCount > 1 ? activePose : null;
             if (spritePlayer) spritePlayer.pause();
             expireAfterReading(null);
             preview = { mode: "new", since: Date.now() };
@@ -453,13 +394,15 @@ module.exports = plugin.defineWindow((ctx) => {
         render: () => {
             const children = [];
             const selectedAsset = activeCharacterFrame || idleAsset;
-            const selectedState = selectedAsset ? Images.State(selectedAsset.image) : null;
-            const idleState = idleAsset
-                ? (selectedAsset === idleAsset ? selectedState : Images.State(idleAsset.image))
-                : null;
-            const character = selectedState && selectedState.status === "loaded"
-                ? selectedAsset
-                : idleState && idleState.status === "loaded" ? idleAsset : null;
+            // Keep the last decoded frame visible while the next one loads.
+            // Falling back to idle on every load caused visible pose flashes.
+            if (selectedAsset && Images.State(selectedAsset.image).status === "loaded") {
+                lastReadyCharacterFrame = selectedAsset;
+            }
+            if (!lastReadyCharacterFrame && idleAsset && Images.State(idleAsset.image).status === "loaded") {
+                lastReadyCharacterFrame = idleAsset;
+            }
+            const character = lastReadyCharacterFrame;
             const reply = latestReply();
             const shownReply = visible(reply);
             if (shownReply !== renderedReplyVisible) {
@@ -468,7 +411,7 @@ module.exports = plugin.defineWindow((ctx) => {
             }
             if (character) {
                 const characterScale = settings.Get().characterScale || 1;
-                const props = { w: (shownReply ? 128 : 124) * characterScale, h: 140 * characterScale, scale: breathingScale, origin: { x: 0.5, y: 1 }, pin: { right: 0, bottom: 0 } };
+                const props = { w: 124 * characterScale, h: 140 * characterScale, pin: { right: 0, bottom: 0 } };
                 props.label = reply ? (shownReply ? "Hide reply" : "Show latest reply") : "Interact with Cethiah";
                 props.onPress = () => {
                     if (reply) {
@@ -480,19 +423,14 @@ module.exports = plugin.defineWindow((ctx) => {
                     cancelBlink();
                     blinkTask = null;
                     isBlinking = false;
-                    if (!reactionTask) reactionPreviousMood = characterController.snapshot().mood;
-                    characterController.interact();
-                    reactionMood = characterController.snapshot().mood;
+                    reactionController.interact();
+                    reactionMood = reactionController.snapshot().mood;
                     syncCharacterPose();
                     cancelReaction();
                     const generation = reactionGeneration;
-                    const reactionState = characterController.snapshot();
                     reactionTask = task.delay(1.8, () => {
                         if (generation !== reactionGeneration) return;
                         reactionTask = null;
-                        const current = characterController.snapshot();
-                        if (current.revision !== reactionState.revision || current.mood !== reactionState.mood) return;
-                        characterController.set({ mood: reactionPreviousMood });
                         reactionMood = null;
                         syncCharacterPose();
                         surface.Refresh();
@@ -503,10 +441,10 @@ module.exports = plugin.defineWindow((ctx) => {
                 };
                 const visual = visualForState(characterController.snapshot());
                 const noMotion = motionReduced();
-                props.key = `cethiah-${visual.pose}`;
+                props.key = "cethiah-character";
                 props.enter = noMotion ? "none" : visual.enter;
                 props.exit = noMotion ? "none" : visual.exit;
-                children.push(ui.frame(props, [renderCharacterFrame(character, props.w, props.h, 1, "Cethiah")]));
+                children.push(ui.frame(props, [renderCharacterFrame(character, props.w, props.h)]));
             }
             const paper = shownReply && balloon && Images.State(balloon).status === "loaded" ? balloon : null;
             expireAfterReading(paper ? reply : null);
@@ -531,7 +469,9 @@ module.exports = plugin.defineWindow((ctx) => {
         schedule: (seconds, callback) => task.delay(seconds, callback),
         cancel: (handle) => task.cancel(handle),
         onFrame: (frame) => {
-            activeCharacterFrame = frame || idleAsset;
+            const next = frame || idleAsset;
+            if (next === activeCharacterFrame) return;
+            activeCharacterFrame = next;
             if (Windows.IsOpen(WINDOW_ID)) surface.Refresh();
         },
     });
@@ -543,26 +483,59 @@ module.exports = plugin.defineWindow((ctx) => {
 
     function resolveCharacterPose() {
         if (isBlinking) return "blink";
-        return visualForState(characterController.snapshot()).pose;
+        const current = characterController.snapshot();
+        return visualForState(reactionMood ? { ...current, mood: reactionMood } : current).pose;
+    }
+
+    function cancelSequencePreparation() {
+        sequenceGeneration += 1;
+        if (sequenceTask) task.cancel(sequenceTask);
+        sequenceTask = null;
     }
 
     function syncCharacterPose(force = false) {
         const pose = resolveCharacterPose();
         if (!force && pose === activePose) return;
+        cancelSequencePreparation();
+        spritePlayer.stop();
         activePose = pose;
         const sequence = loadSequence(pose) || loadSequence(POSE_FALLBACKS[pose]) || idleSequence;
         if (!sequence || sequence.frames.length === 0) {
-            spritePlayer.stop();
             activeCharacterFrame = idleAsset;
             return;
         }
-        const reducedMotion = motionReduced();
-        const visibleFrames = Windows.IsOpen(WINDOW_ID) && !reducedMotion ? sequence.frames : sequence.frames.slice(0, 1);
-        spritePlayer.play({
-            frames: visibleFrames,
+        activeCharacterFrame = sequence.frames[0];
+        const play = (frames, loop) => spritePlayer.play({
+            frames,
             fps: sequence.fps * (settings.Get().animationIntensity || 1),
-            loop: Windows.IsOpen(WINDOW_ID) && !reducedMotion && sequence.loop,
+            loop,
         });
+        if (!Windows.IsOpen(WINDOW_ID) || motionReduced() || sequence.frames.length === 1) {
+            play(sequence.frames.slice(0, 1), false);
+            return;
+        }
+
+        // Start the clock after decoding the entire sequence. Otherwise the
+        // first pass skips between unloaded images on slower machines.
+        const generation = sequenceGeneration;
+        const deadline = Date.now() + 1500;
+        const prepare = () => {
+            if (generation !== sequenceGeneration || !Windows.IsOpen(WINDOW_ID)) return;
+            sequenceTask = null;
+            const states = sequence.frames.map((frame) => Images.State(frame.image).status);
+            if (states.every((status) => status === "loaded")) {
+                play(sequence.frames, sequence.loop);
+                surface.Refresh();
+                return;
+            }
+            if (states.includes("failed") || Date.now() >= deadline) {
+                const ready = sequence.frames.find((_, index) => states[index] === "loaded");
+                play([ready || idleAsset].filter(Boolean), false);
+                return;
+            }
+            sequenceTask = task.delay(0.05, prepare);
+        };
+        prepare();
     }
 
     syncCharacterPose(true);
@@ -625,7 +598,7 @@ module.exports = plugin.defineWindow((ctx) => {
                 !Windows.IsOpen(WINDOW_ID) ||
                 current.revision !== idleRevision ||
                 current.activity !== "idle") return;
-            characterController.set({ mood: "sleepy", activity: "resting" });
+            characterController.set({ mood: "neutral", activity: "resting" });
             syncCharacterPose();
             surface.Refresh();
         });
@@ -641,10 +614,7 @@ module.exports = plugin.defineWindow((ctx) => {
         if (event.type === "session.execution.succeeded" || event.type === "session.execution.failed") settleTerminal();
         if (!changed && event.type !== "session.idle") return;
         cancelAutonomousIdle();
-        if (changed) {
-            cancelReaction();
-            reactionMood = null;
-        }
+        if (changed) settleReaction();
         cancelBlink();
         blinkTask = null;
         isBlinking = false;
@@ -677,7 +647,6 @@ module.exports = plugin.defineWindow((ctx) => {
     function applyMotionPreference() {
         if (motionReduced()) {
             cancelBlink();
-            cancelBreathing();
             cancelAutonomousIdle();
             cancelRoaming();
             isBlinking = false;
@@ -685,7 +654,6 @@ module.exports = plugin.defineWindow((ctx) => {
         syncCharacterPose(true);
         if (!motionReduced()) {
             scheduleBlink(1.5);
-            scheduleBreathing();
             scheduleAutonomousIdle();
             scheduleRoaming();
         }
@@ -820,7 +788,7 @@ module.exports = plugin.defineWindow((ctx) => {
         title: "Autonomous idle behavior",
         description: "Let Cethiah become sleepy after 90 seconds of session inactivity.",
         render: (view) => ui.settingsRow(
-            { id: "autonomous-behavior", title: "Autonomous idle behavior", description: "Allow a sleepy resting pose after 90 seconds without session activity." },
+            { id: "autonomous-behavior", title: "Autonomous idle behavior", description: "Allow a quiet resting state after 90 seconds without session activity." },
             ui.switch({
                 key: "cethiah-autonomous-behavior",
                 label: "Autonomous idle behavior",

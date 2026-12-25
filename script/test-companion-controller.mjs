@@ -31,6 +31,14 @@ assert.deepEqual([c.interact(), c.snapshot().mood], [true, "shy"]);
 assert.equal(visualForState({ mood: "neutral", activity: "thinking" }).enter.includes("fade"), false);
 assert.equal(visualForState({ mood: "neutral", activity: "thinking" }).exit.includes("fade"), false);
 assert.equal(visualForState({ mood: "concerned", activity: "idle" }).pose, "concerned");
+assert.deepEqual(visualForState({ mood: "neutral", activity: "resting" }), { pose: "idle", enter: "none", exit: "none" }, "resting must keep the eyes-open idle portrait");
+for (const activity of ACTIVITIES) {
+  for (const mood of MOODS) {
+    const visual = visualForState({ mood, activity });
+    assert.equal(visual.enter, "none", "state changes must not scale or overlap the character");
+    assert.equal(visual.exit, "none");
+  }
+}
 assert.equal(c.applyServerEvent({ id: "e1", type: "session.execution.started", data: { sessionID: "s2" } }), true);
 assert.deepEqual([c.snapshot().mood, c.snapshot().activity], ["curious", "thinking"]);
 assert.equal(c.applyServerEvent({ id: "e2", type: "session.step.started", data: { sessionID: "s2" } }), false);

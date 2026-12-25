@@ -45,8 +45,9 @@ The Cethiah companion lives in
 Its idle window is compact, activity captions are removed, and the window grows
 only while showing a reply. Runtime poses use Cethiah's original character
 artwork with predominantly black hair and blonde highlights. Thinking, working,
-responding, listening, greeting, concern, and celebration use derived 24-frame
-motion atlases. Independently
+responding, listening, greeting, concern, and celebration use derived 24-step
+motion sequences. The native renderer uses individual decoded frames and keeps
+the torso anchored. Resting retains the eyes-open idle portrait. Independently
 drawn facial animation remains outstanding. Research and next steps are in the
 [companion implementation plan](docs/companion/IMPLEMENTATION_PLAN.md).
 

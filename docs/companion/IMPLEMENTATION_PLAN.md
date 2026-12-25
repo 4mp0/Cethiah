@@ -266,3 +266,20 @@ Commit `b4b18ab4773e06efaeeb705a1b9278c667b4f7c2` passed all four jobs in [Actio
 - [ ] Confirm transition behavior during rapid state changes and with reduced motion enabled.
 
 The screenshot clipping issue occurs when the expanded bubble keeps the compact window's old right-edge position. The display-fit helper calculates a new position; on Wayland, the window is recreated at the new dimensions so compositor placement rules can place the wider surface safely. This source change still needs live visual acceptance.
+
+## Playback stability and state review — 2026-12-25
+
+The supplied recording shows a prolonged tilted, eyes-closed portrait. The
+autonomous resting state previously selected the sleeping artwork indefinitely.
+Rest now uses the eyes-open idle portrait. Blinks remain brief, separate
+sequences.
+
+- [x] Remove whole-character scale springs and continuous window redraws for breathing.
+- [x] Anchor the torso in derived motion, and retain sprite atlases for inspection.
+- [x] Render individual frames instead of positioning an oversized atlas inside a clipped window.
+- [x] Wait for decoded frames before playback, retain the last available image during loading, and stop stale preparation on interruption or close.
+- [x] Keep click expressions separate from the underlying session activity.
+- [x] Verify the controller, sprite player, asset contract and fixed lower-body pixels in the generated motion.
+- [ ] Verify rapid tool/response transitions, long idle, click interruption and reply resizing in the installed native application.
+- [ ] Review independently drawn transition, eye and mouth frames. Current motion is derived from the existing portraits and cannot supply genuinely new hand-drawn expressions.
+- [ ] Measure native frame pacing and memory under prolonged streaming on the user's laptop and on Windows.
