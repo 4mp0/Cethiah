@@ -100,7 +100,7 @@ Provide controls for enable/disable, autonomous behavior, animation intensity/qu
 - **Exit:** sprite-only remains the supported renderer; revisit only with layered artwork and compatibility/performance evidence.
 
 ### Phase 6 — Settings, optimization, and acceptance
-- [x] Keep supported companion settings bounded and stop motion work when hidden or reduced-motion is enabled; compact idle bounds are 132×142 and reply bounds are 332×190.
+- [x] Keep supported companion settings bounded and stop motion work when hidden or reduced-motion is enabled; compact idle bounds are 132×142 and reply bounds are 300×164.
 - [ ] Record live Linux acceptance for reply expansion/shrink, click interaction, roaming/display bounds, session switching, and STT non-regression. The latest app was rebuilt and launched, but the complete acceptance matrix has not yet been exercised.
 - **Exit:** focused checks and native build pass; the remaining user-facing acceptance matrix is explicitly listed rather than inferred from CI.
 
@@ -161,7 +161,7 @@ Commit `b4b18ab4773e06efaeeb705a1b9278c667b4f7c2` passed all four jobs in [Actio
 
 ## Compact window and character identity update — 2026-12-25
 
-- The idle transparent window is 132×142; a visible reply expands it to 332×190 and reply expiry returns it to compact bounds. A reply visibility transition now forces a native bounds request from the render path and retries once after the host applies the first action. Activity captions and their obsolete toggle command are removed.
+- The idle transparent window is 132×142; a visible reply expands it to 300×164 and reply expiry returns it to compact bounds. A reply visibility transition now forces a native bounds request from the render path and retries once after the host applies the first action. Activity captions and their obsolete toggle command are removed.
 - Runtime assets use the original transparent idle portrait and expression atlas: predominantly black hair with blonde highlights. No recolored variants remain referenced or packaged.
 - Installed Linux smoke evidence: the Cethiah companion window reported 132×142 under Hyprland, and a live compositor capture showed the original black hair with blonde highlights and no caption. The desktop was built from `dev` commit `f95bb04` and the plugin files/assets were installed into the active Cethiah release.
 - `node script/validate-companion-assets.mjs` passed after the asset change. The focused controller/sprite tests remain the CI gate.

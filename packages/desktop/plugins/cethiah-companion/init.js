@@ -14,7 +14,7 @@ const BREATHING_PERIOD_SECONDS = 5.2;
 const BREATHING_TICK_SECONDS = 1 / 16;
 const BREATHING_SCALE = 0.008;
 const COMPACT_BOUNDS = Object.freeze({ width: 132, height: 142 });
-const REPLY_BOUNDS = Object.freeze({ width: 332, height: 190 });
+const REPLY_BOUNDS = Object.freeze({ width: 300, height: 164 });
 const POSE_FALLBACKS = Object.freeze({ concerned: "curious", affectionate: "happy" });
 
 const BALLOON = `<svg xmlns="http://www.w3.org/2000/svg" width="504" height="296" viewBox="0 0 252 148">

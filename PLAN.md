@@ -49,7 +49,7 @@ Cethiah repository.
   native Linux build is installed. The idle window is 132×142 with no activity
   text; a live Hyprland capture confirms the original black hair with blonde
   highlights is visible.
-  The 332×190 reply state and multi-frame art still need acceptance; atlas
+  The 300×164 reply state and multi-frame art still need acceptance; atlas
   cells remain static poses.
 - **Skills and web search:** the native browser tool issue was addressed in
   earlier pushed work; confirm its PR/CI status during integration.
