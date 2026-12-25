@@ -28,11 +28,13 @@ fetch "$engine" 52f0fc761a913d89418eebee0784eaac73569207f31597ae910cab2489b069af
   "https://archive.archlinux.org/packages/w/whisper-cpp/$engine"
 fetch tiny.en.bin c77c5766f1cef09b6b7d47f21b546cbddd4157886b3b5d6d4f709e91e66c7c2b \
   https://huggingface.co/ggerganov/whisper.cpp/resolve/f281eb45af861ab5e5297d23694b7d46e090c02c/ggml-tiny.en-q5_1.bin
+fetch base.en.bin 4baf70dd0d7c4247ba2b81fafd9c01005ac77c2f9ef064e00dcf195d0e2fdd2f \
+  https://huggingface.co/ggerganov/whisper.cpp/resolve/f281eb45af861ab5e5297d23694b7d46e090c02c/ggml-base.en-q5_1.bin
 fetch LICENSE-whisper b5d65a59060e68c4ff940e1eddfa6f94b2d68fdf58ed7f4dd57721c997e35e9d \
   https://raw.githubusercontent.com/openai/whisper/v20250625/LICENSE
 bsdtar xf "$cache/$ggml" -C "$dest" 'usr/lib/libggml*.so*' usr/lib/ggml/libggml-cpu-x64.so usr/share/licenses
 bsdtar xf "$cache/$engine" -C "$dest" usr/bin/whisper-cli 'usr/lib/libwhisper.so*' usr/share/licenses
-install -m600 "$cache/tiny.en.bin" "$cache/LICENSE-whisper" "$dest/"
+install -m600 "$cache/tiny.en.bin" "$cache/base.en.bin" "$cache/LICENSE-whisper" "$dest/"
 
 # Only the child gets these libraries. Do not search the active project for CPU plugins.
 cat > "$dest/transcribe" <<'EOF'

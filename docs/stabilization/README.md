@@ -164,9 +164,18 @@ has not been edited. If the user edits the draft during dictation, subsequent
 hypotheses leave it alone and the app does not automatically send it.
 
 Linux captures continuously while a bounded background worker transcribes
-preview windows. Pauses and the window limit advance the stable preview;
-the final pass still uses the complete recording. Preview workers are canceled
-when capture ends. Offline dictation remains a draft for review.
+preview windows. Speech detection skips quiet windows and advances the stable
+preview after pauses or at the window limit. The final pass detects speech
+regions in the complete recording and transcribes them in bounded groups to
+reduce repetition across silence. Preview workers are canceled when capture
+ends. Offline dictation remains a draft for review.
+
+The Linux installer uses the small English Whisper model for previews and the
+larger quantized English base model for final recognition. This trades extra
+disk space and final-pass latency for improved recognition. The preview model
+can be overridden with `CETHIAH_WHISPER_PREVIEW_MODEL`; without it, the final
+model is used for both passes. Recognition can still mishear fast speech,
+unusual words, and tongue twisters.
 
 The design follows the interim/final distinction documented by
 [Microsoft Speech](https://learn.microsoft.com/en-us/azure/ai-services/speech-service/get-speech-recognition-results)

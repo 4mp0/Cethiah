@@ -74,7 +74,8 @@ case "${0##*/}" in
   cethiah-desktop)
     desktop=$(readlink -f "$root/desktop")
     export CETHIAH_WHISPER_BIN="$desktop/voice/transcribe"
-    export CETHIAH_WHISPER_MODEL="$desktop/voice/tiny.en.bin"
+    export CETHIAH_WHISPER_MODEL="$desktop/voice/base.en.bin"
+    export CETHIAH_WHISPER_PREVIEW_MODEL="$desktop/voice/tiny.en.bin"
     # The companion pins its own window through Hyprland when it opens.
     exec "$desktop/cethiah-desktop" "$@" ;;
   *) exec "$root/cli/opencode-cli" "$@" ;;

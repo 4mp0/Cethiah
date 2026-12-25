@@ -3,6 +3,7 @@
 
 use std::io::{self, PipeReader, Read, Write};
 use std::os::unix::fs::PermissionsExt;
+use std::ops::Range;
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
 use std::sync::OnceLock;
@@ -65,6 +66,7 @@ struct PreviewJob {
 pub(crate) struct Config {
     bin: PathBuf,
     model: PathBuf,
+    preview_model: PathBuf,
 }
 
 pub(super) fn config() -> Option<&'static Config> {
@@ -76,9 +78,13 @@ pub(super) fn config() -> Option<&'static Config> {
             if !bin.is_absolute() || !model.is_absolute() || !model.is_file() {
                 return None;
             }
+            let preview_model = std::env::var_os("CETHIAH_WHISPER_PREVIEW_MODEL")
+                .map(PathBuf::from)
+                .filter(|path| path.is_absolute() && path.is_file())
+                .unwrap_or_else(|| model.clone());
             let meta = bin.metadata().ok()?;
             (meta.is_file() && meta.permissions().mode() & 0o111 != 0)
-                .then_some(Config { bin, model })
+                .then_some(Config { bin, model, preview_model })
         })
         .as_ref()
 }
@@ -187,22 +193,31 @@ fn capture(
         }
         if partial.is_none() && last_partial.elapsed() >= PARTIAL_EVERY {
             let end = (wav.len() & !3).min(segment_start + PARTIAL_WINDOW_BYTES);
-            if end.saturating_sub(segment_start) >= BYTES_PER_SECOND as usize {
-                let commit = end == segment_start + PARTIAL_WINDOW_BYTES || quiet_tail(&wav[segment_start..end]);
-                let mut snapshot = vec![0; HEADER];
-                snapshot.extend_from_slice(&wav[segment_start..end]);
-                let config = config.clone();
-                let (send, receive) = mpsc::channel();
-                let (cancel, cancelled) = mpsc::channel();
-                if std::thread::Builder::new().name("dictation-preview".into()).spawn(move || {
-                    let result = if encode(&mut snapshot) {
-                        transcribe_audio(&config, Some(&cancelled), snapshot, Some(Instant::now() + PARTIAL_TIMEOUT), true)
-                    } else {
-                        Err(MIC)
-                    };
-                    drop(send.send(result));
-                }).is_ok() {
-                    partial = Some(PreviewJob { result: receive, _cancel: cancel, end, commit });
+            let pcm = &wav[segment_start..end];
+            if pcm.len() >= BYTES_PER_SECOND as usize {
+                let regions = speech_regions(pcm, 2);
+                if let Some(region) = regions.first() {
+                    let commit = region.end + BYTES_PER_SECOND as usize / 2 <= pcm.len()
+                        || pcm.len() == PARTIAL_WINDOW_BYTES;
+                    let mut snapshot = vec![0; HEADER];
+                    snapshot.extend_from_slice(&pcm[region.clone()]);
+                    let next = segment_start + region.end;
+                    let config = config.clone();
+                    let (send, receive) = mpsc::channel();
+                    let (cancel, cancelled) = mpsc::channel();
+                    if std::thread::Builder::new().name("dictation-preview".into()).spawn(move || {
+                        let result = if encode(&mut snapshot) {
+                            transcribe_audio(&config, Some(&cancelled), snapshot, Some(Instant::now() + PARTIAL_TIMEOUT), true)
+                        } else {
+                            Err(MIC)
+                        };
+                        drop(send.send(result));
+                    }).is_ok() {
+                        partial = Some(PreviewJob { result: receive, _cancel: cancel, end: next, commit });
+                    }
+                } else {
+                    // Discard silence while retaining a little pre-roll for the next onset.
+                    segment_start = end.saturating_sub(BYTES_PER_SECOND as usize * 2 / 3) & !3;
                 }
                 last_partial = Instant::now();
             }
@@ -269,17 +284,62 @@ fn encode(wav: &mut Vec<u8>) -> bool {
     true
 }
 
-// A quiet half-second is a useful boundary for the live preview. The final
-// transcript always comes from the complete recording.
-fn quiet_tail(pcm: &[u8]) -> bool {
-    let tail = &pcm[pcm.len().saturating_sub(BYTES_PER_SECOND as usize)..];
-    let samples = tail.chunks_exact(2);
-    let count = samples.len().max(1);
-    let energy = samples.map(|pair| {
-        let sample = f64::from(i16::from_le_bytes([pair[0], pair[1]]));
-        sample * sample
-    }).sum::<f64>();
-    energy / (count as f64) < 131.0 * 131.0
+// Find speech in 20 ms frames. A noise-relative threshold detects voiced
+// frames; a short lower-threshold extension retains trailing consonants.
+// Ranges include pre/post-roll and merge across short pauses.
+fn speech_regions(pcm: &[u8], channels: usize) -> Vec<Range<usize>> {
+    let frame = (SAMPLE_RATE as usize / 50) * channels * 2;
+    let levels: Vec<f64> = pcm.chunks_exact(frame).map(|chunk| {
+        let samples = chunk.chunks_exact(2);
+        let count = samples.len() as f64;
+        let energy = samples.map(|pair| {
+            let sample = f64::from(i16::from_le_bytes([pair[0], pair[1]]));
+            sample * sample
+        }).sum::<f64>();
+        (energy / count).sqrt()
+    }).collect();
+    if levels.is_empty() {
+        return Vec::new();
+    }
+    let mut sorted = levels.clone();
+    sorted.sort_by(f64::total_cmp);
+    let high = (sorted[sorted.len() / 5] * 2.0).clamp(100.0, 450.0);
+    let low = high * 0.5;
+    let mut ranges: Vec<Range<usize>> = Vec::new();
+    let mut start = None;
+    let mut last = 0;
+    let mut last_high = 0;
+    let mut voiced = 0;
+    let mut finish = |start: usize, last: usize, voiced: usize| {
+        if voiced < 6 {
+            return;
+        }
+        let range = start.saturating_sub(8) * frame..((last + 11) * frame).min(pcm.len());
+        if let Some(previous) = ranges.last_mut() && previous.end >= range.start {
+            previous.end = previous.end.max(range.end);
+        } else {
+            ranges.push(range);
+        }
+    };
+    for (index, level) in levels.iter().copied().enumerate() {
+        if let Some(begin) = start && index > last_high + 22 {
+            finish(begin, last, voiced);
+            start = None;
+            voiced = 0;
+        }
+        if level >= high {
+            start.get_or_insert(index);
+            last = index;
+            last_high = index;
+            voiced += 1;
+        } else if start.is_some() && level >= low && index <= last_high + 5 {
+            last = index;
+        }
+    }
+    if let Some(begin) = start {
+        finish(begin, last, voiced);
+    }
+    ranges
 }
 
 // High-pass rumble removal plus a soft downward expander. The noise floor comes from the
@@ -378,7 +438,42 @@ fn transcribe(config: &Config, cmds: &Receiver<Cmd>, wav: Vec<u8>) -> Result<Str
     let deadline = watchdog
         .is_finite()
         .then(|| Instant::now() + Duration::from_secs_f64(watchdog));
-    transcribe_audio(config, Some(cmds), wav, deadline, false)
+    let regions = speech_regions(&wav[HEADER..], 1);
+    if regions.is_empty() {
+        return Err(Failure::Message("No speech detected. Try again."));
+    }
+    let mut grouped: Vec<Range<usize>> = Vec::new();
+    for region in regions {
+        if let Some(previous) = grouped.last_mut()
+            && region.start.saturating_sub(previous.end) <= BYTES_PER_SECOND as usize
+        {
+            previous.end = region.end;
+        } else {
+            grouped.push(region);
+        }
+    }
+    let mut transcript = Vec::new();
+    let max_bytes = 24 * BYTES_PER_SECOND as usize;
+    for region in grouped {
+        // Keep a single decoder context within Whisper's 30-second window.
+        for pcm in wav[HEADER + region.start..HEADER + region.end].chunks(max_bytes) {
+            let mut segment = vec![0; HEADER];
+            segment.extend_from_slice(pcm);
+            let size = (segment.len() - HEADER) as u32;
+            segment[..HEADER].copy_from_slice(&wav[..HEADER]);
+            segment[4..8].copy_from_slice(&(size + 36).to_le_bytes());
+            segment[40..44].copy_from_slice(&size.to_le_bytes());
+            match transcribe_audio(config, Some(cmds), segment, deadline, false) {
+                Ok(words) => transcript.push(words),
+                Err(Failure::Message("No speech detected. Try again.")) => {}
+                Err(error) => return Err(error),
+            }
+        }
+    }
+    if transcript.is_empty() {
+        return Err(Failure::Message("No speech detected. Try again."));
+    }
+    Ok(transcript.join(" "))
 }
 
 fn transcribe_audio(
@@ -426,7 +521,8 @@ fn transcribe_audio(
     if preview {
         command.args(["-bs", "1", "-bo", "1", "-nf"]);
     }
-    command.arg("-m").arg(&config.model).args([
+    let model = if preview { &config.preview_model } else { &config.model };
+    command.arg("-m").arg(model).args([
         "-f",
         "-",
         "-l",
@@ -435,6 +531,8 @@ fn transcribe_audio(
         "4",
         "-ac",
         &context.to_string(),
+        "-mc",
+        "0",
         "-nt",
         "-np",
         "-sns",
