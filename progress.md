@@ -1,5 +1,12 @@
 # Progress
 
+## Companion research and playback
+
+- [x] Document animation-state, interruption, and reduced-motion recommendations in the companion implementation plan.
+- [x] Schedule sprite frames against elapsed time, skip overdue frames, and preserve pause position.
+- [x] Verify delayed callbacks and reentrant playback with the companion player checks. Asset validation passes.
+- [ ] Review native transition quality and profile Linux and Windows resource use.
+
 ## Windows compatibility and Linux build
 
 - [x] Added a native Windows PowerShell build that stages the desktop, CLI, plugins, and launchers in a new folder.

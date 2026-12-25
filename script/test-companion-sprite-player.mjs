@@ -6,6 +6,7 @@ const { createSpritePlayer } = require("../packages/desktop/plugins/cethiah-comp
 
 const pending = [];
 const shown = [];
+let clockMs = 0;
 function schedule(delay, callback) {
     const handle = { delay, callback, cancelled: false };
     pending.push(handle);
@@ -18,13 +19,14 @@ function tick() {
     while (pending.length > 0) {
         const handle = pending.shift();
         if (handle.cancelled) continue;
+        clockMs += handle.delay * 1000;
         handle.callback();
         return handle;
     }
     assert.fail("expected a scheduled frame");
 }
 
-const player = createSpritePlayer({ schedule, cancel, onFrame: (frame, index) => shown.push([frame, index]) });
+const player = createSpritePlayer({ schedule, cancel, now: () => clockMs, onFrame: (frame, index) => shown.push([frame, index]) });
 
 let state = player.play({ frames: ["idle-0", "idle-1", "idle-2"], fps: 8, loop: true });
 assert.deepEqual([state.frame, state.index, state.frameCount, state.playing], ["idle-0", 0, 3, true]);
@@ -93,5 +95,41 @@ tick();
 assert.deepEqual([player.snapshot().frame, player.snapshot().index], ["frame-0", 0], "a 60-frame sequence loops to its first frame at 60 fps");
 assert.throws(() => player.play({ frames: [...sixtyFrames, "frame-60"], fps: 60 }), RangeError);
 assert.equal(player.snapshot().playing, true, "rejecting an oversized replacement keeps the current sequence running");
+
+// A delayed callback should jump to the current frame and keep the original
+// sequence cadence. Time spent paused must not advance playback.
+player.play({ frames: ["a", "b", "c", "d"], fps: 10, loop: true });
+const delayed = pending.pop();
+clockMs += 350;
+delayed.callback();
+assert.deepEqual([player.snapshot().frame, player.snapshot().index], ["d", 3]);
+assert.ok(Math.abs(pending.at(-1).delay - 0.05) < 1e-8);
+player.pause();
+clockMs += 5000;
+player.resume();
+assert.ok(Math.abs(pending.at(-1).delay - 0.05) < 1e-8);
+tick();
+assert.equal(player.snapshot().frame, "a");
+
+// Replacing playback from a frame callback must not leave an old timer alive.
+const reentrantPending = [];
+let reentrant;
+reentrant = createSpritePlayer({
+    now: () => clockMs,
+    schedule: (delay, callback) => {
+        const handle = { delay, callback, cancelled: false };
+        reentrantPending.push(handle);
+        return handle;
+    },
+    cancel,
+    onFrame: (frame) => {
+        if (frame === "replace") reentrant.play({ frames: ["new", "next"], fps: 10 });
+    },
+});
+reentrant.play({ frames: ["start", "replace"], fps: 10 });
+clockMs += 100;
+reentrantPending[0].callback();
+assert.equal(reentrant.snapshot().frame, "new");
+assert.equal(reentrantPending.length, 2);
 
 console.log("[companion-sprite-player] Playback, 60-frame 60fps looping, frame cap, stale callback rejection, empty/single-frame handling, interruption, pause/resume, and disposal checks passed.");

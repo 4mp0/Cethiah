@@ -2,9 +2,9 @@
 
 const MAX_FRAMES_PER_SEQUENCE = 60;
 
-function createSpritePlayer({ schedule, cancel, onFrame }) {
-    if (typeof schedule !== "function" || typeof cancel !== "function" || typeof onFrame !== "function") {
-        throw new TypeError("createSpritePlayer requires schedule, cancel, and onFrame functions");
+function createSpritePlayer({ schedule, cancel, onFrame, now = Date.now }) {
+    if (typeof schedule !== "function" || typeof cancel !== "function" || typeof onFrame !== "function" || typeof now !== "function") {
+        throw new TypeError("createSpritePlayer requires schedule, cancel, onFrame, and a clock");
     }
 
     let frames = [];
@@ -15,35 +15,47 @@ function createSpritePlayer({ schedule, cancel, onFrame }) {
     let generation = 0;
     let playing = false;
     let disposed = false;
+    let positionMs = 0;
+    let startedAt = 0;
 
     function snapshot() {
         return { frame: frames[index] ?? null, index, frameCount: frames.length, fps, loop, playing };
     }
 
-    function cancelPending() {
-        if (handle !== null) cancel(handle);
-        handle = null;
+    function elapsed() {
+        return positionMs + (playing ? Math.max(0, now() - startedAt) : 0);
     }
 
     function stop() {
+        positionMs = elapsed();
         generation += 1;
-        cancelPending();
+        if (handle !== null) cancel(handle);
+        handle = null;
         playing = false;
     }
 
     function scheduleNext(token) {
-        handle = schedule(1 / fps, () => {
-            // A cancelled callback may still be delivered by a scheduler race.
-            // Reject it before clearing the handle for the current generation.
+        // Schedule against the sequence clock so delayed callbacks skip stale
+        // frames instead of slowing the entire animation down.
+        const frameTime = elapsed() * fps / 1000;
+        const nextBoundary = Math.floor(frameTime + 1e-7) + 1;
+        const delay = Math.max(0, (nextBoundary * 1000 / fps - elapsed()) / 1000);
+        handle = schedule(delay, () => {
             if (disposed || token !== generation || !playing) return;
             handle = null;
-            if (index + 1 < frames.length) index += 1;
-            else if (loop) index = 0;
-            else {
-                playing = false;
+            const frame = Math.floor(elapsed() * fps / 1000 + 1e-7);
+            const finished = !loop && frame >= frames.length;
+            const next = loop ? frame % frames.length : Math.min(frame, frames.length - 1);
+            if (next !== index) {
+                index = next;
+                onFrame(frames[index], index);
+            }
+            // onFrame may have replaced or stopped this sequence.
+            if (token !== generation || !playing) return;
+            if (finished) {
+                stop();
                 return;
             }
-            onFrame(frames[index], index);
             scheduleNext(token);
         });
     }
@@ -61,44 +73,46 @@ function createSpritePlayer({ schedule, cancel, onFrame }) {
         fps = Number.isFinite(sequence.fps) && sequence.fps > 0 ? sequence.fps : 1;
         loop = sequence.loop !== false;
         index = 0;
+        positionMs = 0;
+        playing = frames.length > 1;
+        startedAt = now();
+        const token = generation;
         onFrame(frames[0] ?? null, 0);
-        if (frames.length > 1) {
-            playing = true;
-            scheduleNext(generation);
-        }
+        if (token === generation && playing) scheduleNext(token);
         return snapshot();
     }
 
     function pause() {
-        if (!playing) return snapshot();
-        generation += 1;
-        cancelPending();
-        playing = false;
+        if (playing) stop();
         return snapshot();
     }
 
     function resume() {
         if (disposed || playing || frames.length < 2) return snapshot();
         playing = true;
+        startedAt = now();
         scheduleNext(generation);
         return snapshot();
     }
 
     function reset() {
         if (frames.length === 0) return snapshot();
+        const wasPlaying = playing;
+        stop();
         index = 0;
+        positionMs = 0;
+        playing = wasPlaying;
+        startedAt = now();
+        const token = generation;
         onFrame(frames[0], 0);
-        if (playing) {
-            generation += 1;
-            cancelPending();
-            scheduleNext(generation);
-        }
+        if (token === generation && playing) scheduleNext(token);
         return snapshot();
     }
 
     function dispose() {
         stop();
         frames = [];
+        positionMs = 0;
         disposed = true;
         onFrame(null, 0);
         return snapshot();

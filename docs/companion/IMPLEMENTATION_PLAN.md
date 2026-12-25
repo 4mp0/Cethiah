@@ -1,5 +1,52 @@
 # Cethiah Companion v2 — Character and Implementation Plan
 
+## Research and recommendations
+
+### Findings
+
+- Animation state machines use explicit states, transition conditions, and
+  events. Interruptions need an ordering policy so new input can take over
+  predictably. See [Unity’s state machine overview](https://docs.unity.com/en-us/engine/6000.6/manual/animation-section/animation-mecanim/animation-animator-controller/animation-state-machines/state-machine-basics)
+  and [Unity’s interruption discussion](https://unity.com/blog/engine-platform/state-machine-transition-interruptions).
+- Animation engines can preserve continuity across interruptions by carrying
+  the current pose or motion into the next transition. Unreal documents
+  crossfades and inertialization, including cases where the latter is
+  unsuitable. See [Unreal’s transition rules](https://dev.epicgames.com/documentation/unreal-engine/transition-rules-in-unreal-engine).
+- W3C recommends allowing users to disable nonessential interaction-driven
+  motion. See [WCAG 2.3.3](https://www.w3.org/WAI/WCAG21/Understanding/animation-from-interactions).
+  This is web guidance applied here as an accessibility design principle.
+
+### Assessment
+
+Cethiah already has event-driven activities, independent moods, a sprite player,
+reduced motion, and fade-free transitions. Its current atlases contain
+transform-derived movement. The player previously advanced one frame per timer
+callback, so delayed callbacks slowed playback. Native visual quality,
+resource use, and compositor placement still need measurement.
+
+### Recommended work
+
+1. **Playback timing** — schedule against elapsed sequence time, skip overdue
+   frames, preserve position across pause/resume, and reject stale callbacks.
+   - [x] Implement clock-based playback and cover delayed and reentrant callbacks
+     in the existing pure-logic checks.
+2. **Transition policy** — define priority for user clicks, session events,
+   errors, and idle behavior. Keep terminal reactions bounded and session changes
+   interruptible.
+   - [ ] Review rapid event sequences and specify precedence.
+   - [ ] Add regression cases for overlapping clicks and session transitions.
+3. **Visual polish** — evaluate short, fade-free pose transitions and anchored
+   sprite alignment on the native renderer. Review separately drawn facial
+   frames with the original character identity preserved.
+   - [ ] Capture and review transitions at normal and reduced motion.
+   - [ ] Produce and approve consistent facial and gesture frames.
+4. **Performance and accessibility** — profile idle and active CPU/GPU use,
+   memory, and redraw frequency on Linux and Windows. Keep reduced motion and
+   roaming independently controllable.
+   - [ ] Verify hidden-window work stops and measure frame pacing on both OSes.
+   - [ ] Verify reply placement, resizing, keyboard interaction, and reduced
+     motion in the native window.
+
 ## Response motion update
 
 The response state follows `session.text.started` until the next step or
