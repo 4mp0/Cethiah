@@ -59,8 +59,14 @@
     "greeting": {
       "kind": "sprite",
       "loop": false,
-      "fps": 10,
-      "frames": [],
+      "fps": 20,
+      "sheet": {
+        "image": "sprites/motion/greeting.webp",
+        "frameWidth": 124,
+        "frameHeight": 136,
+        "columns": 6,
+        "count": 24
+      },
       "required": false
     },
     "happy": {
@@ -122,46 +128,52 @@
     "thinking": {
       "kind": "sprite",
       "loop": true,
-      "fps": 8,
+      "fps": 16,
       "sheet": {
         "image": "sprites/motion/thinking.webp",
         "frameWidth": 124,
         "frameHeight": 136,
-        "columns": 4,
-        "count": 12
+        "columns": 6,
+        "count": 24
       },
       "required": false
     },
     "working": {
       "kind": "sprite",
       "loop": true,
-      "fps": 10,
+      "fps": 16,
       "sheet": {
         "image": "sprites/motion/working.webp",
         "frameWidth": 124,
         "frameHeight": 136,
-        "columns": 4,
-        "count": 12
+        "columns": 6,
+        "count": 24
       },
       "required": false
     },
     "concerned": {
       "kind": "sprite",
       "loop": false,
-      "fps": 8,
-      "frames": [],
+      "fps": 20,
+      "sheet": {
+        "image": "sprites/motion/concerned.webp",
+        "frameWidth": 124,
+        "frameHeight": 136,
+        "columns": 6,
+        "count": 24
+      },
       "required": false
     },
     "celebrating": {
       "kind": "sprite",
       "loop": false,
-      "fps": 12,
+      "fps": 20,
       "sheet": {
         "image": "sprites/motion/celebrating.webp",
         "frameWidth": 124,
         "frameHeight": 136,
-        "columns": 4,
-        "count": 12
+        "columns": 6,
+        "count": 24
       },
       "required": false
     },
@@ -182,13 +194,26 @@
     "responding": {
       "kind": "sprite",
       "loop": true,
-      "fps": 10,
+      "fps": 16,
       "sheet": {
         "image": "sprites/motion/responding.webp",
         "frameWidth": 124,
         "frameHeight": 136,
-        "columns": 4,
-        "count": 12
+        "columns": 6,
+        "count": 24
+      },
+      "required": false
+    },
+    "listening": {
+      "kind": "sprite",
+      "loop": true,
+      "fps": 16,
+      "sheet": {
+        "image": "sprites/motion/listening.webp",
+        "frameWidth": 124,
+        "frameHeight": 136,
+        "columns": 6,
+        "count": 24
       },
       "required": false
     }

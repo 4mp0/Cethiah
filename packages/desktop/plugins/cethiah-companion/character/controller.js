@@ -5,7 +5,7 @@ const ACTIVITIES = Object.freeze(["idle", "listening", "thinking", "working", "r
 const CLICK_REACTIONS = Object.freeze(["shy", "happy", "curious", "affectionate"]);
 
 const ACTIVITY_POSES = Object.freeze({
-  listening: "curious",
+  listening: "listening",
   thinking: "thinking",
   working: "working",
   responding: "responding",
@@ -83,12 +83,15 @@ function createController(initial = {}) {
       return false;
     }
 
-    if (event.type === "session.step.first-token" && state.activity === "responding") return false;
+    // Late token and tool results must not replace an active response.
+    if (event.type === "session.step.first-token" && ["responding", "working"].includes(state.activity)) return false;
+    if (["session.tool.success", "session.tool.failed"].includes(event.type) && state.activity !== "working") return false;
     if (event.type === "session.idle" && (state.activity === "celebrating" || state.mood === "concerned") && pendingUserInboxIds.size === 0) return false;
     const transition = EVENT_TRANSITIONS[event.type];
     if (!transition) return false;
     const patch = {};
     if (transition.mood) patch.mood = transition.mood;
+    if (event.type === "session.tool.success" && state.mood === "concerned") patch.mood = "curious";
     if (event.type === "session.idle") patch.mood = "neutral";
     if (transition.activity) patch.activity = transition.activity;
     if (transition.activity === "idle" && pendingUserInboxIds.size > 0) patch.activity = "listening";
@@ -110,11 +113,13 @@ function createController(initial = {}) {
 }
 
 function visualForState(state) {
-  const pose = ["annoyed", "shy", "affectionate"].includes(state.mood) || (state.mood === "happy" && state.activity !== "celebrating")
-    ? state.mood
-    : state.activity === "working" && state.mood === "concerned"
-      ? "curious"
-      : ACTIVITY_POSES[state.activity] || state.mood;
+  const pose = state.mood === "concerned"
+    ? "concerned"
+    : state.mood === "happy" && state.activity !== "celebrating"
+      ? "greeting"
+      : ["annoyed", "shy", "affectionate"].includes(state.mood)
+        ? state.mood
+        : ACTIVITY_POSES[state.activity] || state.mood;
   const transition = ACTIVITY_TRANSITIONS[state.activity] || ACTIVITY_TRANSITIONS.idle;
   return { pose, enter: transition, exit: "scale spring:0.16:0.08" };
 }

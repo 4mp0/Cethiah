@@ -33,8 +33,12 @@ resource use, and compositor placement still need measurement.
 2. **Transition policy** — define priority for user clicks, session events,
    errors, and idle behavior. Keep terminal reactions bounded and session changes
    interruptible.
-   - [ ] Review rapid event sequences and specify precedence.
-   - [ ] Add regression cases for overlapping clicks and session transitions.
+   - [x] Reject late tool results outside working and late first-token events
+     during working or responding. New tool input and steps can interrupt.
+   - [x] Cover response/tool interruption and terminal-state precedence in the
+     controller checks. Clicks preserve activity and may be superseded by a
+     meaningful session transition.
+   - [ ] Verify overlapping clicks and transitions in the native window.
 3. **Visual polish** — evaluate short, fade-free pose transitions and anchored
    sprite alignment on the native renderer. Review separately drawn facial
    frames with the original character identity preserved.
@@ -51,7 +55,8 @@ resource use, and compositor placement still need measurement.
 
 The response state follows `session.text.started` until the next step or
 execution transition. Thinking, working, responding, and celebration now use
-12-frame motion atlases derived from the existing portraits. Celebration
+24-frame motion atlases derived from the existing portraits. Listening,
+greeting, and concern also have motion atlases. Celebration
 settles back to idle after a bounded delay. The atlases add subtle movement;
 independently drawn facial and mouth animation remains an artwork task.
 

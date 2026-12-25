@@ -1,5 +1,12 @@
 # Progress
 
+## Companion motion expansion
+
+- [x] Expanded four motion atlases to 24 frames and added listening, greeting, and concern sequences.
+- [x] Prevent late tool results from interrupting an active response.
+- [x] Validate atlas metadata and controller/playback behavior.
+- [ ] Review the new sequences and rapid interactions in the native desktop window.
+
 ## Companion research and playback
 
 - [x] Document animation-state, interruption, and reduced-motion recommendations in the companion implementation plan.

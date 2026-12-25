@@ -11,7 +11,9 @@ assert.equal(c.applyServerEvent({ id: "e1", type: "session.tool.called", data: {
 assert.deepEqual([c.snapshot().mood, c.snapshot().activity], ["happy", "working"]);
 assert.equal(c.applyServerEvent({ id: "e1", type: "session.execution.failed", data: { sessionID: "s1" } }), true);
 assert.deepEqual([c.snapshot().mood, c.snapshot().activity], ["concerned", "idle"]);
-assert.equal(c.applyServerEvent({ id: "e2", type: "session.tool.failed", data: { sessionID: "s1" } }), true);
+assert.equal(c.applyServerEvent({ id: "e2", type: "session.tool.failed", data: { sessionID: "s1" } }), false, "late tool results cannot replace a terminal state");
+assert.equal(c.applyServerEvent({ id: "e3", type: "session.tool.input.started", data: { sessionID: "s1" } }), true);
+assert.equal(c.applyServerEvent({ id: "e4", type: "session.tool.failed", data: { sessionID: "s1" } }), true);
 assert.deepEqual([c.snapshot().mood, c.snapshot().activity], ["concerned", "working"]);
 assert.equal(c.set({ mood: "shy" }), true);
 assert.deepEqual([c.snapshot().mood, c.snapshot().activity], ["shy", "working"], "mood-only reactions must preserve current activity");
@@ -41,4 +43,16 @@ assert.equal(c.applyServerEvent({ id: "e5", type: "session.inbox.enqueued", data
 assert.equal(c.applyServerEvent({ id: "e6", type: "session.inbox.enqueued", data: { sessionID: "s2", inboxID: "i1", item: { type: "user" } } }), true, "a queued user prompt should trigger a visible listening reaction");
 assert.deepEqual([c.snapshot().mood, c.snapshot().activity], ["curious", "listening"]);
 assert.ok(MOODS.includes("affectionate") && ACTIVITIES.includes("listening"));
+assert.equal(c.applyServerEvent({ type: "session.text.started", data: {} }), true);
+assert.equal(visualForState(c.snapshot()).pose, "responding");
+assert.equal(c.applyServerEvent({ type: "session.step.first-token", data: {} }), false);
+assert.equal(c.applyServerEvent({ type: "session.tool.failed", data: {} }), false);
+assert.equal(c.applyServerEvent({ type: "session.tool.success", data: {} }), false);
+assert.equal(visualForState(c.snapshot()).pose, "responding");
+assert.equal(c.applyServerEvent({ type: "session.tool.input.started", data: {} }), true);
+assert.equal(visualForState(c.snapshot()).pose, "working", "new tool input can interrupt a response");
+assert.equal(c.applyServerEvent({ type: "session.tool.failed", data: {} }), true);
+assert.equal(visualForState(c.snapshot()).pose, "concerned");
+assert.equal(c.applyServerEvent({ type: "session.tool.success", data: {} }), true);
+assert.equal(visualForState(c.snapshot()).pose, "working");
 console.log("[companion-controller] All state transition checks passed.");

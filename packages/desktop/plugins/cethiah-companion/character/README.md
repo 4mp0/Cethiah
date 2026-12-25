@@ -106,8 +106,8 @@ This plays 12 cells at 8 frames per second and loops. The runtime and asset vali
 
 The runtime uses the original `sprites/idle/frame-000.webp` portrait and the original six-cell `sprites/states/expressions.webp` atlas. The atlas contains blink, curious, happy, annoyed, shy, and sleepy poses in that order; each manifest entry selects one still pose with `startFrame`. These are not multi-frame animation clips.
 
-The `sprites/motion/` atlases provide 12-frame responding, thinking, working,
-and celebration sequences. They use subtle transforms of the existing portraits
+The `sprites/motion/` atlases provide 24-frame listening, responding, thinking,
+working, greeting, concern, and celebration sequences. They use subtle transforms of the existing portraits
 and preserve the original artwork. Regenerate them with
 `python3 script/generate-cethiah-motion.py` from the repository root with Pillow
 and WebP support installed. These sequences do not include independently drawn

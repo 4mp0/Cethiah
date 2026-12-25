@@ -19,7 +19,7 @@ const REPLY_BOUNDS = Object.freeze({ width: 306, height: 164 });
 const RESIZE_RETRY_DELAYS = Object.freeze([0.12, 0.28, 0.55]);
 const POSE_FALLBACKS = Object.freeze({
     concerned: "curious", affectionate: "happy", responding: "idle",
-    thinking: "curious", working: "curious", celebrating: "happy",
+    listening: "curious", greeting: "happy", thinking: "curious", working: "curious", celebrating: "happy",
 });
 
 const BALLOON = `<svg xmlns="http://www.w3.org/2000/svg" width="504" height="296" viewBox="0 0 252 148">
@@ -136,7 +136,7 @@ module.exports = plugin.defineWindow((ctx) => {
             }
             const period = BREATHING_PERIOD_SECONDS / (settings.Get().animationIntensity || 1);
             const phase = ((Date.now() - startedAt) / (period * 1000)) % 1;
-            if (["thinking", "working", "responding", "celebrating"].includes(activePose)) {
+            if (["listening", "thinking", "working", "responding", "celebrating", "greeting", "concerned"].includes(activePose)) {
                 breathingScale = 1;
                 breathingTask = task.delay(BREATHING_TICK_SECONDS, tick);
                 return;
