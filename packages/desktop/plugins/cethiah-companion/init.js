@@ -5,6 +5,7 @@ const ui = require("@opencode/ui");
 const { createController, visualForState } = require("./character/controller.js");
 const { createSpritePlayer } = require("./character/sprite-player.js");
 const { fitWindowBounds } = require("./character/window-bounds.js");
+const { companionWindowsToPin } = require("./character/hyprland-workspace.js");
 const characterManifest = require("./character/manifest.json");
 
 const WINDOW_ID = "companion";
@@ -46,6 +47,7 @@ module.exports = plugin.defineWindow((ctx) => {
     const Timeline = ctx.GetService("Timeline");
     const Windows = ctx.GetService("Windows");
     const App = ctx.GetService("App");
+    const Process = ctx.GetService("Process");
     const Server = ctx.GetService("Server");
     const Sessions = ctx.GetService("Sessions");
     const Store = ctx.GetService("Store");
@@ -54,6 +56,10 @@ module.exports = plugin.defineWindow((ctx) => {
     const notes = Store.Value("companion.notes", "");
     const notesEditor = ctx.CreateEditor(typeof notes.Get() === "string" ? notes.Get() : "");
     notesEditor.Changed.Connect((text) => notes.Set(text.slice(0, 100000)));
+    function motionReduced() {
+        return settings.Get().reducedMotion === true || App.ReducedMotion();
+    }
+
     const storedSettings = settings.Get() || {};
     settings.Set({ ...storedSettings, autonomousBehavior: storedSettings.autonomousBehavior !== false, roaming: storedSettings.roaming !== false, reducedMotion: storedSettings.reducedMotion === true, blinkIntervalSeconds: Number.isFinite(storedSettings.blinkIntervalSeconds) ? Math.max(2.5, Math.min(8, storedSettings.blinkIntervalSeconds)) : DEFAULT_BLINK_INTERVAL_SECONDS, characterScale: Number.isFinite(storedSettings.characterScale) ? Math.max(0.75, Math.min(1.25, storedSettings.characterScale)) : 1, animationIntensity: Number.isFinite(storedSettings.animationIntensity) ? Math.max(0.5, Math.min(1.5, storedSettings.animationIntensity)) : 1 });
     let idleTask = null;
@@ -70,12 +76,54 @@ module.exports = plugin.defineWindow((ctx) => {
     let roamGeneration = 0;
     let resizeRetry = null;
     let resizeGeneration = 0;
+    let scaleResizeTask = null;
     let currentBounds = { x: -1, y: -1, ...COMPACT_BOUNDS };
     let resizeReopenBounds = null;
     let reactionPreviousMood = "neutral";
     let reactionMood = null;
     let terminalTask = null;
     let terminalGeneration = 0;
+    let workspacePinGeneration = 0;
+
+    function cancelWorkspacePin() {
+        workspacePinGeneration += 1;
+    }
+
+    function pinToWorkspaces() {
+        cancelWorkspacePin();
+        if (App.Platform !== "linux") return;
+        const generation = workspacePinGeneration;
+        const delays = [0.2, 0.5, 1, 1.5];
+        const attempt = (index) => task.delay(delays[index], async () => {
+            if (generation !== workspacePinGeneration || !Windows.IsOpen(WINDOW_ID)) return;
+            // Wayland clients cannot pin themselves. On Hyprland, ask the
+            // compositor to pin this exact window, including after a resize
+            // recreates it. Other compositors simply lack hyprctl.
+            try {
+                const clients = await Process.RunAsync({ program: "hyprctl", args: ["clients", "-j"], timeout: 2 });
+                if (!clients.ok || generation !== workspacePinGeneration) return;
+                const windows = companionWindowsToPin(JSON.parse(clients.stdout));
+                const results = await Promise.all(windows.filter((window) => !window.pinned).map(async (window) => {
+                    // Hyprland's Lua configuration requires a dispatcher
+                    // expression. Classic configurations use the old form.
+                    const target = "address:" + window.address;
+                    const lua = await Process.RunAsync({
+                        program: "hyprctl",
+                        args: ["dispatch", 'hl.dsp.window.pin({ window = "' + target + '", action = "set" })'],
+                        timeout: 2,
+                    });
+                    if (lua.ok && lua.stdout.trim() === "ok") return lua;
+                    return Process.RunAsync({ program: "hyprctl", args: ["dispatch", "pin", target], timeout: 2 });
+                }));
+                if (generation !== workspacePinGeneration) return;
+                if (windows.length && results.every((result) => result.ok && result.stdout.trim() === "ok")) return;
+            } catch {
+                // A compositor may not expose hyprctl or return client JSON.
+            }
+            if (generation === workspacePinGeneration && index + 1 < delays.length) attempt(index + 1);
+        });
+        attempt(0);
+    }
 
     function cancelTerminal() {
         terminalGeneration += 1;
@@ -120,7 +168,7 @@ module.exports = plugin.defineWindow((ctx) => {
 
     function scheduleBreathing() {
         if (breathingTask) task.cancel(breathingTask);
-        if (!Windows.IsOpen(WINDOW_ID) || settings.Get().reducedMotion === true) {
+        if (!Windows.IsOpen(WINDOW_ID) || motionReduced()) {
             breathingTask = null;
             breathingScale = 1;
             return;
@@ -129,7 +177,7 @@ module.exports = plugin.defineWindow((ctx) => {
         const startedAt = Date.now();
         const tick = () => {
             if (generation !== breathingGeneration) return;
-            if (!Windows.IsOpen(WINDOW_ID) || settings.Get().reducedMotion === true) {
+            if (!Windows.IsOpen(WINDOW_ID) || motionReduced()) {
                 breathingTask = null;
                 breathingScale = 1;
                 return;
@@ -141,8 +189,12 @@ module.exports = plugin.defineWindow((ctx) => {
                 breathingTask = task.delay(BREATHING_TICK_SECONDS, tick);
                 return;
             }
-            breathingScale = 1 + ((1 - Math.cos(phase * Math.PI * 2)) / 2) * BREATHING_SCALE;
-            surface.Refresh();
+            // Avoid redrawing the transparent window for imperceptible changes.
+            const scale = 1 + Math.round(((1 - Math.cos(phase * Math.PI * 2)) / 2) * BREATHING_SCALE / 0.002) * 0.002;
+            if (scale !== breathingScale) {
+                breathingScale = scale;
+                surface.Refresh();
+            }
             breathingTask = task.delay(BREATHING_TICK_SECONDS, tick);
         };
         breathingTask = task.delay(BREATHING_TICK_SECONDS, tick);
@@ -268,7 +320,17 @@ module.exports = plugin.defineWindow((ctx) => {
 
     function windowSize() {
         const reply = latestReply();
-        return reply && visible(reply) ? REPLY_BOUNDS : COMPACT_BOUNDS;
+        const scale = settings.Get().characterScale || 1;
+        if (reply && visible(reply)) {
+            return {
+                width: REPLY_BOUNDS.width + Math.ceil(128 * scale) - 128,
+                height: Math.max(144, Math.ceil(140 * scale) + 24),
+            };
+        }
+        return {
+            width: Math.ceil(124 * scale) + 8,
+            height: Math.ceil(140 * scale) + 2,
+        };
     }
 
     function destination(width, height, random = false) {
@@ -308,10 +370,10 @@ module.exports = plugin.defineWindow((ctx) => {
 
     function scheduleRoaming() {
         cancelRoaming();
-        if (settings.Get().reducedMotion === true || !settings.Get().roaming || !Windows.IsOpen(WINDOW_ID)) return;
+        if (motionReduced() || !settings.Get().roaming || !Windows.IsOpen(WINDOW_ID)) return;
         const generation = roamGeneration;
         roamTask = task.delay(55 + Math.random() * 35, () => {
-            if (generation !== roamGeneration || settings.Get().reducedMotion || !settings.Get().roaming || !Windows.IsOpen(WINDOW_ID)) return;
+            if (generation !== roamGeneration || motionReduced() || !settings.Get().roaming || !Windows.IsOpen(WINDOW_ID)) return;
             roamTask = null;
             const activity = characterController.snapshot().activity;
             if (activity === "idle" || activity === "resting") syncWindowBounds(true);
@@ -327,6 +389,7 @@ module.exports = plugin.defineWindow((ctx) => {
         const size = windowSize();
         currentBounds = destination(size.width, size.height);
         Windows.Open(WINDOW_ID, currentBounds);
+        pinToWorkspaces();
         if (pausedPose !== null && pausedPose === activePose && pausedPose === resolveCharacterPose()) {
             spritePlayer.resume();
         } else {
@@ -350,6 +413,7 @@ module.exports = plugin.defineWindow((ctx) => {
         frameless: true,
         transparent: true,
         onClose: () => {
+            cancelWorkspacePin();
             if (resizeReopenBounds) {
                 const bounds = destination(windowSize().width, windowSize().height);
                 resizeReopenBounds = null;
@@ -357,6 +421,7 @@ module.exports = plugin.defineWindow((ctx) => {
                 task.delay(0.12, () => {
                     if (Windows.IsOpen(WINDOW_ID)) return;
                     Windows.Open(WINDOW_ID, { ...bounds, title: "Cethiah Companion", alwaysOnTop: true });
+                    pinToWorkspaces();
                     task.delay(0.18, () => {
                         if (!Windows.IsOpen(WINDOW_ID)) return;
                         syncWindowBounds(false, true);
@@ -371,6 +436,8 @@ module.exports = plugin.defineWindow((ctx) => {
                 return;
             }
             cancelResizeRetries();
+            if (scaleResizeTask) task.cancel(scaleResizeTask);
+            scaleResizeTask = null;
             cancelBreathing();
             cancelAutonomousIdle();
             cancelRoaming();
@@ -435,8 +502,8 @@ module.exports = plugin.defineWindow((ctx) => {
                     surface.Refresh();
                 };
                 const visual = visualForState(characterController.snapshot());
-                const noMotion = settings.Get().reducedMotion === true;
-                props.key = `cethiah-${visual.pose}-${characterController.snapshot().revision}`;
+                const noMotion = motionReduced();
+                props.key = `cethiah-${visual.pose}`;
                 props.enter = noMotion ? "none" : visual.enter;
                 props.exit = noMotion ? "none" : visual.exit;
                 children.push(ui.frame(props, [renderCharacterFrame(character, props.w, props.h, 1, "Cethiah")]));
@@ -447,10 +514,11 @@ module.exports = plugin.defineWindow((ctx) => {
                 const text = reply.text.trim().replace(/^§\d{1,6}§(?:\s+|$)/, "");
                 const end = text.codePointAt(MAX_TEXT - 1) > 0xffff ? MAX_TEXT - 1 : MAX_TEXT;
                 const shown = text.length > MAX_TEXT ? `${text.slice(0, end)}…` : text;
+                const bubbleTop = Math.max(0, Math.floor((windowSize().height - REPLY_BOUNDS.height) / 2));
                 children.push(
-                    ui.image({ key: `bubble-${reply.id}`, image: paper, w: 224, h: 132, pin: { left: 0, top: 0 }, enter: settings.Get().reducedMotion ? "none" : "slide-up spring:0.22:0.12", exit: settings.Get().reducedMotion ? "none" : "slide-down spring:0.16:0.08" }),
+                    ui.image({ key: `bubble-${reply.id}`, image: paper, w: 224, h: 132, pin: { left: 0, top: bubbleTop }, enter: motionReduced() ? "none" : "slide-up spring:0.22:0.12", exit: motionReduced() ? "none" : "slide-down spring:0.16:0.08" }),
                     ui.col(
-                        { key: `reply-${reply.id}`, pin: { left: 28, top: 20 }, w: 166, h: 92, justify: "center", clip: true },
+                        { key: `reply-${reply.id}`, pin: { left: 20, top: bubbleTop + 20 }, w: 166, h: 92, justify: "center", clip: true },
                         [ui.text(shown, BODY)],
                     ),
                 );
@@ -488,7 +556,7 @@ module.exports = plugin.defineWindow((ctx) => {
             activeCharacterFrame = idleAsset;
             return;
         }
-        const reducedMotion = settings.Get().reducedMotion === true;
+        const reducedMotion = motionReduced();
         const visibleFrames = Windows.IsOpen(WINDOW_ID) && !reducedMotion ? sequence.frames : sequence.frames.slice(0, 1);
         spritePlayer.play({
             frames: visibleFrames,
@@ -526,12 +594,12 @@ module.exports = plugin.defineWindow((ctx) => {
 
     function scheduleBlink(delaySeconds = getBlinkIntervalSeconds()) {
         cancelBlink();
-        if (!Windows.IsOpen(WINDOW_ID) || settings.Get().reducedMotion === true) return;
+        if (!Windows.IsOpen(WINDOW_ID) || motionReduced()) return;
         const generation = blinkGeneration;
         blinkTask = task.delay(delaySeconds, () => {
             if (generation !== blinkGeneration) return;
             blinkTask = null;
-            if (!Windows.IsOpen(WINDOW_ID) || settings.Get().reducedMotion === true) return;
+            if (!Windows.IsOpen(WINDOW_ID) || motionReduced()) return;
             const current = characterController.snapshot();
             // Active work suspends blinking; every idle or resting pose can blink.
             if (current.activity !== "idle" && current.activity !== "resting") return;
@@ -544,7 +612,7 @@ module.exports = plugin.defineWindow((ctx) => {
 
     function scheduleAutonomousIdle() {
         cancelAutonomousIdle();
-        if (!settings.Get().autonomousBehavior || settings.Get().reducedMotion === true || !Windows.IsOpen(WINDOW_ID)) return;
+        if (!settings.Get().autonomousBehavior || motionReduced() || !Windows.IsOpen(WINDOW_ID)) return;
         const generation = idleGeneration;
         const idleRevision = characterController.snapshot().revision;
         if (characterController.snapshot().activity !== "idle") return;
@@ -552,7 +620,7 @@ module.exports = plugin.defineWindow((ctx) => {
             if (generation !== idleGeneration) return;
             idleTask = null;
             const current = characterController.snapshot();
-            if (settings.Get().reducedMotion === true ||
+            if (motionReduced() ||
                 !settings.Get().autonomousBehavior ||
                 !Windows.IsOpen(WINDOW_ID) ||
                 current.revision !== idleRevision ||
@@ -606,36 +674,41 @@ module.exports = plugin.defineWindow((ctx) => {
         surface.Refresh();
     });
 
+    function applyMotionPreference() {
+        if (motionReduced()) {
+            cancelBlink();
+            cancelBreathing();
+            cancelAutonomousIdle();
+            cancelRoaming();
+            isBlinking = false;
+        }
+        syncCharacterPose(true);
+        if (!motionReduced()) {
+            scheduleBlink(1.5);
+            scheduleBreathing();
+            scheduleAutonomousIdle();
+            scheduleRoaming();
+        }
+        surface.Refresh();
+    }
+
+    App.ReducedMotionChanged.Connect(applyMotionPreference);
+
     ctx.AddSetting({
         id: "reduced-motion",
         title: "Reduce motion",
-        description: "Use still poses and disable blinking and autonomous idle animation.",
+        description: "System and app reduced-motion preferences are always respected.",
         render: (view) => ui.settingsRow(
-            { id: "reduced-motion", title: "Reduce motion", description: "Stop animated frame playback, blinking, and autonomous sleepy-idle reactions." },
+            { id: "reduced-motion", title: "Reduce motion", description: "Stop animation and roaming. System and app preferences also apply." },
             ui.switch({
                 key: "cethiah-reduced-motion",
                 label: "Reduce motion",
-                checked: settings.Get().reducedMotion === true,
+                checked: motionReduced(),
                 onChange: view.Handler((event) => {
                     const current = settings.Get();
                     const enabled = event.checked === true;
                     settings.Set({ ...current, reducedMotion: enabled });
-                    if (enabled) {
-                        cancelBlink();
-                        cancelBreathing();
-                        cancelAutonomousIdle();
-                        cancelRoaming();
-                        blinkTask = null;
-                        isBlinking = false;
-                    }
-                    syncCharacterPose(true);
-                    if (!enabled) {
-                        scheduleBlink(1.5);
-                        scheduleBreathing();
-                        scheduleAutonomousIdle();
-                        scheduleRoaming();
-                    }
-                    surface.Refresh();
+                    applyMotionPreference();
                 }),
             }),
         ),
@@ -644,7 +717,7 @@ module.exports = plugin.defineWindow((ctx) => {
     ctx.AddSetting({
         id: "character-scale",
         title: "Character size",
-        description: "Adjust Cethiah's on-screen size without changing the companion window.",
+        description: "Adjust Cethiah's on-screen size and fit the companion window to her.",
         render: (view) => ui.settingsRow(
             { id: "character-scale", title: "Character size", description: "Scale the character from 75% to 125%." },
             ui.slider({
@@ -657,6 +730,14 @@ module.exports = plugin.defineWindow((ctx) => {
                     if (!event || !Number.isFinite(event.numberValue)) return;
                     const characterScale = Math.round(Math.max(0.75, Math.min(1.25, event.numberValue)) * 20) / 20;
                     settings.Set({ ...settings.Get(), characterScale });
+                    // Apply the final slider value once, avoiding repeated window
+                    // recreation while dragging on Linux compositors.
+                    if (scaleResizeTask) task.cancel(scaleResizeTask);
+                    scaleResizeTask = task.delay(0.3, () => {
+                        scaleResizeTask = null;
+                        syncWindowBounds();
+                        surface.Refresh();
+                    });
                     surface.Refresh();
                 }),
             }),

@@ -113,9 +113,12 @@ and preserve the original artwork. Regenerate them with
 and WebP support installed. These sequences do not include independently drawn
 facial or mouth animation.
 
+The seven-frame blink atlas combines the existing open and closed eye poses.
+Regenerate it with `python3 script/generate-cethiah-blink.py` and Pillow.
+
 - `sprites/expressions/annoyed.webp` — annoyed mood.
 
 - `sprites/expressions/shy.webp` — shy mood.
 - `sprites/expressions/sleepy.webp` — sleepy mood.
 
-- `sprites/expressions/blink.webp` — short eye-close pose used by the timed idle blink scheduler.
+- `sprites/expressions/blink.webp` — closed-eye source used to build the blink atlas.

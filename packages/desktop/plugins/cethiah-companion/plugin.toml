@@ -5,4 +5,4 @@ version = "0.1.0"
 contract = "1.23"
 description = "A floating character companion that reacts to the active OpenCode session and shows replies"
 entry = "init.js"
-capabilities = ["windows"]
+capabilities = ["windows", "process"]

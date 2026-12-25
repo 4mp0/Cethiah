@@ -75,20 +75,7 @@ case "${0##*/}" in
     desktop=$(readlink -f "$root/desktop")
     export CETHIAH_WHISPER_BIN="$desktop/voice/transcribe"
     export CETHIAH_WHISPER_MODEL="$desktop/voice/tiny.en.bin"
-    # On Hyprland the compositor, not the Wayland client, owns workspace
-    # pinning and the blur behind transparent pixels. No config files edited.
-    if [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]] && command -v hyprctl >/dev/null; then
-      hyprctl eval '
-        if not cethiah_comet_rule_v2 then
-          cethiah_comet_rule_v2 = hl.window_rule({
-            name = "cethiah-comet-v2",
-            match = { class = "^ai[.](cethiah[.]desktop|opencode[.]desktop[.]local)$", title = "^Cethiah Companion$" },
-            float = true, pin = true, no_initial_focus = true,
-            border_size = 0, no_shadow = true, no_blur = true, rounding = 0,
-            move = "monitor_w-window_w-22 monitor_h-window_h-52"
-          })
-        end' >/dev/null 2>&1 || :
-    fi
+    # The companion pins its own window through Hyprland when it opens.
     exec "$desktop/cethiah-desktop" "$@" ;;
   *) exec "$root/cli/opencode-cli" "$@" ;;
 esac

@@ -1,5 +1,23 @@
 # Cethiah Companion v2 — Character and Implementation Plan
 
+## Workspace and visual stabilization
+
+- [x] Reapply Hyprland workspace pinning after opening or recreating the
+  companion. Select only windows with the Cethiah class and companion title.
+- [x] Fit the window to the selected character scale and debounce slider
+  resizing. Keep the balloon aligned with the character.
+- [x] Respect the host’s reduced-motion preference, stop outgoing sprite
+  transitions immediately, and avoid redundant idle redraws.
+- [x] Derive a seven-frame blink from the existing open and closed eye artwork.
+  Regenerate it with `python3 script/generate-cethiah-blink.py` and Pillow.
+- [x] On Hyprland 0.57.2, verify the companion is floating and pinned while
+  switching from workspace 1 to 2 and back. The main window remained unpinned.
+- [ ] Verify reply expansion and collapse, rapid switching, and scale changes
+  in the native window on Linux and Windows.
+- [ ] Obtain and review independently drawn animation frames. The built-in
+  image generator was unavailable during this work and the CLI fallback requires
+  an API key. Existing motion and blink frames are derived from current art.
+
 ## Research and recommendations
 
 ### Findings

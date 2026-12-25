@@ -45,14 +45,13 @@
     "blink": {
       "kind": "sprite",
       "loop": false,
-      "fps": 8,
+      "fps": 30,
       "sheet": {
-        "image": "sprites/states/expressions.webp",
-        "frameWidth": 93,
-        "frameHeight": 102,
-        "columns": 6,
-        "count": 1,
-        "startFrame": 0
+        "image": "sprites/motion/blink.webp",
+        "frameWidth": 124,
+        "frameHeight": 136,
+        "columns": 7,
+        "count": 7
       },
       "required": false
     },

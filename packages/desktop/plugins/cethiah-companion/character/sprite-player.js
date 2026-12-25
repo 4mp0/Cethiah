@@ -15,6 +15,7 @@ function createSpritePlayer({ schedule, cancel, onFrame, now = Date.now }) {
     let generation = 0;
     let playing = false;
     let disposed = false;
+    let finished = false;
     let positionMs = 0;
     let startedAt = 0;
 
@@ -44,7 +45,7 @@ function createSpritePlayer({ schedule, cancel, onFrame, now = Date.now }) {
             if (disposed || token !== generation || !playing) return;
             handle = null;
             const frame = Math.floor(elapsed() * fps / 1000 + 1e-7);
-            const finished = !loop && frame >= frames.length;
+            const complete = !loop && frame >= frames.length;
             const next = loop ? frame % frames.length : Math.min(frame, frames.length - 1);
             if (next !== index) {
                 index = next;
@@ -52,8 +53,9 @@ function createSpritePlayer({ schedule, cancel, onFrame, now = Date.now }) {
             }
             // onFrame may have replaced or stopped this sequence.
             if (token !== generation || !playing) return;
-            if (finished) {
+            if (complete) {
                 stop();
+                finished = true;
                 return;
             }
             scheduleNext(token);
@@ -69,6 +71,7 @@ function createSpritePlayer({ schedule, cancel, onFrame, now = Date.now }) {
         }
         stop();
         disposed = false;
+        finished = false;
         frames = nextFrames;
         fps = Number.isFinite(sequence.fps) && sequence.fps > 0 ? sequence.fps : 1;
         loop = sequence.loop !== false;
@@ -88,7 +91,7 @@ function createSpritePlayer({ schedule, cancel, onFrame, now = Date.now }) {
     }
 
     function resume() {
-        if (disposed || playing || frames.length < 2) return snapshot();
+        if (disposed || finished || playing || frames.length < 2) return snapshot();
         playing = true;
         startedAt = now();
         scheduleNext(generation);
@@ -101,6 +104,7 @@ function createSpritePlayer({ schedule, cancel, onFrame, now = Date.now }) {
         stop();
         index = 0;
         positionMs = 0;
+        finished = false;
         playing = wasPlaying;
         startedAt = now();
         const token = generation;

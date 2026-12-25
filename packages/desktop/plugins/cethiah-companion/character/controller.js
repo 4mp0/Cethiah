@@ -14,13 +14,13 @@ const ACTIVITY_POSES = Object.freeze({
 });
 
 const ACTIVITY_TRANSITIONS = Object.freeze({
-  listening: "slide-up spring:0.22:0.12",
-  thinking: "scale spring:0.2:0.08",
-  working: "slide-right spring:0.18:0.08",
-  responding: "scale spring:0.2:0.1",
-  celebrating: "scale spring:0.34:0.22",
-  resting: "slide-down spring:0.28:0.08",
-  idle: "scale spring:0.22:0.12",
+  listening: "scale spring:0.18:0.04",
+  thinking: "scale spring:0.18:0.04",
+  working: "scale spring:0.18:0.04",
+  responding: "scale spring:0.18:0.04",
+  celebrating: "scale spring:0.24:0.08",
+  resting: "scale spring:0.18:0.04",
+  idle: "scale spring:0.18:0.04",
 });
 
 const EVENT_TRANSITIONS = Object.freeze({
@@ -84,7 +84,7 @@ function createController(initial = {}) {
     }
 
     // Late token and tool results must not replace an active response.
-    if (event.type === "session.step.first-token" && ["responding", "working"].includes(state.activity)) return false;
+    if (event.type === "session.step.first-token" && ["responding", "working", "celebrating"].includes(state.activity)) return false;
     if (["session.tool.success", "session.tool.failed"].includes(event.type) && state.activity !== "working") return false;
     if (event.type === "session.idle" && (state.activity === "celebrating" || state.mood === "concerned") && pendingUserInboxIds.size === 0) return false;
     const transition = EVENT_TRANSITIONS[event.type];
@@ -121,7 +121,9 @@ function visualForState(state) {
         ? state.mood
         : ACTIVITY_POSES[state.activity] || state.mood;
   const transition = ACTIVITY_TRANSITIONS[state.activity] || ACTIVITY_TRANSITIONS.idle;
-  return { pose, enter: transition, exit: "scale spring:0.16:0.08" };
+  // The old sprite must disappear immediately when a new pose takes over.
+  // Animating both layers produces a visible double character on transparency.
+  return { pose, enter: transition, exit: "none" };
 }
 
 module.exports = { MOODS, ACTIVITIES, createController, visualForState };

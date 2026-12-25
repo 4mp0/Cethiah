@@ -57,9 +57,11 @@ assert.equal(player.snapshot().playing, true);
 tick();
 assert.equal(player.snapshot().playing, false, "non-looping sequences stop on their final frame");
 assert.equal(player.snapshot().frame, "blink-1");
+assert.equal(player.resume().playing, false, "completed one-shots do not resume past their end");
 
 player.reset();
 assert.deepEqual(shown.at(-1), ["blink-0", 0]);
+assert.equal(player.resume().playing, true, "reset makes a completed one-shot replayable");
 player.dispose();
 assert.equal(player.snapshot().frame, null);
 assert.equal(player.snapshot().playing, false);

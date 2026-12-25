@@ -1,5 +1,14 @@
 # Progress
 
+## Companion workspace stabilization
+
+- [x] Verify Hyprland workspace pinning on the installed companion across a
+  workspace switch. The main Cethiah window remains unpinned.
+- [x] Add derived seven-frame blink artwork, scale-aware bounds, and host
+  reduced-motion handling.
+- [ ] Verify native reply resizing and animation quality across platforms.
+- [ ] Obtain independently drawn animation frames when image generation is available.
+
 ## Companion motion expansion
 
 - [x] Expanded four motion atlases to 24 frames and added listening, greeting, and concern sequences.
