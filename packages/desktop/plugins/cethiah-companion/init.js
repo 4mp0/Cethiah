@@ -30,7 +30,8 @@ const BODY = Object.freeze({
     dir: "auto",
     size: 13,
     weight: "medium",
-    lineHeight: 18,
+    lineHeight: 16,
+    maxLines: 5,
     color: "#241d42",
     textAlign: "center",
     wrap: true,
@@ -412,8 +413,8 @@ module.exports = plugin.defineWindow((ctx) => {
                 children.push(
                     ui.image({ key: `bubble-${reply.id}`, image: paper, w: 224, h: 132, pin: { left: 0, top: 0 }, enter: settings.Get().reducedMotion ? "none" : "slide-up spring:0.22:0.12", exit: settings.Get().reducedMotion ? "none" : "slide-down spring:0.16:0.08" }),
                     ui.col(
-                        { key: `reply-${reply.id}`, pin: { left: 34, top: 24 }, w: 158, h: 82, scrollY: true, clip: true },
-                        [ui.col({ w: "full", minH: 82, shrink: false, justify: "center" }, [ui.text(shown, BODY)])],
+                        { key: `reply-${reply.id}`, pin: { left: 28, top: 20 }, w: 166, h: 92, justify: "center", clip: true },
+                        [ui.text(shown, BODY)],
                     ),
                 );
             }
