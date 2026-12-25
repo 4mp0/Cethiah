@@ -171,10 +171,11 @@ reduce repetition across silence. Preview workers are canceled when capture
 ends. Offline dictation remains a draft for review.
 
 The Linux installer uses the small English Whisper model for previews and the
-larger quantized English base model for final recognition. This trades extra
+larger quantized English small model for final recognition. This trades extra
 disk space and final-pass latency for improved recognition. The preview model
 can be overridden with `CETHIAH_WHISPER_PREVIEW_MODEL`; without it, the final
-model is used for both passes. Recognition can still mishear fast speech,
+model is used for both passes. Set `CETHIAH_WHISPER_MODEL` to an absolute path
+to use another compatible model for final recognition. Recognition can still mishear fast speech,
 unusual words, and tongue twisters.
 
 The design follows the interim/final distinction documented by
