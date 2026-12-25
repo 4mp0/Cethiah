@@ -1,6 +1,6 @@
 # Cethiah Companion v2 — Character and Implementation Plan
 
-**Status:** The sprite runtime, mood/activity behavior, window interaction, and supported settings are implemented. The native window is now compact with no activity captions and grows only for a visible reply. The existing character poses have blonde runtime variants that preserve the original face, complexion, outfit, and accessories. Remaining gates are reviewed multi-frame artwork and live native acceptance of all session transitions.
+**Status:** The sprite runtime, mood/activity behavior, window interaction, and supported settings are implemented. The native window is now compact with no activity captions and grows only for a visible reply. Cethiah's original predominantly black hair and blonde highlights are restored. Remaining gates are reviewed multi-frame artwork and live native acceptance of all session transitions.
 **Target branch:** `dev`  
 **Architecture:** Integrated native desktop companion  
 **Animation approach:** Hybrid sprite animation + layered 2D rigging
@@ -11,7 +11,7 @@ Cethiah's visual identity must follow this brief in every asset, expression, ani
 
 - **Primary reference:** Kaguya Shinomiya from *Kaguya-sama: Love Is War*.
 - **Character name:** Cethiah.
-- **Hair:** fully blonde with warm gold shading. Keep dark line art; the hair itself must read blonde, not black with blonde accents.
+- **Hair:** predominantly black with visible but restrained blonde sections/highlights. The overall read must remain black hair with blonde accents, not blonde hair with black accents.
 - **Complexion:** morena/tan Filipina skin tone.
 - **Style:** elegant, polished anime character design inspired by the reference's visual language and silhouette. Cethiah must remain an original character, not a direct reproduction or a traced copy.
 - **Consistency:** preserve face shape, eye design/color, hair arrangement, accessories, outfit palette, proportions, and complexion across all frames and states. Do not silently substitute the earlier purple comet mascot or a generic anime girl.
@@ -71,7 +71,7 @@ Provide controls for enable/disable, autonomous behavior, animation intensity/qu
 - [x] Lock visual specification to the non-negotiable character brief above.
 - [x] Verify asset resolution and supported image formats from the plugin contract.
 - [x] Produce and validate a small baseline set before expanding to all states.
-- [x] Verify asset resolution and visual identity in the packaged native desktop app. The installed Linux app loaded the manifest-backed companion plugin; final blonde sprites are packaged and smoke-checked below.
+- [x] Verify asset resolution and visual identity in the packaged native desktop app. The installed Linux app loaded the manifest-backed companion plugin and original source sprites.
 - **Exit:** manifest and referenced transparent WebP assets validate locally and in CI; packaged native Linux loading is verified. Other OS packaging still needs its own acceptance run.
 
 ### Phase 2 — Sprite animation runtime
@@ -159,10 +159,10 @@ The companion asset validator now inspects PNG/WebP headers instead of checking 
 
 Commit `b4b18ab4773e06efaeeb705a1b9278c667b4f7c2` passed all four jobs in [Actions run #51516841125](https://github.com/4mp0/cethiah/actions/runs/51516841125): Core preflight (including PNG/WebP metadata parser tests and companion asset validation), TUI companion regression, desktop architecture guardrails, and Desktop Rust build checks (including the native dictation feature check). This verifies the checked-in code and CI gates only. Packaged native companion rendering, real session-event reactions, compositor behavior, resource use, multi-frame artwork, and STT hardware acceptance remain open.
 
-## Compact window and blonde asset update — 2026-12-25
+## Compact window and character identity update — 2026-12-25
 
-- The idle transparent window is 132×142; a visible reply expands it to 332×190 and reply expiry returns it to compact bounds. Activity captions and their obsolete toggle command are removed.
-- Runtime assets use transparent blonde recolors derived from the existing idle and expression art. The original source WebPs remain untouched. Face, complexion, outfit, accessories, and expression layout are preserved; the dark line art remains warm brown.
-- Installed Linux smoke evidence: the Cethiah companion window reported 132×142 under Hyprland, and a live compositor capture showed the blonde idle sprite with no caption. The desktop was built from `dev` commit `f95bb04` and the changed plugin files/assets were installed into the active Cethiah release.
+- The idle transparent window is 132×142; a visible reply expands it to 332×190 and reply expiry returns it to compact bounds. Native resize requests are retried after the host applies the first window action so the chat balloon cannot outgrow a stale compact window. Activity captions and their obsolete toggle command are removed.
+- Runtime assets use the original transparent idle portrait and expression atlas: predominantly black hair with blonde highlights. No recolored variants remain referenced or packaged.
+- Installed Linux smoke evidence: the Cethiah companion window reported 132×142 under Hyprland, and a live compositor capture showed the original black hair with blonde highlights and no caption. The desktop was built from `dev` commit `f95bb04` and the plugin files/assets were installed into the active Cethiah release.
 - `node script/validate-companion-assets.mjs` passed after the asset change. The focused controller/sprite tests remain the CI gate.
 - Still open: live reply expand/shrink and session-event acceptance; reviewed multi-frame artwork cannot be completed until an image-generation tool or approved animation frames are available. Static expression poses are not full animation.

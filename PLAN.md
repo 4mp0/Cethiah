@@ -47,7 +47,8 @@ Cethiah repository.
 - **Companion:** the direct integration branch adds compact and reply-sized windows,
   display-aware roaming, a window bounds API, and a six-cell atlas. The latest
   native Linux build is installed. The idle window is 132×142 with no activity
-  text; a live Hyprland capture confirms the blonde idle sprite is visible.
+  text; a live Hyprland capture confirms the original black hair with blonde
+  highlights is visible.
   The 332×190 reply state and multi-frame art still need acceptance; atlas
   cells remain static poses.
 - **Skills and web search:** the native browser tool issue was addressed in
@@ -88,7 +89,8 @@ Cethiah repository.
   run #51683217928; the native binary was installed and launched.
 - [ ] Finish Linux acceptance for reply expansion/shrink, click interaction,
   state changes, roaming/display bounds, and session transitions. The compact
-  idle window and blonde sprite were verified in a live 132×142 Hyprland capture.
+  idle window and original black hair with blonde highlights were verified in a
+  live 132×142 Hyprland capture.
 - [x] PR #24 and the other standalone feature PRs were closed at the user's
   request; their code is integrated on `dev`.
 - [x] Install workspace dependencies, build the Linux CLI/TUI, and verify the

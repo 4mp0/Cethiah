@@ -57,6 +57,7 @@ module.exports = plugin.defineWindow((ctx) => {
     let breathingScale = 1;
     let roamTask = null;
     let roamGeneration = 0;
+    let resizeRetry = null;
     let currentBounds = { x: -1, y: -1, ...COMPACT_BOUNDS };
 
     function cancelBlink() {
@@ -228,9 +229,20 @@ module.exports = plugin.defineWindow((ctx) => {
     function syncWindowBounds(random = false) {
         if (!Windows.IsOpen(WINDOW_ID)) return;
         const size = windowSize();
-        if (!random && size.width === currentBounds.width && size.height === currentBounds.height) return;
+        const sizeChanged = size.width !== currentBounds.width || size.height !== currentBounds.height;
+        if (!random && !sizeChanged) return;
         currentBounds = destination(size.width, size.height, random);
         Windows.SetBounds(WINDOW_ID, currentBounds.x, currentBounds.y, currentBounds.width, currentBounds.height);
+        if (!sizeChanged) return;
+        if (resizeRetry) task.cancel(resizeRetry);
+        const target = { ...currentBounds };
+        resizeRetry = task.delay(0.2, () => {
+            resizeRetry = null;
+            if (!Windows.IsOpen(WINDOW_ID)) return;
+            const latest = windowSize();
+            if (latest.width !== target.width || latest.height !== target.height) return;
+            Windows.SetBounds(WINDOW_ID, target.x, target.y, target.width, target.height);
+        });
     }
 
     function scheduleRoaming() {
@@ -277,6 +289,8 @@ module.exports = plugin.defineWindow((ctx) => {
         frameless: true,
         transparent: true,
         onClose: () => {
+            if (resizeRetry) task.cancel(resizeRetry);
+            resizeRetry = null;
             cancelBreathing();
             cancelAutonomousIdle();
             cancelRoaming();

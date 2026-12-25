@@ -9,7 +9,7 @@ Every asset must depict the same original character:
 - Visual reference: Kaguya Shinomiya from *Kaguya-sama: Love Is War*.
 - Cethiah is an original character inspired by the reference, not a direct copy.
 - Morena/tan Filipina complexion.
-- Fully blonde hair with warm gold shading; preserve dark line art and the original hair silhouette.
+- Predominantly black hair with restrained, clearly visible blonde highlights.
 - Preserve face, hair silhouette/parting, proportions, eye design, outfit and accessories between states.
 - Transparent backgrounds; no alternate character redesigns or generic substitutions.
 
@@ -61,13 +61,13 @@ Separate layers only after the final character design is approved. Keep the rig 
 ## Validation checklist
 
 - [x] All shipped still poses preserve Cethiah's original face, complexion, outfit, and accessories.
-- [x] Hair reads blonde with warm gold shading; dark line art remains intact.
+- [x] Hair reads primarily black, with blonde face-framing highlights.
 - [x] Complexion reads morena/tan Filipina as in the source artwork.
 - [x] Canvas dimensions and anchors match across the six-cell expression atlas; idle canvas remains 124×136.
 - [x] Alpha channel is valid; the PNG/WebP metadata validator passes.
 - [x] Every referenced runtime asset decodes as transparent WebP and passes `node script/validate-companion-assets.mjs`.
 - [x] Manifest still poses and frame timing match the shipped still artwork; no multi-frame clip is claimed.
-- [x] The installed Linux plugin resolved the blonde idle asset in the native companion window (captured at 132×142).
+- [x] The installed Linux plugin resolved the original idle asset in the native companion window (captured at 132×142).
 - [x] Missing optional states continue to fall back to idle/static art through the sprite player.
 
 ## First shipped asset
@@ -104,7 +104,7 @@ The runtime accepts a sheet in place of a `frames` list. Frames are read left to
 
 This plays 12 cells at 8 frames per second and loops. The sheet image must be in the plugin's `character/` directory; all cells should use the same canvas and baseline. Existing one-file-per-frame states remain supported. A sheet may include `startFrame` to select a cell range for a named state.
 
-The original `sprites/states/expressions.webp` and `sprites/idle/frame-000.webp` remain untouched as source artwork. The runtime uses sibling blonde recolors so the face, complexion, outfit, pose, and accessories stay from the approved original while the hair reads blonde. `sprites/states/expressions-blonde.webp` is a six-cell atlas of blink, curious, happy, annoyed, shy, and sleepy poses in that order; each manifest entry selects one still pose with `startFrame`. These are not multi-frame animation clips.
+The runtime uses the original `sprites/idle/frame-000.webp` portrait and the original six-cell `sprites/states/expressions.webp` atlas. The atlas contains blink, curious, happy, annoyed, shy, and sleepy poses in that order; each manifest entry selects one still pose with `startFrame`. These are not multi-frame animation clips.
 
 - `sprites/expressions/annoyed.webp` — annoyed mood.
 
