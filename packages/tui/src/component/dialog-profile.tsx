@@ -66,8 +66,8 @@ export function DialogProfile(props: { readonly onClose: () => void }) {
   }
 
   function github(action: "push" | "pull") {
-    if (profile().repo.trim()) {
-      void preview(action, profile().repo.trim())
+    if (profile.repo.trim()) {
+      void preview(action, profile.repo.trim())
       return
     }
     prompt(
@@ -85,11 +85,11 @@ export function DialogProfile(props: { readonly onClose: () => void }) {
     <DialogSelect
       title="Settings backup & sync"
       options={[
-        { value: "repo", title: "Private GitHub repository", footer: profile().repo || "not set" },
+        { value: "repo", title: "Private GitHub repository", footer: profile.repo || "not set" },
         { value: "export", title: "Export local backup", footer: backup },
         { value: "import", title: "Import local backup", footer: "Review before applying" },
-        { value: "push", title: "Sync to GitHub", footer: profile().repo || "Choose a repository" },
-        { value: "pull", title: "Restore from GitHub", footer: profile().repo || "Choose a repository" },
+        { value: "push", title: "Sync to GitHub", footer: profile.repo || "Choose a repository" },
+        { value: "pull", title: "Restore from GitHub", footer: profile.repo || "Choose a repository" },
         { value: "rollback", title: "Undo last import", footer: "Local restore point" },
       ]}
       onCancel={props.onClose}
@@ -98,7 +98,7 @@ export function DialogProfile(props: { readonly onClose: () => void }) {
         if (option.value === "repo") {
           prompt(
             "Private GitHub repository",
-            profile().repo,
+            profile.repo,
             (value) => {
               void updateProfile((draft) => (draft.repo = value.trim()))
               dialog.replace(() => <DialogProfile onClose={props.onClose} />)

@@ -178,3 +178,13 @@ Commit `b4b18ab4773e06efaeeb705a1b9278c667b4f7c2` passed all four jobs in [Actio
 - The Hyprland launcher rule now matches the runtime Cethiah companion class as well as the intended Cethiah bundle class. The live companion was confirmed `pinned=true` after launching through Cethiah's launcher.
 - The active Cethiah profile now has all 23 user agents, including the `orchestrator` default and `researcher`, all 10 user skills, and all 7 local plugins from the OpenCode user configuration. The 9 MCP definitions are copied with each server disabled; local service files, credentials, and runtime databases were left out.
 - The reply window is configured to grow from 132×142 to 300×164, but live expansion and shrink still need a visible reply to verify the native resize action.
+
+## Fade-free reactions and Wayland reply placement — in progress
+
+- [x] Add short scale and directional transitions for character state and reply-bubble changes. Keep transitions fade-free and honor the reduced-motion setting.
+- [x] Cycle click reactions through shy, happy, curious, and affectionate, then restore the prior mood unless a newer session event takes control.
+- [x] Clamp compact and expanded window bounds to a 22-pixel display inset. Reopen the window at its new size when a Wayland compositor cannot apply the required live repositioning.
+- [ ] Verify reply expansion, collapse, and the maximum supported reply text on the live Wayland desktop.
+- [ ] Confirm transition behavior during rapid state changes and with reduced motion enabled.
+
+The screenshot clipping issue occurs when the expanded bubble keeps the compact window's old right-edge position. The display-fit helper calculates a new position; on Wayland, the window is recreated at the new dimensions so compositor placement rules can place the wider surface safely. This source change still needs live visual acceptance.

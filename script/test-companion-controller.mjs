@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
-const { createController, MOODS, ACTIVITIES } = require("../packages/desktop/plugins/cethiah-companion/character/controller.js");
+const { createController, MOODS, ACTIVITIES, visualForState } = require("../packages/desktop/plugins/cethiah-companion/character/controller.js");
 
 const c = createController();
 assert.deepEqual([c.snapshot().mood, c.snapshot().activity], ["neutral", "idle"]);
@@ -21,6 +21,14 @@ assert.equal(c.set({ mood: "bogus" }), false);
 assert.equal(c.set({ activity: "bogus" }), false);
 assert.equal(c.reset(), true);
 assert.deepEqual([c.snapshot().mood, c.snapshot().activity], ["neutral", "idle"]);
+assert.deepEqual([c.interact(), c.snapshot().mood], [true, "shy"]);
+assert.deepEqual([c.interact(), c.snapshot().mood], [true, "happy"]);
+assert.deepEqual([c.interact(), c.snapshot().mood], [true, "curious"]);
+assert.deepEqual([c.interact(), c.snapshot().mood], [true, "affectionate"]);
+assert.deepEqual([c.interact(), c.snapshot().mood], [true, "shy"]);
+assert.equal(visualForState({ mood: "neutral", activity: "thinking" }).enter.includes("fade"), false);
+assert.equal(visualForState({ mood: "neutral", activity: "thinking" }).exit.includes("fade"), false);
+assert.equal(visualForState({ mood: "concerned", activity: "idle" }).pose, "concerned");
 assert.equal(c.applyServerEvent({ id: "e1", type: "session.execution.started", data: { sessionID: "s2" } }), true);
 assert.deepEqual([c.snapshot().mood, c.snapshot().activity], ["curious", "thinking"]);
 assert.equal(c.applyServerEvent({ id: "e2", type: "session.step.started", data: { sessionID: "s2" } }), false);

@@ -2,6 +2,24 @@
 
 const MOODS = Object.freeze(["neutral", "happy", "curious", "annoyed", "shy", "sleepy", "affectionate", "concerned"]);
 const ACTIVITIES = Object.freeze(["idle", "listening", "thinking", "working", "celebrating", "resting"]);
+const CLICK_REACTIONS = Object.freeze(["shy", "happy", "curious", "affectionate"]);
+
+const ACTIVITY_POSES = Object.freeze({
+  listening: "curious",
+  thinking: "curious",
+  working: "annoyed",
+  celebrating: "happy",
+  resting: "sleepy",
+});
+
+const ACTIVITY_TRANSITIONS = Object.freeze({
+  listening: "slide-up spring:0.22:0.12",
+  thinking: "scale spring:0.2:0.08",
+  working: "slide-right spring:0.18:0.08",
+  celebrating: "scale spring:0.34:0.22",
+  resting: "slide-down spring:0.28:0.08",
+  idle: "scale spring:0.22:0.12",
+});
 
 const EVENT_TRANSITIONS = Object.freeze({
   "session.execution.started": { mood: "curious", activity: "thinking" },
@@ -26,6 +44,7 @@ function createController(initial = {}) {
     activity: ACTIVITIES.includes(initial.activity) ? initial.activity : "idle",
     revision: 0,
   };
+  let clickReactionIndex = -1;
   function snapshot() { return { ...state }; }
   function set(patch) {
     const mood = patch.mood === undefined ? state.mood : patch.mood;
@@ -74,10 +93,25 @@ function createController(initial = {}) {
   function reset() {
     pendingUserInboxIds.clear();
     finishedUserInboxIds.clear();
+    clickReactionIndex = -1;
     const changed = set({ mood: "neutral", activity: "idle" });
     return changed;
   }
-  return Object.freeze({ snapshot, set, applyServerEvent, reset });
+  function interact() {
+    clickReactionIndex = (clickReactionIndex + 1) % CLICK_REACTIONS.length;
+    return set({ mood: CLICK_REACTIONS[clickReactionIndex] });
+  }
+  return Object.freeze({ snapshot, set, applyServerEvent, interact, reset });
 }
 
-module.exports = { MOODS, ACTIVITIES, createController };
+function visualForState(state) {
+  const pose = ["happy", "annoyed", "shy", "affectionate"].includes(state.mood)
+    ? state.mood
+    : state.activity === "working" && state.mood === "concerned"
+      ? "curious"
+      : ACTIVITY_POSES[state.activity] || state.mood;
+  const transition = ACTIVITY_TRANSITIONS[state.activity] || ACTIVITY_TRANSITIONS.idle;
+  return { pose, enter: transition, exit: "scale spring:0.16:0.08" };
+}
+
+module.exports = { MOODS, ACTIVITIES, createController, visualForState };

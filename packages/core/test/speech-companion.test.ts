@@ -35,7 +35,7 @@ const original = Object.getOwnPropertyDescriptor(globalThis, "SpeechRecognition"
 
 afterEach(() => {
   if (original) Object.defineProperty(globalThis, "SpeechRecognition", original)
-  else Reflect.deleteProperty(globalThis, "SpeechRecognition")
+  else Object.defineProperty(globalThis, "SpeechRecognition", { configurable: true, value: undefined })
   recognition = undefined
 })
 

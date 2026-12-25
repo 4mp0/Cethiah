@@ -2,8 +2,9 @@
 
 const plugin = require("@opencode/plugin");
 const ui = require("@opencode/ui");
-const { createController } = require("./character/controller.js");
+const { createController, visualForState } = require("./character/controller.js");
 const { createSpritePlayer } = require("./character/sprite-player.js");
+const { fitWindowBounds } = require("./character/window-bounds.js");
 const characterManifest = require("./character/manifest.json");
 
 const WINDOW_ID = "companion";
@@ -65,6 +66,9 @@ module.exports = plugin.defineWindow((ctx) => {
     let resizeRetry = null;
     let resizeGeneration = 0;
     let currentBounds = { x: -1, y: -1, ...COMPACT_BOUNDS };
+    let resizeReopenBounds = null;
+    let reactionPreviousMood = "neutral";
+    let reactionMood = null;
 
     function cancelBlink() {
         blinkGeneration += 1;
@@ -127,6 +131,13 @@ module.exports = plugin.defineWindow((ctx) => {
         reactionGeneration += 1;
         if (reactionTask) task.cancel(reactionTask);
         reactionTask = null;
+    }
+
+    function settleReaction() {
+        if (!reactionTask) return;
+        if (characterController.snapshot().mood === reactionMood) characterController.set({ mood: reactionPreviousMood });
+        reactionMood = null;
+        cancelReaction();
     }
 
     const characterController = createController();
@@ -222,21 +233,7 @@ module.exports = plugin.defineWindow((ctx) => {
     }
 
     function destination(width, height, random = false) {
-        const displays = Windows.Displays();
-        const display = random
-            ? displays[Math.floor(Math.random() * displays.length)]
-            : displays.find((item) => currentBounds.x >= item.workX && currentBounds.x <= item.workX + item.workWidth && currentBounds.y >= item.workY && currentBounds.y <= item.workY + item.workHeight) || displays.find((item) => item.primary) || displays[0];
-        if (!display) return { x: Math.max(40, currentBounds.x), y: Math.max(40, currentBounds.y), width, height };
-        const left = display.workX;
-        const top = display.workY;
-        const maxX = Math.max(left, left + display.workWidth - width);
-        const maxY = Math.max(top, top + display.workHeight - height);
-        return {
-            x: random ? left + Math.random() * (maxX - left) : currentBounds.x < left ? maxX : Math.min(maxX, currentBounds.x),
-            y: random ? top + Math.random() * (maxY - top) : currentBounds.y < top ? maxY : Math.min(maxY, currentBounds.y),
-            width,
-            height,
-        };
+        return fitWindowBounds(currentBounds, width, height, Windows.Displays(), random);
     }
 
     function syncWindowBounds(random = false, force = false) {
@@ -244,7 +241,15 @@ module.exports = plugin.defineWindow((ctx) => {
         const size = windowSize();
         const sizeChanged = size.width !== currentBounds.width || size.height !== currentBounds.height;
         if (!random && !force && !sizeChanged) return;
-        currentBounds = destination(size.width, size.height, random);
+        const nextBounds = destination(size.width, size.height, random);
+        const positionChanges = nextBounds.x !== currentBounds.x || nextBounds.y !== currentBounds.y;
+        currentBounds = nextBounds;
+        if (sizeChanged && positionChanges) {
+            cancelResizeRetries();
+            resizeReopenBounds = nextBounds;
+            Windows.Close(WINDOW_ID);
+            return;
+        }
         Windows.SetBounds(WINDOW_ID, currentBounds.x, currentBounds.y, currentBounds.width, currentBounds.height);
         cancelResizeRetries();
         if (!sizeChanged && !force) return;
@@ -305,11 +310,31 @@ module.exports = plugin.defineWindow((ctx) => {
         frameless: true,
         transparent: true,
         onClose: () => {
+            if (resizeReopenBounds) {
+                const bounds = destination(windowSize().width, windowSize().height);
+                resizeReopenBounds = null;
+                currentBounds = bounds;
+                task.delay(0.12, () => {
+                    if (Windows.IsOpen(WINDOW_ID)) return;
+                    Windows.Open(WINDOW_ID, { ...bounds, title: "Cethiah Companion", alwaysOnTop: true });
+                    task.delay(0.18, () => {
+                        if (!Windows.IsOpen(WINDOW_ID)) return;
+                        syncWindowBounds(false, true);
+                        syncCharacterPose(true);
+                        scheduleBlink(1.2);
+                        scheduleBreathing();
+                        scheduleRoaming();
+                        scheduleAutonomousIdle();
+                        surface.Refresh();
+                    });
+                });
+                return;
+            }
             cancelResizeRetries();
             cancelBreathing();
             cancelAutonomousIdle();
             cancelRoaming();
-            cancelReaction();
+            settleReaction();
             cancelBlink();
             blinkTask = null;
             isBlinking = false;
@@ -348,17 +373,20 @@ module.exports = plugin.defineWindow((ctx) => {
                     cancelBlink();
                     blinkTask = null;
                     isBlinking = false;
-                    characterController.set({ mood: "shy" });
+                    if (!reactionTask) reactionPreviousMood = characterController.snapshot().mood;
+                    characterController.interact();
+                    reactionMood = characterController.snapshot().mood;
                     syncCharacterPose();
                     cancelReaction();
                     const generation = reactionGeneration;
-                    const reactionRevision = characterController.snapshot().revision;
+                    const reactionState = characterController.snapshot();
                     reactionTask = task.delay(1.8, () => {
                         if (generation !== reactionGeneration) return;
                         reactionTask = null;
                         const current = characterController.snapshot();
-                        if (current.revision !== reactionRevision || current.mood !== "shy") return;
-                        characterController.set({ mood: "neutral" });
+                        if (current.revision !== reactionState.revision || current.mood !== reactionState.mood) return;
+                        characterController.set({ mood: reactionPreviousMood });
+                        reactionMood = null;
                         syncCharacterPose();
                         surface.Refresh();
                         scheduleBlink(1.5);
@@ -366,6 +394,11 @@ module.exports = plugin.defineWindow((ctx) => {
                     });
                     surface.Refresh();
                 };
+                const visual = visualForState(characterController.snapshot());
+                const noMotion = settings.Get().reducedMotion === true;
+                props.key = `cethiah-${visual.pose}-${characterController.snapshot().revision}`;
+                props.enter = noMotion ? "none" : visual.enter;
+                props.exit = noMotion ? "none" : visual.exit;
                 children.push(ui.frame(props, [renderCharacterFrame(character, props.w, props.h, 1, "Cethiah")]));
             }
             const paper = shownReply && balloon && Images.State(balloon).status === "loaded" ? balloon : null;
@@ -375,7 +408,7 @@ module.exports = plugin.defineWindow((ctx) => {
                 const end = text.codePointAt(MAX_TEXT - 1) > 0xffff ? MAX_TEXT - 1 : MAX_TEXT;
                 const shown = text.length > MAX_TEXT ? `${text.slice(0, end)}…` : text;
                 children.push(
-                    ui.image({ image: paper, w: 224, h: 132, pin: { right: 0, top: 0 } }),
+                    ui.image({ key: `bubble-${reply.id}`, image: paper, w: 224, h: 132, pin: { right: 0, top: 0 }, enter: settings.Get().reducedMotion ? "none" : "slide-up spring:0.22:0.12", exit: settings.Get().reducedMotion ? "none" : "slide-down spring:0.16:0.08" }),
                     ui.col(
                         { key: `reply-${reply.id}`, pin: { right: 32, top: 24 }, w: 158, h: 82, scrollY: true, clip: true },
                         [ui.col({ w: "full", minH: 82, shrink: false, justify: "center" }, [ui.text(shown, BODY)])],
@@ -401,18 +434,8 @@ module.exports = plugin.defineWindow((ctx) => {
     });
 
     function resolveCharacterPose() {
-        const current = characterController.snapshot();
         if (isBlinking) return "blink";
-        // Preserve deliberate reactions (especially the click-to-greet shy
-        // pose) even while an OpenCode activity is still in progress.
-        if (["happy", "annoyed", "shy", "affectionate"].includes(current.mood)) return current.mood;
-        // Give activity states a visible expression instead of changing only
-        // the caption when the current mood is neutral or transitional.
-        if (current.activity === "celebrating") return "happy";
-        if (current.activity === "resting") return "sleepy";
-        if (current.activity === "working") return current.mood === "concerned" ? "curious" : "annoyed";
-        if (current.activity === "listening" || current.activity === "thinking") return "curious";
-        return current.mood;
+        return visualForState(characterController.snapshot()).pose;
     }
 
     function syncCharacterPose(force = false) {
@@ -506,7 +529,7 @@ module.exports = plugin.defineWindow((ctx) => {
         const session = Sessions.Routed();
         if (!session || !event || !event.data || event.data.sessionID !== session.id || event.serverId !== session.serverId) return;
         cancelAutonomousIdle();
-        cancelReaction();
+        settleReaction();
         cancelBlink();
         blinkTask = null;
         isBlinking = false;
@@ -523,7 +546,7 @@ module.exports = plugin.defineWindow((ctx) => {
 
     Sessions.RoutedChanged.Connect(() => {
         cancelAutonomousIdle();
-        cancelReaction();
+        settleReaction();
         cancelBlink();
         blinkTask = null;
         isBlinking = false;
