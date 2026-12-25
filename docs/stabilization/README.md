@@ -154,3 +154,26 @@ merged wholesale. Relevant fixes will be reviewed and ported deliberately.
 - A prior CI run on the repair branch passed Core preflight, TUI regression, and
   desktop architecture guardrails. That does not validate the current `dev`
   head.
+
+## Live dictation in the composer
+
+The desktop now inserts interim recognition directly into the owning editor.
+Later hypotheses replace the provisional range, and the final transcript
+reconciles that range. Escape restores the original selection when the draft
+has not been edited. If the user edits the draft during dictation, subsequent
+hypotheses leave it alone and the app does not automatically send it.
+
+Linux captures continuously while a bounded background worker transcribes
+preview windows. Pauses and the window limit advance the stable preview;
+the final pass still uses the complete recording. Preview workers are canceled
+when capture ends. Offline dictation remains a draft for review.
+
+The design follows the interim/final distinction documented by
+[Microsoft Speech](https://learn.microsoft.com/en-us/azure/ai-services/speech-service/get-speech-recognition-results)
+and [Google Cloud Speech-to-Text](https://docs.cloud.google.com/speech-to-text/docs/v1/speech-to-text-requests).
+Local recognition uses the existing Whisper runtime and does not require a
+cloud speech service.
+
+Native visual and microphone-device acceptance should be checked on each
+supported platform. Synthetic speech can verify the local engine independently
+of microphone access.

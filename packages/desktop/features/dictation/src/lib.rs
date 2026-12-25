@@ -136,7 +136,7 @@ pub struct HoldKey {
 }
 
 /// The editor that owned the press. A question recording never sends a prompt.
-#[derive(PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub enum DictationTarget<'a> {
     Prompt { route: u64, editing: Option<Cow<'a, str>>, shell: bool },
     Question { route: u64, form: Cow<'a, str>, field: Cow<'a, str> },
@@ -211,6 +211,8 @@ pub struct Dictation {
     /// This window's toolbar joined the watcher.
     pub(crate) watching: Cell<bool>,
     pub(crate) phase: Phase,
+    /// The provisional text currently inserted into the owning editor.
+    live: Option<delivery::LiveDraft>,
     /// What the workers heard, tagged with their recording.
     heard: Arc<Mutex<Vec<(Attempt, Heard)>>>,
     /// Shared window waker slot so a pre-frame-0 recording adopts the waker once ready.
@@ -232,6 +234,7 @@ impl Default for Dictation {
             presence: None,
             watching: Cell::new(false),
             phase: Phase::Idle,
+            live: None,
             heard: Arc::default(),
             waker: Arc::default(),
             wake: Cell::new(WakeState::Idle),
@@ -251,6 +254,7 @@ impl Dictation {
             presence,
             watching: Cell::new(false),
             phase: Phase::Idle,
+            live: None,
             heard: Arc::default(),
             waker: Arc::default(),
             wake: Cell::new(WakeState::Idle),
@@ -389,6 +393,7 @@ pub fn stop(host: &mut dyn DictationHost) {
 }
 
 pub fn cancel(host: &mut dyn DictationHost) {
+    delivery::revert(host);
     run(host, Event::Escape);
 }
 
@@ -703,7 +708,14 @@ pub fn poll(host: &mut dyn DictationHost, now: f64, tx: &mut Tx) -> bool {
     if host.dictation().rec().is_some() {
         changed |= poll_recording(host, now);
     }
+    if changed {
+        delivery::sync_live(host);
+    }
     let delivered = delivery::deliver(host, tx);
+    if matches!(host.dictation().phase, Phase::Failed { .. }) {
+        // Keep any words already visible in the editor after a backend failure.
+        host.dictation_mut().live = None;
+    }
     sync_wake(host.dictation(), now, tx);
     if changed && !delivered {
         tx.animated();

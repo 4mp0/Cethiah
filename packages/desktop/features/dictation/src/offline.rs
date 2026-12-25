@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU8, Ordering};
-use std::sync::mpsc::{Receiver, RecvTimeoutError, TryRecvError};
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender, TryRecvError};
 use std::time::{Duration, Instant};
 
 use hex_client::{Cmd, Heard, Problem};
@@ -20,9 +20,9 @@ const HEADER: usize = 44;
 const AUDIO_LIMIT: usize = 64 * 1024 * 1024;
 const TEXT_LIMIT: usize = 64 * 1024;
 const POLL: Duration = Duration::from_millis(25);
-const PARTIAL_EVERY: Duration = Duration::from_millis(1800);
-const PARTIAL_TAIL: Duration = Duration::from_secs(8);
-const PARTIAL_TIMEOUT: Duration = Duration::from_millis(1600);
+const PARTIAL_EVERY: Duration = Duration::from_millis(1200);
+const PARTIAL_WINDOW_BYTES: usize = 8 * BYTES_PER_SECOND as usize * 2;
+const PARTIAL_TIMEOUT: Duration = Duration::from_secs(5);
 
 #[derive(Default)]
 pub(crate) struct Meter(AtomicU8);
@@ -53,6 +53,15 @@ impl Meter {
     }
 }
 
+struct PreviewJob {
+    result: Receiver<Result<String, Failure>>,
+    // Dropping the sender cancels inference when recording ends.
+    _cancel: Sender<Cmd>,
+    end: usize,
+    commit: bool,
+}
+
+#[derive(Clone)]
 pub(crate) struct Config {
     bin: PathBuf,
     model: PathBuf,
@@ -132,6 +141,9 @@ fn capture(
     let mut offset = HEADER;
     let mut last_partial = start;
     let mut last_words = String::new();
+    let mut stable = String::new();
+    let mut segment_start = HEADER;
+    let mut partial: Option<PreviewJob> = None;
     loop {
         let first = wav.len() == HEADER;
         let eof = mic.read(&mut wav, AUDIO_LIMIT).map_err(|_| MIC)?;
@@ -148,32 +160,52 @@ fn capture(
             offset = end;
             last = Instant::now();
         }
-        if last_partial.elapsed() >= PARTIAL_EVERY
-            && wav.len() - HEADER >= BYTES_PER_SECOND as usize
-        {
-            let mut snapshot = wav.clone();
-            let tail = 2 * BYTES_PER_SECOND as usize * PARTIAL_TAIL.as_secs() as usize;
-            if snapshot.len() > HEADER + tail {
-                let cut = snapshot.len() - tail;
-                snapshot.drain(HEADER..cut);
+        // Capture must never wait for inference. Keep at most one partial
+        // worker in flight and commit a segment only at a pause or window limit.
+        if let Some(job) = &partial {
+            match job.result.try_recv() {
+                Ok(Ok(words)) => {
+                    let words = words.trim();
+                    if !words.is_empty() {
+                        if job.commit {
+                            stable.push_str(words);
+                            stable.push(' ');
+                            segment_start = job.end;
+                        }
+                        let tentative = if job.commit { String::new() } else { words.to_owned() };
+                        let combined = format!("{stable}{tentative}");
+                        if combined != last_words {
+                            last_words = combined;
+                            emit(Heard::Partial { stable: stable.clone(), tentative });
+                        }
+                    }
+                    partial = None;
+                }
+                Ok(Err(_)) | Err(TryRecvError::Disconnected) => partial = None,
+                Err(TryRecvError::Empty) => {}
             }
-            let spoken = encode(&mut snapshot)
-                .then(|| transcribe_now(config, snapshot))
-                .flatten()
-                .and_then(|wav| {
-                    transcribe_audio(config, None, wav, Some(Instant::now() + PARTIAL_TIMEOUT)).ok()
-                })
-                .filter(|words| !words.is_empty());
-            if let Some(words) = spoken
-                && !words.eq_ignore_ascii_case(&last_words)
-            {
-                last_words = words.clone();
-                emit(Heard::Partial {
-                    stable: String::new(),
-                    tentative: words,
-                });
+        }
+        if partial.is_none() && last_partial.elapsed() >= PARTIAL_EVERY {
+            let end = (wav.len() & !3).min(segment_start + PARTIAL_WINDOW_BYTES);
+            if end.saturating_sub(segment_start) >= BYTES_PER_SECOND as usize {
+                let commit = end == segment_start + PARTIAL_WINDOW_BYTES || quiet_tail(&wav[segment_start..end]);
+                let mut snapshot = vec![0; HEADER];
+                snapshot.extend_from_slice(&wav[segment_start..end]);
+                let config = config.clone();
+                let (send, receive) = mpsc::channel();
+                let (cancel, cancelled) = mpsc::channel();
+                if std::thread::Builder::new().name("dictation-preview".into()).spawn(move || {
+                    let result = if encode(&mut snapshot) {
+                        transcribe_audio(&config, Some(&cancelled), snapshot, Some(Instant::now() + PARTIAL_TIMEOUT), true)
+                    } else {
+                        Err(MIC)
+                    };
+                    drop(send.send(result));
+                }).is_ok() {
+                    partial = Some(PreviewJob { result: receive, _cancel: cancel, end, commit });
+                }
+                last_partial = Instant::now();
             }
-            last_partial = Instant::now();
         }
         match cmds.recv_timeout(POLL) {
             Ok(Cmd::Stop) => {
@@ -237,9 +269,17 @@ fn encode(wav: &mut Vec<u8>) -> bool {
     true
 }
 
-fn transcribe_now(config: &Config, wav: Vec<u8>) -> Option<Vec<u8>> {
-    // Kept for the partial path's short, non-blocking inference call.
-    Some(wav).filter(|_| !config.model.as_os_str().is_empty())
+// A quiet half-second is a useful boundary for the live preview. The final
+// transcript always comes from the complete recording.
+fn quiet_tail(pcm: &[u8]) -> bool {
+    let tail = &pcm[pcm.len().saturating_sub(BYTES_PER_SECOND as usize)..];
+    let samples = tail.chunks_exact(2);
+    let count = samples.len().max(1);
+    let energy = samples.map(|pair| {
+        let sample = f64::from(i16::from_le_bytes([pair[0], pair[1]]));
+        sample * sample
+    }).sum::<f64>();
+    energy / (count as f64) < 131.0 * 131.0
 }
 
 // High-pass rumble removal plus a soft downward expander. The noise floor comes from the
@@ -338,7 +378,7 @@ fn transcribe(config: &Config, cmds: &Receiver<Cmd>, wav: Vec<u8>) -> Result<Str
     let deadline = watchdog
         .is_finite()
         .then(|| Instant::now() + Duration::from_secs_f64(watchdog));
-    transcribe_audio(config, Some(cmds), wav, deadline)
+    transcribe_audio(config, Some(cmds), wav, deadline, false)
 }
 
 fn transcribe_audio(
@@ -346,6 +386,7 @@ fn transcribe_audio(
     cmds: Option<&Receiver<Cmd>>,
     wav: Vec<u8>,
     deadline: Option<Instant>,
+    preview: bool,
 ) -> Result<String, Failure> {
     let check = |delay| {
         if deadline.is_some_and(|deadline| Instant::now() >= deadline) {
@@ -375,7 +416,16 @@ fn transcribe_audio(
     // uses 50 encoder positions/sec; include four seconds of padding and
     // retain full context for long recordings.
     let seconds = (wav.len() - HEADER).div_ceil(BYTES_PER_SECOND as usize);
-    let context = ((seconds + 4) * 50).clamp(384, 1500);
+    // A short greedy pass keeps the live hypothesis responsive. The final
+    // pass retains the larger context and the engine's default search.
+    let context = if preview {
+        (seconds * 50 + 40).clamp(128, 480)
+    } else {
+        ((seconds + 4) * 50).clamp(384, 1500)
+    };
+    if preview {
+        command.args(["-bs", "1", "-bo", "1", "-nf"]);
+    }
     command.arg("-m").arg(&config.model).args([
         "-f",
         "-",

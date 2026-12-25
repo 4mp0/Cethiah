@@ -50,7 +50,7 @@ pub(crate) enum Phase {
 }
 
 pub(crate) enum Delivery {
-    Final { send: Option<SubmitKind>, preview_drawn: bool },
+    Final { send: Option<SubmitKind> },
     /// The finish deadline expired. Recover the partial as a draft only.
     TimedOut,
 }
@@ -60,6 +60,18 @@ pub(crate) enum Delivery {
 pub(crate) struct Words {
     pub(crate) stable: String,
     pub(crate) tentative: String,
+}
+
+impl Words {
+    pub(crate) fn text(&self) -> String {
+        let separator = if self.stable.is_empty()
+            || self.tentative.is_empty()
+            || self.stable.ends_with(char::is_whitespace)
+            || self.tentative.starts_with(char::is_whitespace)
+            || self.tentative.starts_with([',', '.', '!', '?', ':', ';'])
+        { "" } else { " " };
+        format!("{}{separator}{}", self.stable, self.tentative)
+    }
 }
 
 /// Which backend drives an active recording.
@@ -84,16 +96,11 @@ pub(crate) struct Rec {
     pub(crate) meter: std::sync::Arc<crate::offline::Meter>,
     #[cfg(target_os = "linux")]
     pub(crate) bars: u8,
-    /// Remains zero if the partial and final transcript arrived before a preview was drawn.
-    pub(crate) preview: rune::Live<[f32; 4]>,
 }
 
 impl Rec {
     fn partial(&self, stable: String, tentative: String) -> Option<Words> {
         if stable.is_empty() && tentative.is_empty() {
-            // The preview unmounts. A new partial and the final transcript can
-            // arrive together, before another line has a chance to paint.
-            self.preview.set([0.0; 4]);
             return None;
         }
         Some(Words { stable, tentative })
@@ -208,7 +215,6 @@ pub(crate) fn step(d: &mut Dictation, event: Event) -> (bool, Option<Effect>) {
                 since: now,
                 covered_until: None,
                 target,
-                preview: rune::Live::new([0.0; 4]),
                 #[cfg(target_os = "linux")]
                 meter: Default::default(),
                 #[cfg(target_os = "linux")]
@@ -305,14 +311,7 @@ pub(crate) fn step(d: &mut Dictation, event: Event) -> (bool, Option<Effect>) {
             (true, None)
         }
         (Phase::Finishing { rec, heard, stopped, .. }, Event::Tick { now, heard_empty: true }) if now + 1e-9 >= stopped + finish_limit(d) => {
-            let words = match heard {
-                // `heard` is owned here: append onto `stable`'s buffer instead of a fresh `format!`.
-                Some(Words { mut stable, tentative }) => {
-                    stable.push_str(&tentative);
-                    stable
-                }
-                None => String::new(),
-            };
+            let words = heard.map_or_else(String::new, |words| words.text());
             d.phase = Phase::Ready { target: rec.target, words, delivery: Delivery::TimedOut };
             let cancel = match rec.backend {
                 RecBackend::Worker { cmd, .. } => Some(Effect::Cancel(cmd)),
@@ -362,12 +361,10 @@ fn hear(d: &mut Dictation, phase: Phase, h: Heard, now: f64) -> (bool, Option<Ef
             Phase::Finishing { heard: rec.partial(stable, tentative), rec, stopped, send }
         }
         (Phase::Finishing { rec, send, .. }, Heard::Words(words)) => {
-            let [_, _, w, h] = rec.preview.get();
-            let delivery = Delivery::Final { send, preview_drawn: w > 0.0 && h > 0.0 };
-            Phase::Ready { target: rec.target, words, delivery }
+            Phase::Ready { target: rec.target, words, delivery: Delivery::Final { send } }
         }
         (Phase::Starting { rec, .. } | Phase::Listening { rec, .. }, Heard::Words(words)) => {
-            let delivery = Delivery::Final { send: None, preview_drawn: false };
+            let delivery = Delivery::Final { send: None };
             Phase::Ready { target: rec.target, words, delivery }
         }
         (_, Heard::Failed(problem)) => {

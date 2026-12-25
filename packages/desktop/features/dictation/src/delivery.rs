@@ -1,8 +1,90 @@
-//! Keep a completed take off the worker and out of other editors until its owner returns.
+//! Insert live hypotheses into their owning editor and reconcile the final result.
 use rune::{TextEdit, Tx};
 
 use crate::machine::{Delivery, Phase};
-use crate::{DictationHost, DictationTarget, Problem, view};
+use crate::{DictationHost, DictationTarget, Problem};
+
+pub(super) enum LiveDraft {
+    /// The exact document is retained to avoid overwriting edits made while dictating.
+    Active { start: usize, end: usize, original: String, prefix: String, suffix: String, expected: String },
+    /// The user edited the document. Leave their changes untouched until the take ends.
+    Edited,
+}
+
+pub(super) fn sync_live(host: &mut dyn DictationHost) {
+    let (target, words) = match &host.dictation().phase {
+        Phase::Listening { rec, heard: Some(words), .. } | Phase::Finishing { rec, heard: Some(words), .. } => {
+            (rec.target.as_ref().clone(), words.text())
+        }
+        _ => return,
+    };
+    if !host.dictation_can_deliver(&target) || words.trim().is_empty() {
+        return;
+    }
+    let live = host.dictation_mut().live.take();
+    let Some(editor) = host.dictation_editor(&target) else {
+        host.dictation_mut().live = live;
+        return;
+    };
+    let live = update(editor, live, words.trim());
+    host.dictation_mut().live = Some(live);
+}
+
+/// Start at the current selection. Subsequent hypotheses amend the same undo
+/// step, preserving the caret and all text outside the dictated range.
+fn update(editor: &mut TextEdit, live: Option<LiveDraft>, words: &str) -> LiveDraft {
+    let Some(live) = live else {
+        let (start, end) = editor.range();
+        let original = editor.text[start..end].to_owned();
+        let (prefix, suffix) = spacing(editor, start, end);
+        insert(editor, words);
+        return LiveDraft::Active {
+            start,
+            end: editor.focus,
+            original,
+            prefix,
+            suffix,
+            expected: editor.text.clone(),
+        };
+    };
+    let LiveDraft::Active { start, end, original, prefix, suffix, expected } = live else {
+        return live;
+    };
+    if editor.text != expected {
+        return LiveDraft::Edited;
+    }
+    let replacement = format!("{prefix}{words}{suffix}");
+    let mut next = expected;
+    next.replace_range(start..end, &replacement);
+    editor.amend_text(next);
+    LiveDraft::Active {
+        start,
+        end: start + replacement.len(),
+        original,
+        prefix,
+        suffix,
+        expected: editor.text.clone(),
+    }
+}
+
+/// Escape restores the original selection only if nobody edited the draft.
+pub(super) fn revert(host: &mut dyn DictationHost) {
+    let target = host.dictation().target().cloned();
+    let live = host.dictation_mut().live.take();
+    let Some(target) = target else { return };
+    if !host.dictation_target_valid(&target) {
+        return;
+    }
+    let Some(LiveDraft::Active { start, end, original, expected, .. }) = live else { return };
+    let Some(editor) = host.dictation_editor(&target) else { return };
+    if editor.text != expected {
+        return;
+    }
+    let mut next = expected;
+    next.replace_range(start..end, &original);
+    editor.amend_text(next);
+    editor.set_selection(start, start + original.len());
+}
 
 /// Consume exactly once, before calling back into the host's send path.
 pub(super) fn deliver(host: &mut dyn DictationHost, tx: &mut Tx) -> bool {
@@ -12,22 +94,30 @@ pub(super) fn deliver(host: &mut dyn DictationHost, tx: &mut Tx) -> bool {
     }
     let Phase::Ready { target, words, delivery } = std::mem::replace(&mut host.dictation_mut().phase, Phase::Idle)
         else { unreachable!() };
+    let live = host.dictation_mut().live.take();
     let text = words.trim();
-    let dictation_only = if text.is_empty() {
+    let edited = if text.is_empty() {
         false
     } else {
         let Some(editor) = host.dictation_editor(&target) else {
             host.dictation_mut().phase = Phase::Ready { target, words, delivery };
+            host.dictation_mut().live = live;
             return false;
         };
-        insert(editor, text)
+        match live {
+            Some(live) => matches!(update(editor, Some(live), text), LiveDraft::Edited),
+            None => {
+                insert(editor, text);
+                false
+            }
+        }
     };
     tx.animated();
     tx.follow_edge();
     match delivery {
-        Delivery::Final { send: Some(kind), preview_drawn } if matches!(*target, DictationTarget::Prompt { .. }) => {
-            // Only the origin comes from the preview. The final transcript owns the sent text.
-            host.submit_prompt(kind, (dictation_only && preview_drawn).then_some(view::HEARD_KEY), tx);
+        Delivery::Final { send: Some(kind) } if !edited && matches!(*target, DictationTarget::Prompt { .. }) => {
+            // Text is already in the composer. There is no separate preview to launch.
+            host.submit_prompt(kind, None, tx);
         }
         Delivery::TimedOut => {
             let says = if text.is_empty() {
@@ -42,24 +132,15 @@ pub(super) fn deliver(host: &mut dyn DictationHost, tx: &mut Tx) -> bool {
     true
 }
 
-/// The words at the caret, replacing a selection, with a space from the text either side. A stale
-/// byte offset from a caret that moved under it is clamped to a character boundary before reading.
-/// Returns whether this put words into an empty editor.
-fn insert(c: &mut TextEdit, words: &str) -> bool {
-    let was_empty = c.text.is_empty();
-    let (start, end) = (c.anchor.min(c.focus), c.anchor.max(c.focus));
-    let start = c.text.floor_char_boundary(start.min(c.text.len()));
-    let end = c.text.floor_char_boundary(end.max(start).min(c.text.len()));
-    let before = c.text[..start].chars().next_back().is_some_and(|ch| !ch.is_whitespace());
-    let after = c.text.get(end..).and_then(|t| t.chars().next()).is_some_and(|ch| !ch.is_whitespace());
-    let mut put = String::new();
-    if before {
-        put.push(' ');
-    }
-    put.push_str(words);
-    if after {
-        put.push(' ');
-    }
-    c.insert(&put);
-    was_empty
+fn spacing(editor: &TextEdit, start: usize, end: usize) -> (String, String) {
+    let before = editor.text[..start].chars().next_back().is_some_and(|ch| !ch.is_whitespace());
+    let after = editor.text[end..].chars().next().is_some_and(|ch| !ch.is_whitespace());
+    (if before { " " } else { "" }.into(), if after { " " } else { "" }.into())
+}
+
+/// Insert at the selection with spacing on either side.
+fn insert(editor: &mut TextEdit, words: &str) {
+    let (start, end) = editor.range();
+    let (prefix, suffix) = spacing(editor, start, end);
+    editor.insert(&format!("{prefix}{words}{suffix}"));
 }

@@ -6,13 +6,12 @@
 use hex_client::Fix;
 use opencode_ui::focus::FocusExt;
 use opencode_ui::palette::{Elevate as _, Pal};
-use opencode_ui::style::{UI_SMALL, activity_ring_sized, bubble_font};
+use opencode_ui::style::{UI_SMALL, activity_ring_sized};
 use rune::{Align, El, Icon, MotionIntent, Side, Spring, Transition, Tx, col, el, icon, row, text};
 
-use crate::machine::{Notice, Phase, Words};
+use crate::machine::{Notice, Phase};
 use crate::{DictationHost, apply_fix, dismiss_error, dismiss_notice, resolve_backend, toggle};
 
-pub(crate) use opencode_ui::style::DICTATION_HEARD as HEARD_KEY;
 
 const MIC: Icon = Icon {
     name: "outline-mic",
@@ -210,11 +209,8 @@ pub fn preview(host: &dyn DictationHost, p: &Pal) -> Option<El> {
             _ => {}
         }
     }
-    match &d.phase {
-        Phase::Listening { rec, heard: Some(w), .. } | Phase::Finishing { rec, heard: Some(w), .. } =>
-            Some(heard_line(line, p, w, &rec.preview)),
-        _ => None,
-    }
+    // The transcript is already visible in the editor itself.
+    None
 }
 
 fn notice_max_w() -> f32 {
@@ -246,26 +242,6 @@ fn notice_stack(p: &Pal, key: &str, max_w: f32) -> El {
 
 fn anchored_notice(el: El, anchor: &str) -> El {
     el.anchored_fit(anchor.to_owned(), Side::Top, Align::Center, NOTICE_GAP).anchored_round()
-}
-
-/// The words so far: the settled text, cut at its start when the line is full, then the faint
-/// tail Hex may still change.
-fn heard_line(line: El, p: &Pal, w: &Words, preview: &rune::Live<[f32; 4]>) -> El {
-    // The launch aligns line origins. Use the destination's type here too so
-    // the first word keeps its size and baseline when the transcript arrives.
-    let font = bubble_font(p.dark);
-    let surface = opencode_ui::style::composer_fill(p);
-    let words = row()
-        .key(HEARD_KEY)
-        // A partial promotes words between the two labels in one paint.
-        .instant_changes()
-        // Take the composer's surface with the words until the bubble clears its edge.
-        .launch_fill(if surface.a >= 1.0 { surface } else { opencode_ui::palette::flat(surface, p.bg_base) })
-        .drawn_rect_into(preview)
-        .shrink()
-        .child(text(w.stable.clone()).font(font).color(p.muted).truncate_head())
-        .child(text(w.tentative.clone()).font(font).color(p.faint));
-    line.child(words)
 }
 
 /// What a problem offers: Hex's download, Hex's window, or the microphone privacy page.
