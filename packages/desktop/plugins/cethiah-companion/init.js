@@ -312,13 +312,19 @@ module.exports = plugin.defineWindow((ctx) => {
 
     function scheduleRoaming() {
         cancelRoaming();
-        if (motionReduced() || !settings.Get().roaming || !Windows.IsOpen(WINDOW_ID)) return;
+        if (!Windows.IsOpen(WINDOW_ID)) return;
         const generation = roamGeneration;
         roamTask = task.delay(55 + Math.random() * 35, () => {
-            if (generation !== roamGeneration || motionReduced() || !settings.Get().roaming || !Windows.IsOpen(WINDOW_ID)) return;
+            if (generation !== roamGeneration || !Windows.IsOpen(WINDOW_ID)) return;
             roamTask = null;
             const activity = characterController.snapshot().activity;
-            if (activity === "idle" || activity === "resting") syncWindowBounds(true);
+            if (!motionReduced() && settings.Get().roaming && (activity === "idle" || activity === "resting")) {
+                syncWindowBounds(true);
+            } else {
+                // Keep the companion on an available display after manual moves
+                // or monitor changes, even when roaming is disabled.
+                syncWindowBounds(false, true);
+            }
             scheduleRoaming();
         });
     }
