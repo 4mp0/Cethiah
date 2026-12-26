@@ -58,7 +58,7 @@ module.exports = plugin.defineWindow((ctx) => {
     }
 
     const storedSettings = settings.Get() || {};
-    settings.Set({ ...storedSettings, autonomousBehavior: storedSettings.autonomousBehavior !== false, roaming: storedSettings.roaming !== false, reducedMotion: storedSettings.reducedMotion === true, blinkIntervalSeconds: Number.isFinite(storedSettings.blinkIntervalSeconds) ? Math.max(2.5, Math.min(8, storedSettings.blinkIntervalSeconds)) : DEFAULT_BLINK_INTERVAL_SECONDS, characterScale: Number.isFinite(storedSettings.characterScale) ? Math.max(0.75, Math.min(1.25, storedSettings.characterScale)) : 1, animationIntensity: Number.isFinite(storedSettings.animationIntensity) ? Math.max(0.5, Math.min(1.5, storedSettings.animationIntensity)) : 1 });
+    settings.Set({ ...storedSettings, autonomousBehavior: storedSettings.autonomousBehavior !== false, roaming: storedSettings.roamingConfigured === true && storedSettings.roaming === true, roamingConfigured: true, reducedMotion: storedSettings.reducedMotion === true, blinkIntervalSeconds: Number.isFinite(storedSettings.blinkIntervalSeconds) ? Math.max(2.5, Math.min(8, storedSettings.blinkIntervalSeconds)) : DEFAULT_BLINK_INTERVAL_SECONDS, characterScale: Number.isFinite(storedSettings.characterScale) ? Math.max(0.75, Math.min(1.25, storedSettings.characterScale)) : 1, animationIntensity: Number.isFinite(storedSettings.animationIntensity) ? Math.max(0.5, Math.min(1.5, storedSettings.animationIntensity)) : 1 });
     let idleTask = null;
     let reactionTask = null;
     let reactionGeneration = 0;
@@ -780,9 +780,8 @@ module.exports = plugin.defineWindow((ctx) => {
                 checked: !!settings.Get().roaming,
                 onChange: view.Handler((event) => {
                     const enabled = event.checked === true;
-                    settings.Set({ ...settings.Get(), roaming: enabled });
-                    if (enabled) scheduleRoaming();
-                    else cancelRoaming();
+                    settings.Set({ ...settings.Get(), roaming: enabled, roamingConfigured: true });
+                    scheduleRoaming();
                     surface.Refresh();
                 }),
             }),
