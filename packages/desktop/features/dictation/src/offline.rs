@@ -2,8 +2,8 @@
 //! recording's worker. Neither audio nor transcripts need a file or a shell.
 
 use std::io::{self, PipeReader, Read, Write};
-use std::os::unix::fs::PermissionsExt;
 use std::ops::Range;
+use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
 use std::sync::OnceLock;
@@ -83,8 +83,11 @@ pub(super) fn config() -> Option<&'static Config> {
                 .filter(|path| path.is_absolute() && path.is_file())
                 .unwrap_or_else(|| model.clone());
             let meta = bin.metadata().ok()?;
-            (meta.is_file() && meta.permissions().mode() & 0o111 != 0)
-                .then_some(Config { bin, model, preview_model })
+            (meta.is_file() && meta.permissions().mode() & 0o111 != 0).then_some(Config {
+                bin,
+                model,
+                preview_model,
+            })
         })
         .as_ref()
 }
@@ -174,15 +177,21 @@ fn capture(
                     let words = words.trim();
                     if !words.is_empty() {
                         if job.commit {
-                            stable.push_str(words);
-                            stable.push(' ');
+                            append_transcript(&mut stable, words);
                             segment_start = job.end;
                         }
-                        let tentative = if job.commit { String::new() } else { words.to_owned() };
+                        let tentative = if job.commit {
+                            String::new()
+                        } else {
+                            without_overlap(&stable, words).to_owned()
+                        };
                         let combined = format!("{stable}{tentative}");
                         if combined != last_words {
                             last_words = combined;
-                            emit(Heard::Partial { stable: stable.clone(), tentative });
+                            emit(Heard::Partial {
+                                stable: stable.clone(),
+                                tentative,
+                            });
                         }
                     }
                     partial = None;
@@ -205,15 +214,30 @@ fn capture(
                     let config = config.clone();
                     let (send, receive) = mpsc::channel();
                     let (cancel, cancelled) = mpsc::channel();
-                    if std::thread::Builder::new().name("dictation-preview".into()).spawn(move || {
-                        let result = if encode(&mut snapshot) {
-                            transcribe_audio(&config, Some(&cancelled), snapshot, Some(Instant::now() + PARTIAL_TIMEOUT), true)
-                        } else {
-                            Err(MIC)
-                        };
-                        drop(send.send(result));
-                    }).is_ok() {
-                        partial = Some(PreviewJob { result: receive, _cancel: cancel, end: next, commit });
+                    if std::thread::Builder::new()
+                        .name("dictation-preview".into())
+                        .spawn(move || {
+                            let result = if encode(&mut snapshot) {
+                                transcribe_audio(
+                                    &config,
+                                    Some(&cancelled),
+                                    snapshot,
+                                    Some(Instant::now() + PARTIAL_TIMEOUT),
+                                    true,
+                                )
+                            } else {
+                                Err(MIC)
+                            };
+                            drop(send.send(result));
+                        })
+                        .is_ok()
+                    {
+                        partial = Some(PreviewJob {
+                            result: receive,
+                            _cancel: cancel,
+                            end: next,
+                            commit,
+                        });
                     }
                 } else {
                     // Discard silence while retaining a little pre-roll for the next onset.
@@ -289,15 +313,20 @@ fn encode(wav: &mut Vec<u8>) -> bool {
 // Ranges include pre/post-roll and merge across short pauses.
 fn speech_regions(pcm: &[u8], channels: usize) -> Vec<Range<usize>> {
     let frame = (SAMPLE_RATE as usize / 50) * channels * 2;
-    let levels: Vec<f64> = pcm.chunks_exact(frame).map(|chunk| {
-        let samples = chunk.chunks_exact(2);
-        let count = samples.len() as f64;
-        let energy = samples.map(|pair| {
-            let sample = f64::from(i16::from_le_bytes([pair[0], pair[1]]));
-            sample * sample
-        }).sum::<f64>();
-        (energy / count).sqrt()
-    }).collect();
+    let levels: Vec<f64> = pcm
+        .chunks_exact(frame)
+        .map(|chunk| {
+            let samples = chunk.chunks_exact(2);
+            let count = samples.len() as f64;
+            let energy = samples
+                .map(|pair| {
+                    let sample = f64::from(i16::from_le_bytes([pair[0], pair[1]]));
+                    sample * sample
+                })
+                .sum::<f64>();
+            (energy / count).sqrt()
+        })
+        .collect();
     if levels.is_empty() {
         return Vec::new();
     }
@@ -315,14 +344,18 @@ fn speech_regions(pcm: &[u8], channels: usize) -> Vec<Range<usize>> {
             return;
         }
         let range = start.saturating_sub(8) * frame..((last + 11) * frame).min(pcm.len());
-        if let Some(previous) = ranges.last_mut() && previous.end >= range.start {
+        if let Some(previous) = ranges.last_mut()
+            && previous.end >= range.start
+        {
             previous.end = previous.end.max(range.end);
         } else {
             ranges.push(range);
         }
     };
     for (index, level) in levels.iter().copied().enumerate() {
-        if let Some(begin) = start && index > last_high + 22 {
+        if let Some(begin) = start
+            && index > last_high + 22
+        {
             finish(begin, last, voiced);
             start = None;
             voiced = 0;
@@ -427,7 +460,13 @@ pub(crate) fn finish_limit() -> f64 {
     std::env::var("CETHIAH_STT_WATCHDOG_SECS")
         .ok()
         .and_then(|value| value.parse::<u64>().ok())
-        .map(|seconds| if seconds == 0 { f64::INFINITY } else { seconds as f64 })
+        .map(|seconds| {
+            if seconds == 0 {
+                f64::INFINITY
+            } else {
+                seconds as f64
+            }
+        })
         .unwrap_or(600.0)
 }
 
@@ -452,7 +491,7 @@ fn transcribe(config: &Config, cmds: &Receiver<Cmd>, wav: Vec<u8>) -> Result<Str
             grouped.push(region);
         }
     }
-    let mut transcript = Vec::new();
+    let mut transcript = String::new();
     let max_bytes = 24 * BYTES_PER_SECOND as usize;
     for region in grouped {
         // Keep a single decoder context within Whisper's 30-second window.
@@ -464,16 +503,63 @@ fn transcribe(config: &Config, cmds: &Receiver<Cmd>, wav: Vec<u8>) -> Result<Str
             segment[4..8].copy_from_slice(&(size + 36).to_le_bytes());
             segment[40..44].copy_from_slice(&size.to_le_bytes());
             match transcribe_audio(config, Some(cmds), segment, deadline, false) {
-                Ok(words) => transcript.push(words),
+                Ok(words) => append_transcript(&mut transcript, &words),
                 Err(Failure::Message("No speech detected. Try again.")) => {}
                 Err(error) => return Err(error),
             }
         }
     }
-    if transcript.is_empty() {
+    if transcript.trim().is_empty() {
         return Err(Failure::Message("No speech detected. Try again."));
     }
-    Ok(transcript.join(" "))
+    Ok(transcript.trim().to_owned())
+}
+
+fn append_transcript(stable: &mut String, words: &str) {
+    let words = without_overlap(stable, words);
+    if words.is_empty() {
+        return;
+    }
+    if !stable.is_empty() && !stable.ends_with(char::is_whitespace) {
+        stable.push(' ');
+    }
+    stable.push_str(words);
+    stable.push(' ');
+}
+
+fn without_overlap<'a>(stable: &str, words: &'a str) -> &'a str {
+    let previous: Vec<_> = stable.split_whitespace().collect();
+    let next: Vec<_> = words.split_whitespace().collect();
+    let limit = previous.len().min(next.len()).min(8);
+    let overlap = (2..=limit)
+        .rev()
+        .find(|count| {
+            previous[previous.len() - count..]
+                .iter()
+                .zip(&next[..*count])
+                .all(|(left, right)| {
+                    let left = left.trim_matches(|ch: char| !ch.is_alphanumeric());
+                    let right = right.trim_matches(|ch: char| !ch.is_alphanumeric());
+                    !left.is_empty() && left.eq_ignore_ascii_case(right)
+                })
+        })
+        .unwrap_or(0);
+    if overlap == next.len() {
+        return "";
+    }
+    let mut offset = 0;
+    for token in next.into_iter().take(overlap) {
+        let start = words[offset..].find(token).unwrap() + offset;
+        offset = start + token.len();
+        while words
+            .as_bytes()
+            .get(offset)
+            .is_some_and(u8::is_ascii_whitespace)
+        {
+            offset += 1;
+        }
+    }
+    &words[offset..]
 }
 
 fn transcribe_audio(
@@ -521,7 +607,11 @@ fn transcribe_audio(
     if preview {
         command.args(["-bs", "1", "-bo", "1", "-nf"]);
     }
-    let model = if preview { &config.preview_model } else { &config.model };
+    let model = if preview {
+        &config.preview_model
+    } else {
+        &config.model
+    };
     command.arg("-m").arg(model).args([
         "-f",
         "-",
