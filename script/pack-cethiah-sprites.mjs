@@ -37,6 +37,8 @@ const rates = {
     thinking: 20, working: 24, concerned: 24, celebrating: 36, affectionate: 36, shy: 36,
     responding: 30, listening: 24,
 }
+const looping = ["idle", "thinking", "working", "responding", "listening"]
+for (const name of looping) rates[name + "Alt"] = rates[name]
 manifest.states = {}
 for (const [name, fps] of Object.entries(rates)) {
     const frames = Array.from({ length: 60 }, (_, i) => "sprites/motion/" + name + "/" + String(i).padStart(2, "0") + ".webp")
@@ -44,7 +46,7 @@ for (const [name, fps] of Object.entries(rates)) {
     if (unique.size !== 60) throw new Error(name + " has only " + unique.size + " distinct frames")
     manifest.states[name] = {
         kind: "sprite",
-        loop: ["idle", "thinking", "working", "responding", "listening"].includes(name),
+        loop: looping.includes(name.replace(/Alt$/, "")),
         fps, frames, required: name === "idle",
     }
 }

@@ -83,6 +83,15 @@ fn record_input_activity(s: &mut App, event: InputEvent) -> InputActivity {
     InputActivity::Quiet
 }
 
+/// A command can arrive while idle, when no periodic trim is scheduled.
+/// Use the same incremental sweep so pending input takes priority.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn request_maintenance(s: &mut App, tx: &mut rune::Tx) {
+    let now = tx.clock();
+    let input_waiting = tx.input_waiting();
+    slice::start(s, tx, now, input_waiting, slice::SliceKind::Maintenance);
+}
+
 fn run_periodic_sweep(s: &mut App, tx: &mut rune::Tx, now: f64, input_waiting: bool) {
     if slice::is_active(s) {
         return;

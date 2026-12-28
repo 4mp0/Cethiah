@@ -217,38 +217,25 @@ module.exports = plugin.defineWindow((ctx) => {
     const characterController = createController();
     const reactionController = createController();
 
-    // Load the required idle state immediately. Other states are lazy-loaded
-    // from the manifest when first selected, and each image handle is reused.
-    const sequenceCache = Object.create(null);
-    const frameCache = new Map();
-    function loadSequence(name, still = false) {
-        const spec = characterManifest.states && characterManifest.states[name];
-        if (!spec) return null;
-        const cacheKey = still ? name + ":still" : name;
-        if (!sequenceCache[cacheKey]) {
-            // Native images are individual frames. Atlas offsets can place
-            // texture bounds outside the window and produce clipped frames.
-            const frames = Array.isArray(spec.frames)
-                ? (still ? spec.frames.slice(0, 1) : spec.frames).map((frame) => {
-                    if (!frameCache.has(frame)) frameCache.set(frame, { image: Images.Load("character/" + frame) });
-                    return frameCache.get(frame);
-                })
-                : [];
-            if (frames.length === 0) return null;
-            sequenceCache[cacheKey] = {
-                frames,
-                fps: spec.fps,
-                loop: spec.loop !== false,
-            };
-        }
-        return sequenceCache[cacheKey];
+    const performance = ctx.GetService("Contracts").Use("cethiah-performance");
+    let saver = performance.State() === "active" && performance.Get().mode === "saver";
+    const alternate = new Set();
+    // Reacquire handles from the native cache. The host can evict older poses.
+    function loadSequence(name, still) {
+        const spec = characterManifest.states[name];
+        if (!spec?.frames?.length) return null;
+        const paths = still ? spec.frames.slice(0, 1)
+            : saver ? spec.frames.filter((_, index) => index % 5 === 0) : spec.frames;
+        return {
+            frames: paths.map(path => ({ image: Images.Load("character/" + path) })),
+            duration: spec.frames.length / spec.fps,
+            loop: spec.loop !== false,
+        };
     }
-    const idleSequence = loadSequence("idle", true);
-    const idleAsset = idleSequence && idleSequence.frames[0] ? idleSequence.frames[0] : null;
+    const idleAsset = loadSequence("idle", true).frames[0];
     let activeCharacterFrame = idleAsset;
     let lastReadyCharacterFrame = null;
     let activePose = null;
-    let pausedPose = null;
     let spritePlayer = null;
     let sequenceTask = null;
     let sequenceGeneration = 0;
@@ -360,12 +347,7 @@ module.exports = plugin.defineWindow((ctx) => {
         Windows.Open(WINDOW_ID, currentBounds);
         pinToWorkspaces();
         watchDisplay();
-        if (pausedPose !== null && pausedPose === activePose && pausedPose === resolveCharacterPose()) {
-            spritePlayer.resume();
-        } else {
-            syncCharacterPose(true);
-        }
-        pausedPose = null;
+        syncCharacterPose(true);
         scheduleBlink(1.2);
         // Re-arm autonomous idle when the companion becomes visible again.
         scheduleAutonomousIdle();
@@ -392,10 +374,10 @@ module.exports = plugin.defineWindow((ctx) => {
             cancelBlink();
             blinkTask = null;
             isBlinking = false;
-            const wasPreparing = sequenceTask !== null;
             cancelSequencePreparation();
-            pausedPose = !wasPreparing && spritePlayer && spritePlayer.snapshot().frameCount > 1 ? activePose : null;
-            if (spritePlayer) spritePlayer.pause();
+            activePose = null;
+            if (spritePlayer) spritePlayer.dispose();
+            lastReadyCharacterFrame = null;
             expireAfterReading(null);
             preview = { mode: "new", since: Date.now() };
         },
@@ -462,7 +444,7 @@ module.exports = plugin.defineWindow((ctx) => {
                 const shown = text.length > MAX_TEXT ? `${text.slice(0, end)}…` : text;
                 const bubbleTop = Math.max(0, Math.floor((windowSize().height - REPLY_BOUNDS.height) / 2));
                 children.push(
-                    ui.image({ key: `bubble-${reply.id}`, image: paper, w: 224, h: 132, pin: { left: 0, top: bubbleTop }, enter: motionReduced() ? "none" : "slide-up spring:0.22:0.12", exit: motionReduced() ? "none" : "slide-down spring:0.16:0.08" }),
+                    ui.image({ key: `bubble-${reply.id}`, image: paper, w: 224, h: 132, pin: { left: 0, top: bubbleTop } }),
                     ui.col(
                         { key: `reply-${reply.id}`, pin: { left: 20, top: bubbleTop + 20 }, w: 166, h: 92, justify: "center", clip: true },
                         [ui.text(shown, BODY)],
@@ -491,8 +473,9 @@ module.exports = plugin.defineWindow((ctx) => {
 
     function resolveCharacterPose() {
         if (isBlinking) return "blink";
-        const current = characterController.snapshot();
-        return visualForState(reactionMood ? { ...current, mood: reactionMood } : current).pose;
+        if (reactionMood) return reactionMood === "happy" ? "greeting" : reactionMood;
+        const pose = visualForState(characterController.snapshot()).pose;
+        return pose === "neutral" ? "idle" : pose;
     }
 
     function cancelSequencePreparation() {
@@ -506,40 +489,56 @@ module.exports = plugin.defineWindow((ctx) => {
         if (!force && pose === activePose) return;
         cancelSequencePreparation();
         spritePlayer.stop();
+        activePose = null;
+        if (!Windows.IsOpen(WINDOW_ID)) return;
         activePose = pose;
-        const still = !Windows.IsOpen(WINDOW_ID) || motionReduced();
-        const sequence = loadSequence(pose, still) || loadSequence(POSE_FALLBACKS[pose], still) || loadSequence("idle", still);
-        if (!sequence || sequence.frames.length === 0) {
-            activeCharacterFrame = idleAsset;
-            return;
+        const still = motionReduced() || (saver && (pose === "idle" || pose === "sleepy"));
+        const variant = characterManifest.states[pose + "Alt"] && !still && !saver;
+        const clip = variant && alternate.has(pose) ? pose + "Alt" : pose;
+        const sequence = loadSequence(clip, still) || loadSequence(POSE_FALLBACKS[pose], still) || loadSequence("idle", still);
+        const generation = sequenceGeneration;
+        function complete() {
+            if (generation !== sequenceGeneration || !Windows.IsOpen(WINDOW_ID)) return;
+            if (pose === "blink") {
+                isBlinking = false;
+                syncCharacterPose();
+                scheduleBlink();
+                return;
+            }
+            if (variant && sequence.loop) syncCharacterPose(true);
         }
-        activeCharacterFrame = sequence.frames[0];
-        const play = (frames, loop) => spritePlayer.play({
-            frames,
-            fps: sequence.fps * (settings.Get().animationIntensity || 1),
-            loop,
-        });
-        if (still || sequence.frames.length === 1) {
-            play(sequence.frames.slice(0, 1), false);
+        function play(frames) {
+            if (variant && frames.length > 1) {
+                if (clip === pose) alternate.add(pose);
+                else alternate.delete(pose);
+            }
+            spritePlayer.play({
+                frames,
+                fps: frames.length / sequence.duration * (settings.Get().animationIntensity || 1),
+                loop: sequence.loop && !variant,
+                onComplete: complete,
+            });
+            if (frames.length < 2 && pose === "blink") complete();
+        }
+        if (sequence.frames.length === 1) {
+            play(sequence.frames);
             return;
         }
 
-        // Start the clock after decoding the entire sequence. Otherwise the
-        // first pass skips between unloaded images on slower machines.
-        const generation = sequenceGeneration;
+        // Keep the previous pose until the new take is decoded.
         const deadline = Date.now() + 1500;
         const prepare = () => {
             if (generation !== sequenceGeneration || !Windows.IsOpen(WINDOW_ID)) return;
             sequenceTask = null;
             const states = sequence.frames.map((frame) => Images.State(frame.image).status);
             if (states.every((status) => status === "loaded")) {
-                play(sequence.frames, sequence.loop);
+                play(sequence.frames);
                 surface.Refresh();
                 return;
             }
-            if (states.includes("failed") || Date.now() >= deadline) {
-                const ready = sequence.frames.find((_, index) => states[index] === "loaded");
-                play([ready || idleAsset].filter(Boolean), false);
+            if (states.every(status => status === "loaded" || status === "failed") || Date.now() >= deadline) {
+                const ready = sequence.frames.filter((_, index) => states[index] === "loaded");
+                play(ready.length ? ready : sequence.frames.slice(0, 1));
                 return;
             }
             sequenceTask = task.delay(0.05, prepare);
@@ -554,33 +553,12 @@ module.exports = plugin.defineWindow((ctx) => {
         return Number.isFinite(value) ? Math.max(2.5, Math.min(8, value)) : DEFAULT_BLINK_INTERVAL_SECONDS;
     }
 
-    function scheduleBlinkEnd() {
-        if (blinkTask) task.cancel(blinkTask);
-        const generation = blinkGeneration;
-        const blinkSequence = loadSequence("blink");
-        const blinkFps = blinkSequence && blinkSequence.fps > 0
-            ? blinkSequence.fps * (settings.Get().animationIntensity || 1)
-            : 0;
-        const blinkDuration = blinkFps > 0
-            ? blinkSequence.frames.length / blinkFps
-            : 0.16;
-        blinkTask = task.delay(blinkDuration, () => {
-            if (generation !== blinkGeneration) return;
-            blinkTask = null;
-            isBlinking = false;
-            syncCharacterPose();
-            surface.Refresh();
-            scheduleBlink(getBlinkIntervalSeconds());
-        });
-    }
-
     function scheduleBlink(delaySeconds = getBlinkIntervalSeconds()) {
         cancelBlink();
         if (!Windows.IsOpen(WINDOW_ID) || motionReduced()) return;
-        // Decode while idle so the blink timer never races a cold image load.
-        loadSequence("blink");
+        if (saver) return;
         const generation = blinkGeneration;
-        blinkTask = task.delay(delaySeconds, () => {
+        blinkTask = task.delay(delaySeconds * (0.85 + Math.random() * 0.3), () => {
             if (generation !== blinkGeneration) return;
             blinkTask = null;
             if (!Windows.IsOpen(WINDOW_ID) || motionReduced()) return;
@@ -592,13 +570,12 @@ module.exports = plugin.defineWindow((ctx) => {
             isBlinking = true;
             syncCharacterPose();
             surface.Refresh();
-            scheduleBlinkEnd();
         });
     }
 
     function scheduleAutonomousIdle() {
         cancelAutonomousIdle();
-        if (!settings.Get().autonomousBehavior || motionReduced() || !Windows.IsOpen(WINDOW_ID)) return;
+        if (saver || !settings.Get().autonomousBehavior || motionReduced() || !Windows.IsOpen(WINDOW_ID)) return;
         const generation = idleGeneration;
         const idleRevision = characterController.snapshot().revision;
         if (characterController.snapshot().activity !== "idle") return;
@@ -658,13 +635,13 @@ module.exports = plugin.defineWindow((ctx) => {
     });
 
     function applyMotionPreference() {
-        if (motionReduced()) {
+        if (saver || motionReduced()) {
             cancelBlink();
             cancelAutonomousIdle();
             isBlinking = false;
         }
         syncCharacterPose(true);
-        if (!motionReduced()) {
+        if (!saver && !motionReduced()) {
             scheduleBlink(1.5);
             scheduleAutonomousIdle();
         }
@@ -672,6 +649,19 @@ module.exports = plugin.defineWindow((ctx) => {
     }
 
     App.ReducedMotionChanged.Connect(applyMotionPreference);
+    performance.Changed.Connect(() => {
+        if (performance.State() !== "active") return;
+        const next = performance.Get().mode === "saver";
+        if (next === saver) return;
+        saver = next;
+        applyMotionPreference();
+    });
+    ctx.Disposing.Connect(() => {
+        cancelSequencePreparation();
+        cancelBlink();
+        cancelAutonomousIdle();
+        spritePlayer.dispose();
+    });
 
     ctx.AddSetting({
         id: "reduced-motion",
@@ -739,10 +729,6 @@ module.exports = plugin.defineWindow((ctx) => {
                     if (!event || !Number.isFinite(event.numberValue)) return;
                     const animationIntensity = Math.round(Math.max(0.5, Math.min(1.5, event.numberValue)) * 10) / 10;
                     settings.Set({ ...settings.Get(), animationIntensity });
-                    if (isBlinking) {
-                        blinkGeneration += 1;
-                        scheduleBlinkEnd();
-                    }
                     syncCharacterPose(true);
                     surface.Refresh();
                 }),
@@ -766,7 +752,7 @@ module.exports = plugin.defineWindow((ctx) => {
                     if (!event || !Number.isFinite(event.numberValue)) return;
                     const blinkIntervalSeconds = Math.round(Math.max(2.5, Math.min(8, event.numberValue)) * 2) / 2;
                     settings.Set({ ...settings.Get(), blinkIntervalSeconds });
-                    if (Windows.IsOpen(WINDOW_ID)) scheduleBlink(1);
+                    if (Windows.IsOpen(WINDOW_ID) && !isBlinking) scheduleBlink(1);
                     surface.Refresh();
                 }),
             }),

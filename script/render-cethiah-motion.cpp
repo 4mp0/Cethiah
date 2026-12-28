@@ -49,10 +49,108 @@ double smooth(double a, double b, double x) {
 double sq(double x) { return x * x; }
 string number(int n) { return (n < 10 ? "0" : "") + to_string(n); }
 
+// Pose timing in ticks, with asymmetric ease into a hold and out of it.
+// A second take continues from the same neutral key but has different beats.
+struct Acting {
+  double rise = 0, roll = 0, turn = 0, nod = 0, wrist = 0, hand = 0, look = 0,
+         up = 0, lip = 0, lag = 0;
+  int lid = 0;
+};
+Acting direction(const Pose &p, double f) {
+  const auto &n = p.name;
+  double t = tau * f / 60;
+  auto beat = [f](double start, double peak, double hold, double end) {
+    return smooth(start, peak, f) * smooth(end, hold, f);
+  };
+  Acting m;
+  // Normal respiration is shorter on intake and longer on release.
+  m.rise = p.breath * (.8 * beat(0, 21, 23, 60) + .2 * (1 - cos(t)) * .5);
+  m.roll = .003 * sin(t);
+  m.turn = .006 * sin(t);
+  m.lag = .5 * sin(t);
+  if (n == "blink") {
+    m.lid = f >= 21 && f <= 32 ? (f >= 24 && f <= 28 ? 2 : 1) : 0;
+    m.nod = -.024 * beat(16, 27, 28, 46);
+  } else if (n == "idle") {
+    m.look = 2.4 * beat(22, 25, 33, 37);
+    m.turn += .041 * beat(23, 32, 35, 51);
+    m.roll -= .014 * beat(25, 35, 38, 58);
+  } else if (n == "idleAlt") {
+    m.look = -2 * beat(7, 10, 17, 19);
+    m.up = 1.4 * beat(8, 10, 18, 21);
+    m.roll += .018 * beat(10, 20, 24, 39);
+    m.turn -= .034 * beat(9, 16, 18, 31);
+    m.rise *= .67;
+  } else if (n == "greeting" || n == "affectionate" || n == "happy") {
+    double effort = n == "greeting" ? 1 : n == "happy" ? .69 : .37;
+    m.wrist =
+        effort * (.17 * beat(1, 7, 7, 13) - .16 * beat(13, 18, 19, 25) +
+                  .15 * beat(25, 30, 30, 36) - .10 * beat(36, 42, 42, 49) +
+                  .035 * beat(49, 53, 53, 59));
+    m.hand = effort * 6 * beat(1, 10, 31, 55);
+    m.roll += p.tilt * 1.7 * beat(2, 17, 27, 57);
+    m.turn -= p.turn * beat(0, 11, 16, 44);
+    m.nod = p.nod * (beat(3, 13, 13, 25) - .55 * beat(25, 33, 34, 50));
+    m.lag += 2 * beat(9, 23, 25, 59);
+  } else if (n == "celebrating") {
+    // Anticipation, spring up, land, then a smaller rebound.
+    double lift = -3 * beat(0, 5, 5, 10) + 8 * beat(9, 16, 17, 27) -
+                  2 * beat(26, 30, 30, 34) + 4 * beat(33, 39, 39, 50);
+    m.rise += lift;
+    m.wrist = .111 * beat(6, 19, 23, 32) + .06 * beat(33, 41, 41, 54);
+    m.hand = lift * .72;
+    m.nod = .057 * beat(11, 19, 21, 31) - .029 * beat(31, 37, 39, 55);
+    m.roll += .052 * beat(6, 19, 23, 45);
+  } else if (n == "working" || n == "workingAlt" || n == "annoyed") {
+    bool alt = n == "workingAlt";
+    m.look = alt ? 2.5 * beat(5, 8, 22, 25) - 1.5 * beat(26, 28, 41, 44)
+                 : -2.8 * beat(8, 10, 15, 18) + 2 * beat(21, 23, 38, 41);
+    m.turn += (alt ? .067 : -.058) * beat(9, 17, 23, 37);
+    m.nod = -.045 * beat(3, 12, 26, 47) + .022 * beat(45, 51, 51, 58);
+    m.up = .8 * beat(26, 30, 43, 47);
+    m.lid = (alt ? f >= 14 && f < 17 : f >= 40 && f < 43) ? 2 : 0;
+    if (n == "annoyed")
+      m.turn += .089 * beat(24, 32, 37, 54);
+  } else if (n == "thinking" || n == "thinkingAlt" || n == "curious") {
+    bool alt = n == "thinkingAlt";
+    m.look = alt ? -1.8 * beat(26, 29, 41, 45) : 2.4 * beat(5, 8, 24, 28);
+    m.up = alt ? .8 * beat(17, 20, 28, 34) : -1.6 * beat(7, 10, 30, 34);
+    m.roll += (alt ? -.045 : .057) * beat(7, 21, 29, 53);
+    m.turn += (alt ? -.04 : .065) * beat(10, 18, 26, 45);
+    m.nod = (alt ? -.046 : .051) * beat(7, 20, 32, 56);
+  } else if (n == "listening" || n == "listeningAlt") {
+    bool alt = n == "listeningAlt";
+    m.nod = alt ? -.078 * beat(17, 24, 25, 39)
+                : -.06 * beat(6, 12, 12, 20) - .041 * beat(20, 25, 25, 36);
+    m.roll -= (alt ? .058 : .025) * beat(4, 18, 33, 57);
+    m.turn -= .055 * beat(2, 16, 26, 55);
+    m.look = -1.5 * beat(5, 8, 34, 39);
+  } else if (n == "responding" || n == "respondingAlt") {
+    bool alt = n == "respondingAlt";
+    m.lip = alt ? .74 * beat(1, 4, 6, 10) + beat(11, 15, 17, 21) +
+                      .48 * beat(23, 26, 26, 30) + .85 * beat(38, 42, 45, 50)
+                : beat(2, 5, 6, 10) + .47 * beat(10, 13, 14, 18) +
+                      .82 * beat(19, 23, 24, 28) + beat(33, 38, 39, 44) +
+                      .56 * beat(45, 48, 50, 54);
+    m.nod = alt ? .03 * beat(4, 13, 17, 32) - .063 * beat(36, 42, 43, 55)
+                : -.056 * beat(0, 7, 9, 21) + .034 * beat(26, 39, 41, 56);
+    m.roll += (alt ? -.04 : .043) * beat(6, 19, 23, 49);
+    m.look = (alt ? 2 : -2) * beat(25, 28, 34, 37);
+  } else {
+    // Concern and shyness look down and then return to the viewer.
+    m.nod = -p.nod * beat(0, 14, 34, 57);
+    m.roll += p.tilt * beat(6, 24, 35, 58);
+    m.turn -= p.turn * beat(3, 17, 31, 55);
+    m.up = 1.5 * beat(4, 7, 37, 41);
+    m.look = -1.8 * beat(9, 12, 29, 32);
+  }
+  return m;
+}
+
 // Bind the drawing to a shallow torso and a rounded head. Keep the waist fixed.
 // The two side locks and ribbon tips lag the neck. Wrists have separate pivots.
-Vertex project(const Pose &p, int u, int v, double t) {
-  const double inhale = (1 - cos(t)) * .5;
+Vertex project(const Pose &p, int u, int v, const Acting &m) {
+  const double inhale = m.rise / 4.;
   double x = u - 124., y = v - 163.;
   double upper = smooth(278, 175, v);
   double head = smooth(188, 132, v);
@@ -63,16 +161,12 @@ Vertex project(const Pose &p, int u, int v, double t) {
                  : p.key == 15              ? left + right
                                             : 0;
   head *= 1 - wrist;
-  double roll = p.tilt * sin(t);
-  double yaw = p.turn * sin(t * 2 - .4);
-  double pitch = p.nod * sin(t * 2);
-  double rise = p.breath * inhale;
-  if (p.key == 15)
-    rise += 3 * (1 - cos(3 * t));
-  if (p.name == "blink")
-    pitch = p.nod * exp(-sq((t - 3.14) / .7));
-  if (p.key == 10)
-    pitch += .035 * sin(3 * t);
+  double roll = m.roll, yaw = m.turn, pitch = m.nod, rise = m.rise;
+  // Keep the thinking hand with the chin and let the listening palm follow the
+  // ear.
+  if (p.key == 8 || p.key == 9 || p.key == 10)
+    head = max(head,
+               smooth(221, 150, v) * smooth(130, 160, v) * smooth(155, 97, u));
   double radius = sqrt(max(0., 1 - sq(x / 89) - sq((y + 74) / 98)));
   double z = head * (16 + 48 * radius) + (1 - head) * upper * 22;
   double a = yaw * head, b = pitch * head, c = roll * head;
@@ -85,25 +179,25 @@ Vertex project(const Pose &p, int u, int v, double t) {
   X += x * .014 * inhale * smooth(144, 204, v) * upper;
   double tips =
       smooth(86, 155, v) * smooth(206, 171, v) * smooth(27, 62, abs(x));
-  X += tips * (1 - wrist) * p.tilt * 36 * sin(t - .85);
+  X += tips * (1 - wrist) * m.lag;
   if (wrist > 0) {
     double direction = x < 0 ? 1 : -1;
-    double angle =
-        direction * (p.key == 15 ? .07 : .13) * sin((p.key == 4 ? 3 : 2) * t);
+    double angle = direction * m.wrist;
+    Y -= wrist * m.hand;
     double dx = x + direction * 65, dy = v - 202;
     X += wrist * (dx * (cos(angle) - 1) - dy * sin(angle));
     Y += wrist * (dx * sin(angle) + dy * (cos(angle) - 1));
   }
   if (p.key == 3) {
     // The mouth closes around the lip line between syllables.
-    double closed = .5 + .5 * cos(5 * t + .8 * sin(3 * t));
+    double closed = 1 - m.lip;
     Y -= .76 * closed * (v - 140) * smooth(19, 7, abs(v - 140)) *
          smooth(17, 8, abs(u - 120));
   }
   return {X + 124, Y + 163, double(u), double(v)};
 }
 
-void triangle(Vertex a, Vertex b, Vertex c, int key, int frame) {
+void triangle(Vertex a, Vertex b, Vertex c, int key, const Acting &m) {
   double det = (b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y);
   if (det <= 0)
     return;
@@ -120,17 +214,41 @@ void triangle(Vertex a, Vertex b, Vertex c, int key, int frame) {
       double v = a.v + s * (b.v - a.v) + r * (c.v - a.v);
       // Swap eye cels only, without replacing the body or doubling the outline.
       int cel = key;
-      if (key == 0 && frame >= 24 && frame <= 35 && v > 98 && v < 122 &&
-          u > 85 && u < 161) {
-        cel = (frame >= 27 && frame <= 32) ? 2 : 1;
+      if (key == 0 && m.lid && v > 98 && v < 122 && u > 85 && u < 161) {
+        cel = m.lid;
         if (cel == 2)
           v += 11;
         if (cel == 1)
           v += 3;
       }
-      if (key == 12 && frame >= 35 && frame < 39 && v > 104 && v < 127 &&
-          u > 72 && u < 150)
+      if (key == 12 && m.lid && v > 104 && v < 127 && u > 72 && u < 150)
         cel = 13;
+      // Paired eye saccades lead a change in head direction. Preserve the
+      // eyelid edge.
+      const int eyes[16][4] = {{101, 110, 144, 110},
+                               {100, 114, 142, 113},
+                               {},
+                               {94, 113, 136, 106},
+                               {},
+                               {},
+                               {},
+                               {},
+                               {93, 111, 135, 117},
+                               {94, 91, 136, 98},
+                               {66, 129, 108, 124},
+                               {},
+                               {92, 119, 134, 119},
+                               {},
+                               {96, 114, 139, 110},
+                               {}};
+      if (cel == key && (m.look || m.up) && eyes[key][0]) {
+        auto eye = eyes[key];
+        int k = u < (eye[0] + eye[2]) * .5 ? 0 : 2;
+        double iris =
+            smooth(12, 5, abs(u - eye[k])) * smooth(8, 3, abs(v - eye[k + 1]));
+        u -= m.look * iris;
+        v -= m.up * iris;
+      }
       // Bilinear filtering keeps subpixel motion smooth along fine hair
       // strands.
       u = clamp(u - .5, 0., W - 1.001);
@@ -159,47 +277,59 @@ int main(int argc, char **argv) {
                             sizeof(Picture), W * 4))
       throw runtime_error("Invalid key " + number(i));
   }
-  for (const auto &p : poses) {
-    auto folder = root / "motion" / p.name;
-    fs::create_directories(folder);
-    for (int frame = 0; frame < 60; frame++) {
-      screen.fill({});
-      Vertex grid[H / step + 1][W / step + 1];
-      for (int y = 0; y <= H / step; y++)
-        for (int x = 0; x <= W / step; x++) {
-          grid[y][x] = project(p, x * step, y * step, tau * frame / 60);
-          if (!x || !y)
-            continue;
-          int tick = p.name == "idle" ? -1 : frame;
-          triangle(grid[y - 1][x - 1], grid[y - 1][x], grid[y][x], p.key, tick);
-          triangle(grid[y - 1][x - 1], grid[y][x], grid[y][x - 1], p.key, tick);
-        }
-      // Resolve 2x supersampling in premultiplied alpha to avoid dark fringes.
-      array<Pixel, W * H / 4> out;
-      for (int y = 0; y < H; y += 2)
-        for (int x = 0; x < W; x += 2) {
-          int a = 0, rgb[3] = {};
-          for (int offset : {0, 1, W, W + 1}) {
-            auto px = screen[y * W + x + offset];
-            a += px[3];
-            for (int i = 0; i < 3; i++)
-              rgb[i] += px[i] * px[3];
+  for (auto p : poses) {
+    for (int take = 0; take < 2; take++) {
+      if (take == 1) {
+        if (p.name != "idle" && p.name != "responding" && p.name != "working" &&
+            p.name != "thinking" && p.name != "listening")
+          break;
+        p.name += "Alt";
+      }
+      auto folder = root / "motion" / p.name;
+      fs::create_directories(folder);
+      for (int frame = 0; frame < 60; frame++) {
+        const auto acting = direction(p, frame);
+        screen.fill({});
+        Vertex grid[H / step + 1][W / step + 1];
+        for (int y = 0; y <= H / step; y++)
+          for (int x = 0; x <= W / step; x++) {
+            grid[y][x] = project(p, x * step, y * step, acting);
+            if (!x || !y)
+              continue;
+
+            triangle(grid[y - 1][x - 1], grid[y - 1][x], grid[y][x], p.key,
+                     acting);
+            triangle(grid[y - 1][x - 1], grid[y][x], grid[y][x - 1], p.key,
+                     acting);
           }
-          auto &px = out[y / 2 * (W / 2) + x / 2];
-          for (int i = 0; i < 3; i++)
-            px[i] = a ? rgb[i] / a : 0;
-          px[3] = (a + 2) / 4;
-        }
-      unsigned char *encoded = nullptr;
-      size_t bytes =
-          WebPEncodeRGBA(out[0].data(), W / 2, H / 2, W * 2, 90, &encoded);
-      if (!bytes)
-        throw runtime_error("WebP encode failed");
-      ofstream file(folder / (number(frame) + ".webp"), ios::binary);
-      file.write(reinterpret_cast<char *>(encoded), bytes);
-      WebPFree(encoded);
-      if (!file)
-        throw runtime_error("Frame write failed");
+        // Resolve 2x supersampling in premultiplied alpha to avoid dark
+        // fringes.
+        array<Pixel, W * H / 4> out;
+        for (int y = 0; y < H; y += 2)
+          for (int x = 0; x < W; x += 2) {
+            int a = 0, rgb[3] = {};
+            for (int offset : {0, 1, W, W + 1}) {
+              auto px = screen[y * W + x + offset];
+              a += px[3];
+              for (int i = 0; i < 3; i++)
+                rgb[i] += px[i] * px[3];
+            }
+            auto &px = out[y / 2 * (W / 2) + x / 2];
+            for (int i = 0; i < 3; i++)
+              px[i] = a ? rgb[i] / a : 0;
+            px[3] = (a + 2) / 4;
+          }
+        unsigned char *encoded = nullptr;
+        size_t bytes =
+            WebPEncodeRGBA(out[0].data(), W / 2, H / 2, W * 2, 90, &encoded);
+        if (!bytes)
+          throw runtime_error("WebP encode failed");
+        ofstream file(folder / (number(frame) + ".webp"), ios::binary);
+        file.write(reinterpret_cast<char *>(encoded), bytes);
+        WebPFree(encoded);
+        if (!file)
+          throw runtime_error("Frame write failed");
+      }
     }
   }
 }

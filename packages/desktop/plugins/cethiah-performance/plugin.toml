@@ -1,0 +1,14 @@
+#:schema ../plugin.schema.json
+id = "cethiah-performance"
+name = "Performance"
+version = "1.0.0"
+contract = "1.23"
+description = "Adapt Cethiah's cache use and companion motion to available memory."
+entry = "init.js"
+app = "app.js"
+os = ["linux", "windows", "macos"]
+capabilities = ["process"]
+
+[[stores]]
+name = "performance.mode"
+scope = "global"

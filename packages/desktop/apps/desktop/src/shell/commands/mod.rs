@@ -423,6 +423,16 @@ pub fn register_shell_commands(b: &mut KernelBuilder<App>) {
         .describe(opencode_i18n::key!("rune.command.feedback.description"))
         .slash("feedback"),
     );
+    #[cfg(not(target_arch = "wasm32"))]
+    b.add_command(
+        CommandEntry::<App>::new(
+            "memory.reclaim",
+            "Reclaim unused memory",
+            order::MEMORY_RECLAIM,
+            crate::shell::memory_reclaim::request_maintenance,
+        )
+        .describe("Trim unused application caches without closing active tabs"),
+    );
     // Desktop's `logs.export` (`shell/commands/desktop.tsx`), beside the app menu's Export Logs….
     #[cfg(not(target_arch = "wasm32"))]
     b.add_command(CommandEntry::<App>::from_key(

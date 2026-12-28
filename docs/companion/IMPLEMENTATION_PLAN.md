@@ -4,7 +4,9 @@
 
 - [x] Retain the Kaguya-inspired swept bun, burgundy ribbon, collar and ruby eyes. Use fully blonde hair and a morena complexion.
 - [x] Pack 16 aligned portraits for blinks, waving, listening, speaking, focus and emotional reactions. Earlier black-hair notes below describe previous builds.
-- [x] Render 60 unique frames for each of 15 sequences from the approved 16-key sheet. Use only one frame per pose for reduced motion.
+- [x] Render 60 unique frames for each of 20 sequences from the approved 16-key sheet. Use only one frame per pose for reduced motion.
+- [x] Alternate idle, listening, thinking, working and speaking. Vary blink timing and hold the previous pose while decoding.
+- [x] Use a still idle pose in Saver and sample every fifth gesture frame at the original duration.
 - [ ] Review live playback on the installed desktop and check reduced motion.
 
 ## Current Linux behavior

@@ -10,6 +10,7 @@ function createSpritePlayer({ schedule, cancel, onFrame, now = Date.now }) {
     let frames = [];
     let fps = 1;
     let loop = true;
+    let onComplete;
     let index = 0;
     let handle = null;
     let generation = 0;
@@ -56,6 +57,7 @@ function createSpritePlayer({ schedule, cancel, onFrame, now = Date.now }) {
             if (complete) {
                 stop();
                 finished = true;
+                onComplete?.();
                 return;
             }
             scheduleNext(token);
@@ -75,6 +77,7 @@ function createSpritePlayer({ schedule, cancel, onFrame, now = Date.now }) {
         frames = nextFrames;
         fps = Number.isFinite(sequence.fps) && sequence.fps > 0 ? sequence.fps : 1;
         loop = sequence.loop !== false;
+        onComplete = sequence.onComplete;
         index = 0;
         positionMs = 0;
         playing = frames.length > 1;
@@ -118,6 +121,7 @@ function createSpritePlayer({ schedule, cancel, onFrame, now = Date.now }) {
         frames = [];
         positionMs = 0;
         disposed = true;
+        onComplete = null;
         onFrame(null, 0);
         return snapshot();
     }

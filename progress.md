@@ -3,9 +3,11 @@
 ## Companion and installation
 
 - [x] Remove the new-session shortcut panel. Keep the composer menu and slash commands.
-- [x] Render 900 distinct motion frames from the blonde companion key art. Preserve the original swept silhouette and ribbon.
+- [x] Render 1,200 motion frames across 20 sequences from the blonde companion key art. Preserve the original swept silhouette and ribbon.
 - [x] Add adaptive four-band noise suppression for Linux offline preview and final transcription.
 - [x] Add per-user Windows x64 setup packaging, optional shortcuts and CLI PATH integration.
+- [x] Add desktop performance settings, incremental cleanup and Linux automatic mode.
+- [ ] Review live memory pressure, recovery and motion on the ThinkPad.
 - [ ] Verify Windows installation, upgrading and removal on a Windows PC.
 
 ## Desktop help and portable settings
@@ -62,6 +64,8 @@
 
 - [x] Added a native Windows PowerShell build that stages the desktop, CLI, plugins, and launchers in a new folder.
 - [x] Resize the companion in place and use the host-resolved CLI for desktop backup operations. Windows backup path entry accepts drive and UNC paths.
+- [x] Add desktop performance settings, incremental cleanup and Linux automatic mode.
+- [ ] Review live memory pressure, recovery and motion on the ThinkPad.
 - [ ] Verify Windows build, companion placement, and backup operations on a Windows machine.
 - [x] Install the Linux desktop build and plugins. The rebuild took 3m 52s at nice level 12 with a peak child RSS of 2.80 GiB.
 

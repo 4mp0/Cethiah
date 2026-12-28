@@ -9,6 +9,12 @@ check off an item only after the change and its verification are complete.
 
 ## Current desktop work
 
+### Performance and companion playback
+
+- [x] Add Balanced and Saver modes with manual cache cleanup. On Linux, monitor available RAM only while the app runs.
+- [x] Alternate five looping poses and finish blinks on the playback clock.
+- [ ] Verify live Linux pressure and recovery, full app exit and the Windows manual controls.
+
 ### Coding workbench
 
 - [x] Add task guidance, catalog capabilities and an Image badge to model selection.
@@ -136,8 +142,7 @@ Cethiah repository.
 
 ### P1 — finish companion artwork and interaction
 
-- [ ] Generate new multi-frame idle, listening, thinking/working, success,
-  resting, and emotional sequences after image-generation access is available.
+- [x] Generate 15 primary sequences and five alternate takes from the blonde character sheet.
 - [ ] Keep the existing character identity locked in the asset pipeline; review
   each new sheet against the original face, hair, complexion, and proportions.
 - [ ] Add playback coverage for state transitions, cancellation, reduced motion,
@@ -219,10 +224,7 @@ Settings behavior is described in [the backup guide](docs/settings-backup-sync.m
    and recovery guidance. Verify export/import and GitHub push/pull with a
    disposable profile, including a conflicting update and local rollback.
    The restore dialog now offers merge or replace behavior before preview.
-3. **Character animation** — Obtain reviewed transparent multi-frame artwork
-   matching the original character. Add it to the manifest, validate frame
-   dimensions and playback, and review the packaged result. Existing poses
-   remain the fallback until approved frames are available.
+3. **Character animation** — Review the packaged motion in long sessions, including repeated replies and interruptions.
 4. **Release readiness** — Run the focused package checks and the repository
    check when preparing the integrated release. Build one desktop target at a
    time with the memory-limited command above. Record the exact revision,

@@ -1,0 +1,63 @@
+const plugin = require("@opencode/plugin");
+const ui = require("@opencode/ui");
+
+module.exports = plugin.defineWindow(ctx => {
+    const Commands = ctx.GetService("Commands");
+    const linux = ctx.GetService("App").Platform === "linux";
+    const preference = ctx.GetService("Store").Value("performance.mode", linux ? "auto" : "balanced");
+    const performance = ctx.GetService("Contracts").Use("cethiah-performance");
+    const changed = ctx.CreateSignal();
+    const modes = [
+        { id: "balanced", label: "Balanced" },
+        { id: "saver", label: "Saver" },
+    ];
+    if (linux) modes.unshift({ id: "auto", label: "Automatic" });
+    let mode = "balanced";
+    let message = "";
+    function update() {
+        if (performance.State() !== "active") return;
+        const next = performance.Get().mode;
+        // Reclaim once per window on entry. The native sweep is incremental
+        // and each window owns a distinct set of caches.
+        if (mode !== next && next === "saver") Commands.Run("memory.reclaim");
+        mode = next;
+        changed.Fire();
+    }
+    performance.Changed.Connect(update);
+    update();
+    const note = text => ui.text(text, { size: 13, lineHeight: 19, color: "text-muted", wrap: true });
+    ctx.AddSettingsPage({
+        id: "performance", icon: "sliders", title: "Performance",
+        description: "Manage Cethiah's memory and animation workload while it runs.",
+        entries: [{ id: "performance", title: "Performance", keywords: "memory RAM cleanup cache motion saver" }],
+        render(view) {
+            return view.Memo("performance", changed.Version() + "|" + preference.Get(), () => {
+                const current = performance.State() === "active" ? performance.Get() : null;
+                const rows = [
+                    ui.text("Resource usage", { size: 16, weight: "semibold" }),
+                    ui.segmented({
+                        key: "mode", value: preference.Get(), items: modes, showLabels: true,
+                        onChange: event => {
+                            if (modes.some(item => item.id === event.value)) preference.Set(event.value);
+                        },
+                    }),
+                    ui.text(mode === "saver" ? "Saver active" : "Balanced active", { weight: "medium" }),
+                    note("Saver pauses idle animation, uses fewer frames for gestures and releases unused caches when it starts."),
+                ];
+                if (preference.Get() === "auto") {
+                    rows.push(note(current?.unavailable ? "Memory readings unavailable. Retrying in 20 seconds."
+                        : current?.available != null ? current.available + " MiB available on this device. Saver starts below " + current.threshold + " MiB and returns to Balanced after memory recovers."
+                        : "Reading available memory…"));
+                }
+                rows.push(ui.divider({ key: "divider" }));
+                rows.push(note("Clean up unused Cethiah caches without closing tabs or discarding drafts. This affects only the running app."));
+                rows.push(ui.button({ key: "trim", text: "Reclaim unused memory", onPress() {
+                    message = Commands.Run("memory.reclaim") ? "Cache cleanup requested." : "Cache cleanup unavailable in this build.";
+                    changed.Fire();
+                } }));
+                if (message) rows.push(note(message));
+                return ui.col({ key: "performance-page", w: "full", gap: 14 }, rows);
+            });
+        },
+    });
+});

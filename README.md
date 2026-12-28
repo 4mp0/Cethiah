@@ -81,7 +81,13 @@ Use `-CliOnly` for the CLI and `-Output <new-directory>` to choose the destinati
 The Cethiah companion lives in
 [`packages/desktop/plugins/cethiah-companion`](packages/desktop/plugins/cethiah-companion).
 Its idle window is compact, activity captions are removed, and the window grows
-only while showing a reply. The companion stays on one display and has no roaming timer. Hyprland pins it across workspaces. The [16-pose sheet](docs/companion/cethiah-blonde.png) uses a blonde swept bun, red ribbon and warm brown complexion. The renderer uses 15 sequences of 60 distinct frames each, derived from the 16 key drawings. See the [companion implementation plan](docs/companion/IMPLEMENTATION_PLAN.md).
+only while showing a reply. The companion stays on one display and has no roaming timer. Hyprland pins it across workspaces. The [16-pose sheet](docs/companion/cethiah-blonde.png) uses a blonde swept bun, red ribbon and warm brown complexion. The renderer uses 20 sequences of 60 distinct frames each, derived from the 16 key drawings. See the [companion implementation plan](docs/companion/IMPLEMENTATION_PLAN.md).
+
+### Settings → Performance
+
+Choose **Balanced** for full motion or **Saver** to pause idle motion, sample 12 frames per gesture and request an incremental cache cleanup. **Reclaim unused memory** runs cleanup on demand. Open tabs and drafts stay in place.
+
+Linux defaults to **Automatic**. While Cethiah runs, it checks available system memory every 20 seconds. Saver starts below 16% of RAM (bounded to 512–1,536 MiB) and stays active until available memory exceeds 145% of that threshold. Quitting the app stops monitoring. There is no separate background service.
 
 Linux offline dictation applies adaptive noise suppression to previews and final audio. Set `CETHIAH_NOISE_SUPPRESSION=0` before launching to bypass the filter.
 
