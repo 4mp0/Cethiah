@@ -6,3 +6,7 @@ contract = "1.15"
 description = "Preview and transfer profiles using a local JSON file or a private GitHub repository, or roll back local changes."
 entry = "init.js"
 capabilities = ["process"]
+
+[[stores]]
+name = "backup.repository"
+scope = "global"

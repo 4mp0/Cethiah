@@ -2,6 +2,12 @@
 
 Open **Settings → Backup & sync** to export a local profile, import one, or push and pull it through a private GitHub repository.
 
+## Desktop controls
+
+Choose **Local file** to export a new JSON file or import a trusted profile or configuration directory. Use **Open JSON**, **Import folder** or **Save to folder** to fill the path. Saving to a folder proposes a new timestamped filename. You can edit it before preview. **GitHub** remembers the last private repository that passed preview. **Recovery** previews the local restore point from the last import or pull.
+
+Review the grouped file counts and paths. A conflict means the incoming file differs from an existing file. **Keep local versions** preserves local conflicts while adding new settings. **Replace conflicting files** is available only for conflicting imports and pulls. **Cancel** discards the preview. Changing the destination requires another preview.
+
 ## First-time GitHub setup
 
 Install the GitHub CLI and sign in on each device with `gh auth login`. Create a private repository in GitHub, or run:
