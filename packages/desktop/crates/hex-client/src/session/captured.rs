@@ -30,7 +30,7 @@ pub(super) fn run(hex: &Hex, cmds: &Receiver<Cmd>, warming: bool, records: bool,
     let mut missed = 0;
     let mut shown = (String::new(), String::new());
     loop {
-        match cmds.recv_timeout(Duration::from_millis(250)) {
+        match cmds.recv_timeout(Duration::from_millis(100)) {
             Ok(Cmd::Stop) => break,
             Ok(Cmd::Cancel) | Err(RecvTimeoutError::Disconnected) => return hex.cancel(&cap),
             Err(RecvTimeoutError::Timeout) => {}
@@ -61,7 +61,6 @@ pub(super) fn run(hex: &Hex, cmds: &Receiver<Cmd>, warming: bool, records: bool,
     }
     std::thread::sleep(TAIL);
     heard(match hex.finish(&cap) {
-        Ok(words) if words.trim().is_empty() => Heard::Failed(Problem::of("Hex heard nothing")),
         Ok(words) => Heard::Words(words),
         Err(why) => Heard::Failed(Problem::of(why)),
     });
@@ -89,7 +88,13 @@ fn follow(hex: &Hex, cap: &Capture) -> Receiver<(String, String)> {
     let (tx, rx) = mpsc::channel();
     // A Hex without them (macOS, or older) sends none, and the words come from the finish.
     if let Ok(words) = hex.partials(cap) {
-        std::thread::spawn(move || words.take_while(|w| tx.send(w.clone()).is_ok()).for_each(drop));
+        std::thread::spawn(move || {
+            for word in words {
+                if tx.send(word).is_err() {
+                    break;
+                }
+            }
+        });
     }
     rx
 }

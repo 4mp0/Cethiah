@@ -1,4 +1,5 @@
 const plugin = require("@opencode/plugin");
+const guidance = require("./guidance.js");
 const ui = require("@opencode/ui");
 
 module.exports = plugin.defineWindow((ctx) => {
@@ -13,28 +14,59 @@ module.exports = plugin.defineWindow((ctx) => {
         query.SetText("");
         Dialog.Open("compare");
     };
-    const open = () => Dialog.Open("coding");
+    const topic = ctx.CreateEditor("");
+    const changed = ctx.CreateSignal();
+    const tabs = [...Object.keys(guidance).map(id => ({ id, label: guidance[id].label })), { id: "coding", label: "Code" }];
+    let tab = "study";
+    let task = 0;
+    let owner;
+    let agentNotice = "";
+    function location() {
+        const session = Sessions.Routed();
+        return JSON.stringify([session?.serverId, session?.id, Composer.Directory()]);
+    }
+    function select(id) {
+        if (!tabs.some(item => item.id === id)) return;
+        agentNotice = "";
+        tab = id;
+        task = 0;
+        changed.Fire();
+    }
+    function open(id) {
+        if (location() !== owner) topic.SetText("");
+        agentNotice = "";
+        owner = location();
+        if (id) select(id);
+        Dialog.Open("coding");
+    }
     const title = text => ui.text(text, { color: "text-strong", size: 14, weight: "semibold", wrap: true });
     const note = text => ui.text(text, { color: "text-muted", size: 13, lineHeight: 19, wrap: true });
     const card = children => ui.col({ w: "full", gap: 8, pad: 12, radius: 10, fill: "surface-1", border: "border-weak" }, children);
     const actions = children => ui.row({ w: "full", gap: 8, wrap: true, align: "center" }, children);
 
+    for (const [id, guide] of Object.entries(guidance)) {
+        ctx.AddCommand({
+            id, title: guide.label + " assistance", group: "Cethiah", slash: { name: id },
+            keywords: guide.tasks.map(item => item[0]).join(" "),
+            enabled: () => Composer.Active(), run: () => open(id),
+        });
+    }
     ctx.AddCommand({
         id: "tools", title: "Coding tools", group: "Cethiah", slash: { name: "coding" },
-        keywords: "changes review debug verify model context", enabled: () => Composer.Active(), run: open,
+        keywords: "changes review debug verify model context", enabled: () => Composer.Active(), run: () => open("coding"),
     });
     ctx.AddCommand({
         id: "compare", title: "Compare model limits", group: "Cethiah", slash: { name: "compare" },
         keywords: "context output tokens provider", enabled: () => Composer.Active(), run: compare,
     });
-    ctx.AddMenuItem({ id: "coding", menu: "composer.add", title: "Coding tools", icon: "code", run: open });
+    ctx.AddMenuItem({ id: "coding", menu: "composer.add", title: "Task guide", icon: "checklist", run: () => open() });
     ctx.AddSlot({
         id: "coding", at: "composer.toolbar",
         render(view, props) {
-            if (!props.sessionId || props.compact || !Composer.Active()) return null;
+            if (props.compact || !Composer.Active()) return null;
             return ui.iconButton({
-                key: "coding", icon: "code", label: "Coding tools", help: "Coding tools  /coding",
-                size: "small", variant: "ghost", onPress: open,
+                key: "coding", icon: "checklist", label: "Task guide", help: "Study, research, tech and code",
+                size: "small", variant: "ghost", onPress: () => open(),
             });
         },
     });
@@ -90,27 +122,62 @@ module.exports = plugin.defineWindow((ctx) => {
     });
 
     ctx.AddDialog({
-        id: "coding", title: "Coding tools", size: "normal", radius: 12,
+        id: "coding", title: "Task guide", size: "large", radius: 12,
         render() {
+            if (owner !== location()) return note("Session changed. Reopen the task guide to use this session.");
             const session = Sessions.Routed();
             const directory = Composer.Directory();
             const model = Composer.Model();
             const info = model && Models.Get(model.providerId, model.modelId);
-            const summary = session && Diff.Summary(session.id);
+            const summary = tab === "coding" && session && Diff.Summary(session.id);
             const ready = summary && summary.status === "ready";
             const files = ready ? Diff.Files(session.id).slice(0, 6) : [];
             const paths = files.map(file => file.path);
             function draft(prompt, includePaths) {
                 const active = Sessions.Routed();
-                if (!Composer.Active() || active?.id !== session?.id || active?.serverId !== session?.serverId || directory !== Composer.Directory()) return;
+                if (owner !== location() || !Composer.Active() || active?.id !== session?.id || active?.serverId !== session?.serverId || directory !== Composer.Directory()) return;
                 const scope = includePaths && paths.length ? "\nStart with these paths: " + JSON.stringify(paths) : "";
                 Dialog.Close();
                 Composer.InsertText((Composer.Text().trim() ? "\n\n" : "") + prompt + scope);
                 Composer.Focus();
+                return true;
             }
             const rows = [
-                title("Coding tools"),
-                note(directory || "New session"),
+                title("Task guide"),
+                ui.segmented({ key: "area", items: tabs, value: tab, showLabels: true, onChange: event => select(event.value) }),
+            ];
+            if (tab !== "coding") {
+                const guide = guidance[tab];
+                const instruction = guide.tasks[task][1];
+                const agent = tab === "tech" ? "technical-guide" : "study";
+                const active = Composer.Agent();
+                rows.push(ui.field({ key: "topic", editor: topic, label: "Topic or question", placeholder: guide.example, w: "full" }));
+                rows.push(actions(guide.tasks.map(([label], index) => ui.button({
+                    key: tab + index, text: label, variant: task === index ? "contrast" : "outline",
+                    onPress() { task = index; changed.Fire(); },
+                }))));
+                rows.push(card([title("Instructions"), note(instruction)]));
+                rows.push(actions([
+                    note(active ? "Current agent  ·  " + active : "Default agent"),
+                    active === agent ? note("Selected") : ui.button({
+                        key: "agent-" + agent, text: agent === "study" ? "Use Study" : "Use Technical Guide", size: "small",
+                        onPress() {
+                            if (owner !== location()) return;
+                            agentNotice = Composer.SetAgent(agent) ? "" : "Agent unavailable. You can still add the instructions to your draft.";
+                            changed.Fire();
+                        },
+                    }),
+                ]));
+                if (agentNotice) rows.push(note(agentNotice));
+                rows.push(actions([
+                    ui.button({ key: "insert", text: "Add to draft", variant: "primary", onPress() {
+                        const subject = topic.Text().trim();
+                        if (draft(subject ? subject + "\n\n" + instruction : instruction, false)) topic.SetText("");
+                    } }),
+                    note("Edit before sending. You can add notes or an image in chat."),
+                ]));
+            }
+            rows.push(
                 card([
                     title(model ? model.name : "Choose a model"),
                     note(limits(info)),
@@ -129,7 +196,9 @@ module.exports = plugin.defineWindow((ctx) => {
                         } }),
                     ]),
                 ]),
-            ];
+            );
+            if (tab !== "coding") return ui.col({ w: "full", gap: 12, pad: 18 }, rows);
+            rows.push(note(directory || "New session"));
             if (session) {
                 const changes = [title("Changes")];
                 if (ready) {

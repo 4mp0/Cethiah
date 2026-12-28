@@ -1,6 +1,8 @@
 //! Linux-only local dictation. Capture and transcription run sequentially on the
 //! recording's worker. Neither audio nor transcripts need a file or a shell.
 
+mod voice;
+
 use std::io::{self, PipeReader, Read, Write};
 use std::ops::Range;
 use std::os::unix::fs::PermissionsExt;
@@ -21,7 +23,7 @@ const HEADER: usize = 44;
 const AUDIO_LIMIT: usize = 64 * 1024 * 1024;
 const TEXT_LIMIT: usize = 64 * 1024;
 const POLL: Duration = Duration::from_millis(25);
-const PARTIAL_EVERY: Duration = Duration::from_millis(1200);
+const PARTIAL_EVERY: Duration = Duration::from_millis(750);
 const PARTIAL_WINDOW_BYTES: usize = 8 * BYTES_PER_SECOND as usize * 2;
 const PARTIAL_TIMEOUT: Duration = Duration::from_secs(5);
 
@@ -94,6 +96,7 @@ pub(super) fn config() -> Option<&'static Config> {
 
 enum Failure {
     Cancelled,
+    NoSpeech,
     Message(&'static str),
 }
 
@@ -111,6 +114,7 @@ pub(super) fn dictate(
 ) {
     match capture(config, cmds, emit, meter, wake).and_then(|wav| transcribe(config, cmds, wav)) {
         Ok(words) => emit(Heard::Words(words)),
+        Err(Failure::NoSpeech) => emit(Heard::Words(String::new())),
         Err(Failure::Message(message)) => emit(Heard::Failed(Problem::of(message))),
         Err(Failure::Cancelled) => {}
     }
@@ -213,7 +217,7 @@ fn capture(
             if pcm.len() >= BYTES_PER_SECOND as usize {
                 let regions = speech_regions(pcm, 2);
                 if let Some(region) = regions.first() {
-                    let commit = region.end + BYTES_PER_SECOND as usize <= pcm.len()
+                    let commit = region.end + BYTES_PER_SECOND as usize / 2 <= pcm.len()
                         || pcm.len() == PARTIAL_WINDOW_BYTES;
                     let mut snapshot = vec![0; HEADER];
                     snapshot.extend_from_slice(&pcm[region.clone()]);
@@ -224,7 +228,9 @@ fn capture(
                     if std::thread::Builder::new()
                         .name("dictation-preview".into())
                         .spawn(move || {
-                            let result = if encode(&mut snapshot) {
+                            let result = if encode(&mut snapshot)
+                                && voice::contains_voice(&snapshot[HEADER..])
+                            {
                                 transcribe_audio(
                                     &config,
                                     Some(&cancelled),
@@ -233,7 +239,7 @@ fn capture(
                                     true,
                                 )
                             } else {
-                                Err(MIC)
+                                Err(Failure::NoSpeech)
                             };
                             drop(send.send(result));
                         })
@@ -273,9 +279,7 @@ fn capture(
         .chunks_exact(2)
         .any(|pair| i16::from_le_bytes([pair[0], pair[1]]).unsigned_abs() > 32)
     {
-        return Err(Failure::Message(
-            "Microphone input is silent. Check your default input device and level.",
-        ));
+        return Err(Failure::NoSpeech);
     }
     encode(&mut wav).then_some(wav).ok_or(MIC)
 }
@@ -476,40 +480,42 @@ fn transcribe(config: &Config, cmds: &Receiver<Cmd>, wav: Vec<u8>) -> Result<Str
     let deadline = watchdog
         .is_finite()
         .then(|| Instant::now() + Duration::from_secs_f64(watchdog));
-    let regions = speech_regions(&wav[HEADER..], 1);
-    if regions.is_empty() {
-        return Err(Failure::Message("No speech detected. Try again."));
-    }
-    let mut grouped: Vec<Range<usize>> = Vec::new();
-    for region in regions {
-        if let Some(previous) = grouped.last_mut()
-            && region.start.saturating_sub(previous.end) <= BYTES_PER_SECOND as usize
-        {
-            previous.end = region.end;
-        } else {
-            grouped.push(region);
-        }
-    }
+    // Pack short phrases together, keeping the detector's pre/post-roll.
+    // This avoids launching a fresh model for every pause. Keep each phrase
+    // intact unless it exceeds the decoder window by itself.
     let mut transcript = String::new();
     let max_bytes = 24 * BYTES_PER_SECOND as usize;
-    for region in grouped {
-        // Keep a single decoder context within Whisper's 30-second window.
-        for pcm in wav[HEADER + region.start..HEADER + region.end].chunks(max_bytes) {
-            let mut segment = vec![0; HEADER];
-            segment.extend_from_slice(pcm);
-            let size = (segment.len() - HEADER) as u32;
-            segment[..HEADER].copy_from_slice(&wav[..HEADER]);
-            segment[4..8].copy_from_slice(&(size + 36).to_le_bytes());
-            segment[40..44].copy_from_slice(&size.to_le_bytes());
-            match transcribe_audio(config, Some(cmds), segment, deadline, false) {
-                Ok(words) => append_transcript(&mut transcript, &words),
-                Err(Failure::Message("No speech detected. Try again.")) => {}
-                Err(error) => return Err(error),
+    let mut segment = vec![0; HEADER];
+    let mut decode = |mut segment: Vec<u8>| -> Result<(), Failure> {
+        let size = (segment.len() - HEADER) as u32;
+        segment[..HEADER].copy_from_slice(&wav[..HEADER]);
+        segment[4..8].copy_from_slice(&(size + 36).to_le_bytes());
+        segment[40..44].copy_from_slice(&size.to_le_bytes());
+        match transcribe_audio(config, Some(cmds), segment, deadline, false) {
+            Ok(words) => append_transcript(&mut transcript, &words),
+            Err(Failure::NoSpeech) => {}
+            Err(error) => return Err(error),
+        }
+        Ok(())
+    };
+    let pcm = &wav[HEADER..];
+    for region in speech_regions(pcm, 1) {
+        let audio = &pcm[region];
+        if !voice::contains_voice(audio) {
+            continue;
+        }
+        for phrase in audio.chunks(max_bytes) {
+            if segment.len() + phrase.len() > HEADER + max_bytes {
+                decode(std::mem::replace(&mut segment, vec![0; HEADER]))?;
             }
+            segment.extend_from_slice(phrase);
         }
     }
+    if segment.len() > HEADER {
+        decode(segment)?;
+    }
     if transcript.trim().is_empty() {
-        return Err(Failure::Message("No speech detected. Try again."));
+        return Err(Failure::NoSpeech);
     }
     Ok(transcript.trim().to_owned())
 }
@@ -600,18 +606,20 @@ fn transcribe_audio(
     let mut command = Command::new(&config.bin);
     // With stdin input whisper-cli needs an explicit text output directed to stdout.
     // Avoid encoding 30 seconds of silence for a short utterance. Whisper
-    // uses 50 encoder positions/sec; include four seconds of padding and
+    // uses 50 encoder positions/sec; include two seconds of padding and
     // retain full context for long recordings.
     let seconds = (wav.len() - HEADER).div_ceil(BYTES_PER_SECOND as usize);
     // A short greedy pass keeps the live hypothesis responsive. The final
-    // pass retains the larger context and the engine's default search.
+    // pass keeps a wider search for technical terminology.
     let context = if preview {
         (seconds * 50 + 40).clamp(128, 480)
     } else {
-        ((seconds + 4) * 50).clamp(384, 1500)
+        ((seconds + 2) * 50).clamp(192, 1500)
     };
     if preview {
         command.args(["-bs", "1", "-bo", "1", "-nf"]);
+    } else {
+        command.args(["-bs", "2", "-bo", "2"]);
     }
     let model = if preview {
         &config.preview_model
@@ -632,6 +640,8 @@ fn transcribe_audio(
         "-nt",
         "-np",
         "-sns",
+        "-nth",
+        "0.45",
         "-otxt",
         "-of",
         "-",
@@ -662,7 +672,7 @@ fn transcribe_audio(
             }
             let words = clean_transcript(std::str::from_utf8(&text).map_err(|_| WHISPER)?);
             if words.is_empty() {
-                return Err(Failure::Message("No speech detected. Try again."));
+                return Err(Failure::NoSpeech);
             }
             return Ok(words);
         }
@@ -699,6 +709,9 @@ fn clean_transcript(text: &str) -> String {
             spoken.push(ch);
         }
         i += 1;
+    }
+    if !spoken.chars().any(char::is_alphanumeric) {
+        return String::new();
     }
     suppress_loops(&spoken)
 }

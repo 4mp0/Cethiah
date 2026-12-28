@@ -24,7 +24,7 @@ mod streamed;
 
 /// How long the microphone stays open after the stop, so a last word said as the stop is
 /// pressed lands. Hex's own shortcut keeps 200 ms after release.
-pub const TAIL: Duration = Duration::from_millis(350);
+pub const TAIL: Duration = Duration::from_millis(200);
 /// How long a Hex this started has to publish its endpoint.
 const LAUNCH_WAIT: Duration = Duration::from_secs(20);
 
@@ -45,7 +45,7 @@ pub enum Heard {
     Ready,
     /// The words so far while it listens: `stable` won't change, `tentative` may.
     Partial { stable: String, tentative: String },
-    /// The finished transcript.
+    /// The finished transcript. Empty means no speech, so discard the live preview.
     Words(String),
     Failed(Problem),
 }

@@ -67,7 +67,7 @@ fn update(editor: &mut TextEdit, live: Option<LiveDraft>, words: &str) -> LiveDr
     }
 }
 
-/// Escape restores the original selection only if nobody edited the draft.
+/// Escape and no-speech results restore the selection only if nobody edited the draft.
 pub(super) fn revert(host: &mut dyn DictationHost) {
     let target = host.dictation().target().cloned();
     let live = host.dictation_mut().live.take();
@@ -88,9 +88,14 @@ pub(super) fn revert(host: &mut dyn DictationHost) {
 
 /// Consume exactly once, before calling back into the host's send path.
 pub(super) fn deliver(host: &mut dyn DictationHost, tx: &mut Tx) -> bool {
-    let Phase::Ready { target, .. } = &host.dictation().phase else { return false };
+    let Phase::Ready { target, words, .. } = &host.dictation().phase else { return false };
     if !host.dictation_can_deliver(target) {
         return false;
+    }
+    // The decoder can reject a provisional transcript at the end of a take.
+    // Restore before dropping its target, even if Send requested the stop.
+    if words.trim().is_empty() {
+        revert(host);
     }
     let Phase::Ready { target, words, delivery } = std::mem::replace(&mut host.dictation_mut().phase, Phase::Idle)
         else { unreachable!() };
@@ -115,7 +120,7 @@ pub(super) fn deliver(host: &mut dyn DictationHost, tx: &mut Tx) -> bool {
     tx.animated();
     tx.follow_edge();
     match delivery {
-        Delivery::Final { send: Some(kind) } if !edited && matches!(*target, DictationTarget::Prompt { .. }) => {
+        Delivery::Final { send: Some(kind) } if !text.is_empty() && !edited && matches!(*target, DictationTarget::Prompt { .. }) => {
             // Text is already in the composer. There is no separate preview to launch.
             host.submit_prompt(kind, None, tx);
         }

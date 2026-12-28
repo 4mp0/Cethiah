@@ -9,6 +9,14 @@ check off an item only after the change and its verification are complete.
 
 ## Current desktop work
 
+### General assistance and dictation
+
+- [x] Keep the composer compact. Add a task guide for study, research, technical work and code, with editable drafts and optional agent selection.
+- [x] Include Study and Technical Guide in Linux and Windows packaging. Preserve existing custom prompts.
+- [x] Gate Linux previews and final audio on speech, batch short phrases and clear unedited previews on empty results.
+- [ ] Measure first-word latency, stop-to-draft time and accuracy with quiet speech, fan noise, keyboard clicks and background conversation on real devices.
+- [ ] Review agent switching, mixed technical vocabulary and source-backed research on both desktops.
+
 ### Performance and companion playback
 
 - [x] Add Balanced and Saver modes with manual cache cleanup. On Linux, monitor available RAM only while the app runs.

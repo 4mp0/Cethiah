@@ -1,7 +1,7 @@
 #:schema ../plugin.schema.json
 id = "cethiah-coding"
-name = "Coding tools"
+name = "Task guide"
 version = "0.1.0"
 contract = "1.23"
-description = "Inspect current changes, check model limits and prepare a focused coding request."
+description = "Prepare study, research, technical and coding requests and compare model limits."
 entry = "init.js"

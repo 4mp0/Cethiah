@@ -1,12 +1,14 @@
 # Cethiah
 
-Cethiah is a private, locally run coding assistant with a desktop app, terminal
+Cethiah is a private assistant for study, research, technical work and coding with a desktop app, terminal
 interface, web search, and an animated character companion. Its source is hosted
 at [4mp0/cethiah](https://github.com/4mp0/cethiah); `dev` is the integration
 branch.
 
-Start a new session to plan a feature, debug a failure or share a screenshot.
-The [coding workbench guide](docs/workbench.md) covers model selection, Linux
+Open **+ → Task guide** to choose a workflow. Try `/study` for tutoring,
+`/research` to evaluate a claim or `/tech` to diagnose a device or analyze data.
+Select a specialist agent if desired. Review the editable request before sending.
+The [task guide](docs/workbench.md) covers model selection, Linux
 region capture and firmware projects with Arduino, PlatformIO and ESP-IDF.
 Use `/coding` to review changes, `/compare` for model limits, `/capture` to
 share a Linux screen region and `/hardware` to build firmware.
@@ -89,8 +91,6 @@ Choose **Balanced** for full motion or **Saver** to pause idle motion, sample 12
 
 Linux defaults to **Automatic**. While Cethiah runs, it checks available system memory every 20 seconds. Saver starts below 16% of RAM (bounded to 512–1,536 MiB) and stays active until available memory exceeds 145% of that threshold. Quitting the app stops monitoring. There is no separate background service.
 
-Linux offline dictation applies adaptive noise suppression to previews and final audio. Set `CETHIAH_NOISE_SUPPRESSION=0` before launching to bypass the filter.
-
 ## Settings backup
 
 Open **Settings → Backup & Sync** and select **Local file**, **GitHub** or
@@ -99,6 +99,14 @@ Open **Settings → Backup & Sync** and select **Local file**, **GitHub** or
 excluded credentials and conflict resolution.
 
 ## Linux dictation
+
+Linux offline dictation suppresses steady noise and checks for voiced audio before
+preview and final decoding. It can start a preview every 750 ms when the previous
+one has finished. The final pass batches short phrases to avoid repeated model
+loads. A rejected recording removes its unedited preview and leaves the original
+draft unsent. Quiet words can be missed and other speakers may still be heard.
+Set `CETHIAH_NOISE_SUPPRESSION=0` before launch to bypass the adaptive filter.
+The speech detector stays on.
 
 Dictation previews text in the composer and leaves the final text as an editable
 draft. Repeated recognition loops are filtered locally. Very deliberate repeats

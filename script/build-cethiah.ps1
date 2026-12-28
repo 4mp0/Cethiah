@@ -62,6 +62,7 @@ try {
             Copy-Item -LiteralPath $desktop -Destination (Join-Path $Output 'opencode-desktop.exe')
             Copy-Item -LiteralPath 'packages/desktop/plugins' -Destination (Join-Path $Output 'plugins') -Recurse
         }
+        Copy-Item -LiteralPath 'script/cethiah-agents' -Destination (Join-Path $Output 'agents') -Recurse
         $environment = @'
 @echo off
 set "CETHIAH_ISOLATED_PROFILE=1"
@@ -74,6 +75,10 @@ set "XDG_CONFIG_HOME=%LOCALAPPDATA%\Cethiah\profile\config"
 set "XDG_CACHE_HOME=%LOCALAPPDATA%\Cethiah\profile\cache"
 set "OPENCODE_CONFIG_DIR=%XDG_CONFIG_HOME%\opencode"
 set "OPENCODE_DB=opencode-local.db"
+if not exist "%OPENCODE_CONFIG_DIR%\agents" mkdir "%OPENCODE_CONFIG_DIR%\agents"
+for %%F in (study.md technical-guide.md) do (
+  if not exist "%OPENCODE_CONFIG_DIR%\agents\%%F" if not exist "%OPENCODE_CONFIG_DIR%\agent\%%F" copy /-Y "%~dp0agents\%%F" "%OPENCODE_CONFIG_DIR%\agents\%%F" >nul
+)
 '@
         Set-Content -LiteralPath (Join-Path $Output 'cethiah-env.cmd') -Value $environment -Encoding Ascii
         Set-Content -LiteralPath (Join-Path $Output 'cethiah.cmd') -Value '@echo off', 'call "%~dp0cethiah-env.cmd"', '"%~dp0opencode-cli.exe" %*' -Encoding Ascii

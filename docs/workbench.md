@@ -1,10 +1,22 @@
-# Coding with Cethiah
+# Working with Cethiah
 
 Open **New session** and choose a project folder. Use the composer’s **+** menu or type a slash command to access tools. Add the behavior you want or the failure you saw, then review and send.
 
+## Learn, investigate and troubleshoot
+
+Open **+ → Task guide** or use the checklist icon. Choose an area, enter a topic and pick a task. Review the instructions and choose **Add to draft**. Nothing is sent automatically.
+
+| Area | Examples | Optional agent |
+| --- | --- | --- |
+| `/study` | Learn subnetting, practice with a quiz, plan revision | Study |
+| `/research` | Compare battery types, check a claim against primary sources | Study |
+| `/tech` | Diagnose a network problem, design a system, analyze data | Technical Guide |
+
+The agent button changes the active composer agent. You can keep your current agent and use just the draft. The guide reads project changes only on the Code tab. Attach source material in chat before sending. Live research depends on available tools and source access.
+
 ## Work in an active session
 
-Use the code icon in the composer, **+ → Coding tools**, or `/coding`. The panel shows the selected model’s limits and a summary of changed files when available. **Review** and **Verify** prepare requests with up to six displayed file paths. **Explain** and **Debug** start a question you can finish. These actions only edit the draft. Sending a verification request may run project checks.
+Use **+ → Task guide → Code** or `/coding`. The panel shows the selected model’s limits and a summary of changed files when available. **Review** and **Verify** prepare requests with up to six displayed file paths. **Explain** and **Debug** start a question you can finish. These actions only edit the draft. Sending a verification request may run project checks.
 
 ## Choose a model
 

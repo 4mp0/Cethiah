@@ -44,7 +44,7 @@ pub(crate) enum Phase {
     /// The worker is done. Keep its answer, without a timer, until its own editor can take it.
     Ready { target: Box<DictationTarget<'static>>, words: String, delivery: Delivery },
     /// What went wrong, until dismissed, typed over, retried, sent, or (when `until` is set for
-    /// transient no-fix errors like "Hex heard nothing") expired. `notice` is Shown for a fix
+    /// transient no-fix errors) expired. `notice` is Shown for a fix
     /// popover still open, Hidden after it was dismissed while the red mic stays.
     Failed { problem: Problem, until: Option<f64>, notice: Notice },
 }
@@ -348,6 +348,14 @@ fn d_attempt(phase: &Phase) -> Option<Attempt> {
 
 /// One thing the recording's thread heard, moving the phase on.
 fn hear(d: &mut Dictation, phase: Phase, h: Heard, now: f64) -> (bool, Option<Effect>) {
+    let h = match h {
+        Heard::Partial { stable, tentative } => Heard::Partial {
+            stable: without_noise(stable),
+            tentative: without_noise(tentative),
+        },
+        Heard::Words(words) => Heard::Words(without_noise(words)),
+        other => other,
+    };
     d.phase = match (phase, h) {
         (Phase::Starting { rec, hold, .. }, Heard::Ready) => Phase::Listening { rec, heard: None, hold },
         (Phase::Listening { rec, hold, .. }, Heard::Partial { stable, tentative }) => {
@@ -377,4 +385,27 @@ fn hear(d: &mut Dictation, phase: Phase, h: Heard, now: f64) -> (bool, Option<Ef
         }
     };
     (true, None)
+}
+
+// Only discard complete sound annotations. Keep technical terms like "noise"
+// and bracketed code in mixed transcripts intact.
+fn without_noise(mut text: String) -> String {
+    let mut rest = text.trim();
+    while !rest.is_empty() {
+        let close = match rest.as_bytes()[0] {
+            b'[' => ']',
+            b'(' => ')',
+            _ => return text,
+        };
+        let Some((label, tail)) = rest[1..].split_once(close) else { return text };
+        if !["noise", "background noise", "silence", "music", "applause", "static", "inaudible", "no speech"]
+            .iter()
+            .any(|tag| label.trim().eq_ignore_ascii_case(tag))
+        {
+            return text;
+        }
+        rest = tail.trim_start_matches(['.', ',', ' ']).trim_start();
+    }
+    text.clear();
+    text
 }

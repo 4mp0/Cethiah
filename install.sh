@@ -28,6 +28,14 @@ apps=$data/applications
   echo "Unsupported application directory for a desktop entry" >&2; exit 1
 }
 mkdir -p "$bin" "$root/releases"
+agents="$root/config/opencode/agents"
+mkdir -p "$agents"
+for prompt in script/cethiah-agents/*.md; do
+  name=${prompt##*/}
+  if [[ ! -e "$agents/$name" && ! -L "$agents/$name" && ! -e "$root/config/opencode/agent/$name" ]]; then
+    install -m600 "$prompt" "$agents/$name"
+  fi
+done
 stage=$(mktemp -d "$root/releases/$release.XXXXXXXX")
 install -m755 "$cli" "$stage/opencode-cli"
 printf '%s\n' "$release" > "$stage/opencode-cli.version"
