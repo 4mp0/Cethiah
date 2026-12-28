@@ -1,0 +1,8 @@
+#:schema ../plugin.schema.json
+id = "cethiah-workbench"
+name = "Cethiah workbench"
+version = "0.1.0"
+contract = "1.23"
+description = "Project shortcuts, visual context and embedded development."
+entry = "init.js"
+capabilities = ["process"]

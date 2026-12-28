@@ -17,8 +17,8 @@ use super::hover::ModelHover;
 use super::{Kind, PickerHost, Pickers};
 
 /// `FLYOUT_WIDTH_PX` floor; expands up to `MAX_W` so longer localized labels fit cleanly.
-const W: f32 = 160.0;
-const MAX_W: f32 = 240.0;
+const W: f32 = 232.0;
+const MAX_W: f32 = 280.0;
 /// Horizontal viewport margin kept on both sides when capping width or sliding inward.
 const MARGIN: f32 = 8.0;
 /// Distance from the row's end to the flyout's near edge: clears the dialog's `LIST.inset`
@@ -116,7 +116,11 @@ pub fn view<S: PickerHost>(s: &S, p: &Pal) -> Option<El> {
     }));
     list = list.child(separator(p, "details-separator"));
     let context = pk.catalog.limits.get(&model.key).copied().unwrap_or(0);
-    let summary = opencode_i18n::t!("model.details.summary", provider = &*model.group, context = compact(context));
+    let summary = if context == 0 {
+        model.group.to_string()
+    } else {
+        opencode_i18n::t!("model.details.summary", provider = &*model.group, context = compact(context))
+    };
     flyout_w = flyout_w.max(2.0 * (12.0 + MENU.inset) + measure(&summary, STATS));
     let max_w = rune::memo::layout("picker-model-scrim")
         .filter(|r| r[2] > 0.0)
@@ -260,7 +264,11 @@ fn details(p: &Pal, model: &super::Model, summary: String) -> El {
         _ => opencode_i18n::t!("model.details.input.video"),
     }).chain(model.tools().then(|| opencode_i18n::t!("model.details.tools"))).collect();
     // `select-dialog.css:229-231` (`padding: 2px` on `[data-scrollable]`) + `details.tsx:151` (`px-3 py-2`).
-    col().key("effort-details").w_full().px(12.0 + MENU.inset).py(8.0)
+    let (title, advice) = guidance(model);
+    col().key("effort-details").w_full().px(12.0 + MENU.inset).py(8.0).gap(4.0)
+        .child(text(title).key("task").font(UI).color(p.accent).wrap())
+        .child(text(advice).key("guidance").font(STATS).color(p.text).wrap())
+        .children((!model.tools()).then(|| text("Tool calls are not listed. Plan for manual edits.").font(STATS).color(p.muted).wrap()))
         .child(text(summary).key("summary").font(STATS).color(p.muted).wrap())
         .children((!abilities.is_empty()).then(|| text(abilities.join(", ")).key("abilities").font(STATS).color(p.muted).wrap()))
 }
@@ -272,4 +280,33 @@ fn compact(n: u64) -> String {
         .into_iter()
         .find(|(at, _)| n >= *at)
         .map_or_else(|| n.to_string(), |(at, unit)| format!("{}{unit}", n / at))
+}
+
+// Task suggestions only. Input types and tool support come from the current
+// provider, including when an integration routes a familiar model differently.
+fn guidance(model: &super::Model) -> (&'static str, &'static str) {
+    let id = model.id().to_ascii_lowercase();
+    if id.contains("codex") || id.contains("coder") {
+        return ("Code changes", "Use for implementation, multi-file refactors and reviewing patches.");
+    }
+    if id.contains("flash-lite") || id.contains("haiku") || id.contains("-nano") {
+        return ("Quick edits", "Try small fixes, log summaries and boilerplate. Split complex work into steps.");
+    }
+    if id.contains("opus") || id.contains("reasoner") || id.contains("deepseek-r1")
+        || (id.contains("gemini") && id.contains("-pro")) {
+        return ("Complex debugging", "Trace hard failures, compare designs and reason about edge cases. Allow more time.");
+    }
+    if id.contains("sonnet") || id.starts_with("gpt-5") && !id.contains("mini") {
+        return ("Everyday development", "Plan a feature, implement it in stages and review the resulting changes.");
+    }
+    if id.contains("flash") || id.contains("-mini") {
+        return ("Fast iteration", "Try focused UI changes, short code reviews and quick follow-up questions.");
+    }
+    if model.inputs.supports_image() {
+        return ("Visual debugging", "Attach a screenshot or board photo and ask for a comparison with your code.");
+    }
+    if model.tools() {
+        return ("Project work", "Start with a scoped change. Ask for a file review and a verification plan.");
+    }
+    ("Code discussion", "Share a snippet or error message for explanation and suggested edits.")
 }

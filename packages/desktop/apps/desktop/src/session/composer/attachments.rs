@@ -317,6 +317,13 @@ impl Feature<App> for ComposerInputFeature {
             .bind_id(Bind::FocusInput.id())
             .when(App::has_composer),
         );
+        #[cfg(target_os = "linux")]
+        builder.add_command(
+            CommandEntry::<App>::new("screen.capture", "Capture screen region", crate::commands::order::SCREEN_CAPTURE, capture_region)
+                .describe("Select a region to attach to this draft with an image-capable model")
+                .slash("capture")
+                .when(|s| s.has_composer() && !s.kernel.slots.get(&crate::add_menu::ADD_MENU).shell()),
+        );
         // The composer's `file.attach` and `prompt.stop` (`composer/model.ts`, opencode#64394); their
         // keys stay with the composer's own handlers (`add_menu`, `stop::key`).
         builder.add_command(
@@ -484,4 +491,68 @@ impl Feature<App> for ComposerInputFeature {
             }
         });
     }
+}
+
+#[cfg(target_os = "linux")]
+fn capture_region(s: &mut App, _: &mut Tx) {
+    if !s.attachment_input().image {
+        crate::status_toast::say(s, "Choose a model with image input", "Open the model picker and look for Image.");
+        return;
+    }
+    let Some(app) = s.app_handle() else { return };
+    let owner = crate::restore::draft_key(&s.route);
+    let directory = s.composer_directory();
+    let server = crate::servers::runtime::active(s).clone();
+    let job = std::thread::Builder::new().name("region-capture".into()).spawn(move || {
+        let result = capture_png();
+        app.update(move |s, tx| {
+            if !s.has_composer() || crate::restore::draft_key(&s.route) != owner
+                || directory != s.composer_directory()
+                || !crate::servers::runtime::same_peer_key(crate::servers::runtime::active(s), &server)
+            {
+                return;
+            }
+            match result {
+                Ok(None) => return,
+                Err(message) => crate::status_toast::fail(s, "Screen capture unavailable", message),
+                Ok(Some(_)) if !s.attachment_input().image => {
+                    crate::status_toast::say(s, "Image discarded", "The selected model cannot read images.");
+                }
+                Ok(Some(bytes)) => {
+                    if session_view::composer::attachments::attach_pasted_image(s, "image/png", "png", bytes) {
+                        s.composer.focused = true;
+                    }
+                }
+            }
+            tx.animated();
+        });
+    });
+    if job.is_err() {
+        crate::status_toast::fail(s, "Screen capture unavailable", "Could not start the screen selector.");
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn capture_png() -> Result<Option<Vec<u8>>, &'static str> {
+    use std::process::Command;
+    use std::io::Read;
+    const HELP: &str = "Use grim and slurp on supported Wayland desktops, or paste a screenshot.";
+    let selection = Command::new("slurp").output().map_err(|_| HELP)?;
+    if !selection.status.success() {
+        return if selection.stderr.is_empty() { Ok(None) } else { Err(HELP) };
+    }
+    let region = std::str::from_utf8(&selection.stdout).map_err(|_| HELP)?.trim();
+    if region.is_empty() { return Ok(None); }
+    let mut process = Command::new("grim").args(["-g", region, "-"])
+        .stdout(std::process::Stdio::piped()).spawn().map_err(|_| HELP)?;
+    let mut bytes = Vec::new();
+    let read = process.stdout.take().ok_or(HELP)?.take(20 * 1024 * 1024 + 1).read_to_end(&mut bytes);
+    let status = process.wait().map_err(|_| HELP)?;
+    if read.map_err(|_| HELP)? > 20 * 1024 * 1024 {
+        return Err("Choose a smaller region. The image limit is 20 MiB.");
+    }
+    if !status.success() || !session_view::composer::attachments::valid_image_bytes("image/png", &bytes) {
+        return Err(HELP);
+    }
+    Ok(Some(bytes))
 }

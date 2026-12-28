@@ -258,6 +258,7 @@ fn list<S: PickerHost>(s: &S, p: &Pal) -> El {
 }
 
 struct ModelRowInputs {
+    vision: bool,
     lit: bool,
     selected: bool,
     starred: bool,
@@ -293,7 +294,9 @@ fn memo_model_row<S: PickerHost>(
         effort.as_deref(),
     )
         .hash(&mut h);
-    let inputs = ModelRowInputs { lit, selected, starred, mark, budget, effort };
+    let vision = s.pickers().catalog.models.find_key(&item.key).is_some_and(|m| m.inputs.supports_image());
+    vision.hash(&mut h);
+    let inputs = ModelRowInputs { vision, lit, selected, starred, mark, budget, effort };
     // `rune::memo` assigns its ID as the root element's key, preserving `option-*` lookups.
     with_prefixed_key("option-", item.key.as_str(), |key| {
         rune::memo(key, h.finish(), || model_row(s, p, item, inputs))
@@ -304,7 +307,7 @@ fn memo_model_row<S: PickerHost>(
 /// name with the query marked, its provider after it in Favorites and Recent, Free and Latest,
 /// and on the lit row the effort it would run with and a chevron. A press picks it.
 fn model_row<S: PickerHost>(s: &S, p: &Pal, item: &Item, inputs: ModelRowInputs) -> El {
-    let ModelRowInputs { lit, selected, starred, mark, budget, effort } = inputs;
+    let ModelRowInputs { vision, lit, selected, starred, mark, budget, effort } = inputs;
     let key = item.key.clone();
     let pick = key.clone();
     let name = match mark {
@@ -317,6 +320,7 @@ fn model_row<S: PickerHost>(s: &S, p: &Pal, item: &Item, inputs: ModelRowInputs)
         .child(name.key("label").font(UI).color(p.text).shrink().truncate())
         .children(starred.then(|| favorite_star(p)))
         .children((!item.note.is_empty()).then(|| text(item.note.clone()).key("note").font(UI).color(p.faint).shrink().truncate()))
+        .children(vision.then(|| pop::badge(p, opencode_i18n::t!("model.details.input.image"))))
         .children(show_free_badge.then(|| pop::badge(p, opencode_i18n::t!("model.tag.free"))))
         .children(item.latest.then(|| pop::badge(p, opencode_i18n::t!("model.tag.latest"))));
     let variant = effort.as_ref().map(|label| {
@@ -333,6 +337,7 @@ fn model_row<S: PickerHost>(s: &S, p: &Pal, item: &Item, inputs: ModelRowInputs)
     if !item.note.is_empty() {
         desc_parts.push(&item.note);
     }
+    if vision { desc_parts.push(opencode_i18n::t!("model.details.input.image")); }
     if show_free_badge {
         desc_parts.push(opencode_i18n::t!("model.tag.free"));
     }

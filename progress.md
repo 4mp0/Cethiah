@@ -1,5 +1,12 @@
 # Progress
 
+### Coding workbench
+
+- [x] Add task guidance, catalog capabilities and an Image badge to model selection.
+- [x] Bring planning, debugging, image attachment and opt-in Linux region capture to the new-session composer.
+- [x] Add a hardware workbench with project detection, device discovery, explicit local builds and editable prompts.
+- [ ] Confirm live layout, image delivery and toolchain behavior on a connected board. See the [workbench guide](docs/workbench.md).
+
 ## Desktop update, 2026-12-28
 
 - [x] Remove roaming and Notes, keep window placement separate from idle animation and resize the Linux companion in place.

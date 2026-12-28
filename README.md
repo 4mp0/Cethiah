@@ -5,6 +5,10 @@ interface, web search, and an animated character companion. Its source is hosted
 at [4mp0/cethiah](https://github.com/4mp0/cethiah); `dev` is the integration
 branch.
 
+Start a new session to plan a feature, debug a failure or share a screenshot.
+The [coding workbench guide](docs/workbench.md) covers model selection, Linux
+region capture and firmware projects with Arduino, PlatformIO and ESP-IDF.
+
 ## Development
 
 Use Bun 1.4.4 and Rust stable. Install the JavaScript workspace from the root:

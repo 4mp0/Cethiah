@@ -9,6 +9,15 @@ check off an item only after the change and its verification are complete.
 
 ## Current desktop work
 
+### Coding workbench
+
+- [x] Add task guidance, catalog capabilities and an Image badge to model selection.
+- [x] Bring planning, debugging, image attachment and opt-in Linux region capture to the new-session composer.
+- [x] Add a hardware workbench with project detection, device discovery, explicit local builds and editable prompts.
+- [ ] Confirm live layout, image delivery and toolchain behavior on a connected board. See the [workbench guide](docs/workbench.md).
+
+### Desktop stabilization
+
 - [x] Remove free roaming, the periodic position reset and the Notes page and command. Leave previously saved note data private and intact.
 - [x] Resize the same Linux window and keep the companion anchored to one monitor on Hyprland. Clear old reply timers on session changes.
 - [x] Suppress repeated recognition loops within previews and final results. Skip stalled preview regions while retaining the full audio for final decoding.
