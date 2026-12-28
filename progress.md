@@ -1,5 +1,12 @@
 # Progress
 
+## Desktop help and portable settings
+
+- [x] Point native menus and feedback actions to the private Cethiah project.
+- [x] Bundle offline highlights, add `/whatsnew` and show local installation guidance on builds without an updater.
+- [x] Exclude absolute instruction and skill paths and common filesystem references in portable text fields.
+- [ ] Confirm the installed backup preview and restore on a disposable profile.
+
 ### Coding workbench
 
 - [x] Add task guidance, catalog capabilities and an Image badge to model selection.

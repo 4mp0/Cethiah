@@ -19,12 +19,11 @@ const KEY: &str = "app-menu";
 /// The menu's width (`.desktop-app-menu`).
 const W: f32 = 160.0;
 
-/// Help › Share feedback and Report a bug (`packages/app/src/shell/commands/desktop-menu.ts`,
-/// pointing at `anomalyco/opencode`'s `feature-request.yml` and `bug-report.yml` templates).
-pub(crate) const FEEDBACK_URL: &str =
-    "https://github.com/anomalyco/opencode/issues/new?template=feature-request.yml";
-pub(crate) const BUG_URL: &str =
-    "https://github.com/anomalyco/opencode/issues/new?template=bug-report.yml";
+/// Keep support and project documentation within Cethiah's private repository.
+pub(crate) const DOCS_URL: &str = "https://github.com/4mp0/cethiah/blob/dev/README.md";
+pub(crate) const SUPPORT_URL: &str = "https://github.com/4mp0/cethiah/issues";
+pub(crate) const FEEDBACK_URL: &str = "https://github.com/4mp0/cethiah/issues/new?title=Feedback%3A%20";
+pub(crate) const BUG_URL: &str = "https://github.com/4mp0/cethiah/issues/new?title=Bug%3A%20";
 
 /// What an item does.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -139,8 +138,8 @@ const MENUS: [(&str, opencode_i18n::Key, &[Row]); 6] = [
         it(opencode_i18n::key!("desktop.menu.closeWindow"), Act::CloseWindow, Keys::None),
     ]),
     ("Help", opencode_i18n::key!("desktop.menu.help"), &[
-        it(opencode_i18n::key!("desktop.menu.documentation"), Act::Open("https://opencode.ai/docs"), Keys::None),
-        it(opencode_i18n::key!("desktop.menu.supportForum"), Act::Open("https://discord.com/invite/opencode"), Keys::None),
+        it(opencode_i18n::key!("desktop.menu.documentation"), Act::Open(crate::app_menu::DOCS_URL), Keys::None),
+        it(opencode_i18n::key!("desktop.menu.supportForum"), Act::Open(crate::app_menu::SUPPORT_URL), Keys::None),
         it(opencode_i18n::key!("desktop.menu.exportLogs"), Act::ExportLogs, Keys::None),
         it(opencode_i18n::key!("plugin.updater.menu.check"), Act::CheckForUpdates, Keys::None),
         None,

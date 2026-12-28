@@ -165,8 +165,9 @@ Cethiah repository.
 - [x] Inventory compatibility identifiers in [CETHIAH.md](CETHIAH.md).
 - [x] Keep compatible data and protocol identifiers until replacement paths
   and migrations are implemented and tested.
-- [ ] Move release, installation, and help copy to Cethiah-owned docs and
-  artifacts.
+- [x] Route desktop help, bug reports and feedback to Cethiah. Bundle offline release notes and link the local installation guide in Settings.
+- [x] Filter absolute skill and instruction paths and common filesystem references in profile text.
+- [ ] Finish remaining translated release copy and publish Cethiah-specific release artifacts.
 - [x] Retire the stale translated upstream README files; the new Cethiah root
   README no longer links to them.
 - [x] Audit the five workflows. PR comments and labels use the current repository context. Release notes use `GITHUB_REPOSITORY`. Health and checks have no upstream write step.

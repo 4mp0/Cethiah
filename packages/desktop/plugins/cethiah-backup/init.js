@@ -254,7 +254,7 @@ module.exports = plugin.defineWindow((ctx) => {
                 ui.text("What transfers", { weight: "medium", size: 14 }),
                 note("Preferences, agents, commands, skills, plugin names and MCP definitions. Imported MCP servers start disabled."),
                 ui.divider({ key: "privacy-rule" }),
-                note("Credentials, MCP environment values and chat history stay local. Review custom Markdown for secrets. Only import files you trust."),
+                note("Credentials, MCP environment values and chat history stay local. Use relative paths for skills and instructions. Review Markdown and prompts for private details before sharing."),
             ]);
         }),
     });

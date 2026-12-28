@@ -11,6 +11,32 @@ region capture and firmware projects with Arduino, PlatformIO and ESP-IDF.
 Use `/coding` to review changes, `/compare` for model limits, `/capture` to
 share a Linux screen region and `/hardware` to build firmware.
 
+## Install and update
+
+Use the private [Cethiah repository](https://github.com/4mp0/cethiah) and the
+`dev` branch. You need repository access to open the desktop Help links.
+Use **Settings → Backup & Sync** to export a profile before updating.
+For an existing checkout, save local work first and run `git pull --ff-only origin dev`
+on `dev`. If Git reports divergence, preserve the local commits and reconcile them
+before building.
+
+On Linux x86-64 with Bun 1.4.4, Rust stable and ripgrep available, run these
+commands at the repository root.
+
+```sh
+./script/build-cethiah.sh
+./install.sh
+```
+
+The installer uses local binaries and registers the Cethiah desktop entry.
+Restart Cethiah after installation. For desktop-only edits, use
+`./script/build-cethiah.sh --desktop-only` if the matching CLI already exists.
+For native Windows, follow the portable build steps below. WSL needs a
+separate Linux CLI inside the distribution.
+
+Use `/whatsnew` for bundled highlights and [Issues](https://github.com/4mp0/cethiah/issues)
+for support. Remove credentials and private project details from reports.
+
 ## Development
 
 Use Bun 1.4.4 and Rust stable. Install the JavaScript workspace from the root:

@@ -1,5 +1,5 @@
 import { lstatSync, readdirSync, readFileSync } from "node:fs"
-import { join } from "node:path"
+import { join, win32 } from "node:path"
 import { applyEdits, getNodeValue, modify, parseTree, type Node, type ParseError } from "jsonc-parser"
 
 const configs = ["opencode.json", "opencode.jsonc", "cli.json", "cli.jsonc"]
@@ -21,7 +21,12 @@ function record(value: unknown): value is Record<string, unknown> {
 // Heuristics cannot identify arbitrary secrets in prose. Review Markdown and
 // prompts locally before sharing; never send their contents to diagnostics.
 function safe(text: string) {
+  // Prose can contain slash commands. Match filesystem roots in context,
+  // and check structured path lists separately for arbitrary mount points.
   return !(
+    /file:\/\/|(?:^|[\s"'\x60(=:\[>])(?:[a-z]:[\\/]|\\\\[^\\\s]+\\|\/(?:home|Users|root|private|Volumes|mnt|media|tmp|var|etc|opt|usr|srv|run|data)\/)/i.test(
+      text,
+    ) ||
     /[\x00-\x08\x0b\x0c\x0e-\x1f\ufffd]|\{(?:file|env):|!`|https?:\/\/\S*(?:webhooks?\/|[?&][^=\s]+=)/i.test(text) ||
     /-----BEGIN [^\n]*PRIVATE KEY|(?:github_pat_|gh[pousr]_|\bsk-|xox[baprs]-|AKIA|ASIA|AIza)[\w-]{6,}|eyJ[\w-]+\.[\w-]+\.[\w-]+/i.test(
       text,
@@ -146,7 +151,9 @@ function project(input: Record<string, unknown>, cli: boolean, strict: boolean) 
   const command = fields({ template: text, description: text, agent: id, model, subagent: bool })
   const strings: Filter = (v) => {
     if (!Array.isArray(v)) return
-    const result = v.map(text).filter((item): item is string => typeof item === "string")
+    const result = v
+      .map(text)
+      .filter((item): item is string => typeof item === "string" && !win32.isAbsolute(item.trim()))
     if (strict && result.length !== v.length) invalid()
     return result.length ? result : undefined
   }

@@ -15,14 +15,15 @@ view.section = function (i18n, v, input) {
                 title: i18n.T("releaseNotes.title"),
                 description: i18n.T("releaseNotes.description"),
             },
-            ui.switch({
-                key: "release-notes-switch",
-                label: i18n.T("releaseNotes.title"),
-                checked: input.releaseNotes,
-                onChange: (event) => {
-                    input.toggle(event.checked === true);
-                },
-            })
+            ui.row({ gap: 8, align: "center", wrap: true }, [
+                ui.button({ key: "show-notes", text: "What's new", size: "small", onPress: input.showNotes }),
+                ui.switch({
+                    key: "release-notes-switch",
+                    label: i18n.T("releaseNotes.title"),
+                    checked: input.releaseNotes,
+                    onChange: (event) => input.toggle(event.checked === true),
+                }),
+            ])
         ),
     ];
     if (input.showAutoCheck) {
@@ -64,6 +65,14 @@ view.section = function (i18n, v, input) {
                 })
             )
         );
+    }
+    if (input.manual) {
+        rows.push(ui.settingsRow({
+            id: "settings-check-updates",
+            title: "Update Cethiah",
+            description: "This installation uses local builds. Follow the guide to update from the private repository.",
+        }, ui.button({ key: "install-guide", text: "Install guide", onPress: input.showGuide })));
+        return ui.settingsList({ key: "settings-updates", title: i18n.T("section.title") }, rows);
     }
     // While a check or download runs: the button's loader beside the version and bytes copy.
     const button = ui.button({
