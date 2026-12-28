@@ -196,7 +196,14 @@ fn capture(
                     }
                     partial = None;
                 }
-                Ok(Err(_)) | Err(TryRecvError::Disconnected) => partial = None,
+                Ok(Err(_)) | Err(TryRecvError::Disconnected) => {
+                    // A finished silent or timed-out region must not block subsequent speech.
+                    // The final pass still has the full recording.
+                    if job.commit {
+                        segment_start = job.end;
+                    }
+                    partial = None;
+                }
                 Err(TryRecvError::Empty) => {}
             }
         }
@@ -206,7 +213,7 @@ fn capture(
             if pcm.len() >= BYTES_PER_SECOND as usize {
                 let regions = speech_regions(pcm, 2);
                 if let Some(region) = regions.first() {
-                    let commit = region.end + BYTES_PER_SECOND as usize / 2 <= pcm.len()
+                    let commit = region.end + BYTES_PER_SECOND as usize <= pcm.len()
                         || pcm.len() == PARTIAL_WINDOW_BYTES;
                     let mut snapshot = vec![0; HEADER];
                     snapshot.extend_from_slice(&pcm[region.clone()]);
@@ -517,49 +524,56 @@ fn transcribe(config: &Config, cmds: &Receiver<Cmd>, wav: Vec<u8>) -> Result<Str
 
 fn append_transcript(stable: &mut String, words: &str) {
     let words = without_overlap(stable, words);
-    if words.is_empty() {
-        return;
-    }
-    if !stable.is_empty() && !stable.ends_with(char::is_whitespace) {
+    if !words.is_empty() {
+        stable.push_str(words);
         stable.push(' ');
     }
-    stable.push_str(words);
-    stable.push(' ');
+}
+
+fn same_word(left: &str, right: &str) -> bool {
+    let punctuation = |ch: char| !ch.is_alphanumeric();
+    let left = left.trim_matches(punctuation);
+    !left.is_empty() && left.eq_ignore_ascii_case(right.trim_matches(punctuation))
 }
 
 fn without_overlap<'a>(stable: &str, words: &'a str) -> &'a str {
-    let previous: Vec<_> = stable.split_whitespace().collect();
-    let next: Vec<_> = words.split_whitespace().collect();
-    let limit = previous.len().min(next.len()).min(8);
-    let overlap = (2..=limit)
-        .rev()
-        .find(|count| {
-            previous[previous.len() - count..]
-                .iter()
-                .zip(&next[..*count])
-                .all(|(left, right)| {
-                    let left = left.trim_matches(|ch: char| !ch.is_alphanumeric());
-                    let right = right.trim_matches(|ch: char| !ch.is_alphanumeric());
-                    !left.is_empty() && left.eq_ignore_ascii_case(right)
-                })
-        })
-        .unwrap_or(0);
-    if overlap == next.len() {
-        return "";
-    }
-    let mut offset = 0;
-    for token in next.into_iter().take(overlap) {
-        let start = words[offset..].find(token).unwrap() + offset;
-        offset = start + token.len();
-        while words
-            .as_bytes()
-            .get(offset)
-            .is_some_and(u8::is_ascii_whitespace)
-        {
-            offset += 1;
+    // Only compare the seam, even for long takes. Preserve isolated words
+    // unless the same word already appeared twice at the end of the draft.
+    let tail: Vec<_> = stable.split_whitespace().rev().take(16).collect();
+    let head: Vec<_> = words.split_whitespace().take(16).collect();
+    let count = (1..=tail.len().min(head.len())).rev().find(|&n| {
+        (n > 1 || (tail.len() > 1 && same_word(tail[0], tail[1])))
+            && tail[..n].iter().rev().zip(&head).all(|(a, b)| same_word(a, b))
+    }).unwrap_or(0);
+    // clean_transcript normalizes whitespace to one space.
+    words.splitn(count + 1, ' ').nth(count).unwrap_or("")
+}
+
+// Whisper may emit a loop inside a single decode, before any chunk merge.
+// Preserve ordinary emphasis and the words following a run.
+fn suppress_loops(spoken: &str) -> String {
+    let words: Vec<_> = spoken.split_whitespace().collect();
+    let mut kept = Vec::new();
+    let mut i = 0;
+    while i < words.len() {
+        let mut advance = 1;
+        for width in 1..=12.min((words.len() - i) / 3) {
+            let phrase = &words[i..i + width];
+            let repeats = words[i + width..].chunks_exact(width)
+                .take_while(|chunk| phrase.iter().zip(*chunk).all(|(a, b)| same_word(a, b)))
+                .count() + 1;
+            if repeats >= 3 {
+                advance = width * repeats;
+                kept.extend_from_slice(&words[i + advance - width..i + advance]);
+                break;
+            }
         }
+        if advance == 1 {
+            kept.push(words[i]);
+        }
+        i += advance;
     }
-    &words[offset..]
+    kept.join(" ")
 }
 
 fn transcribe_audio(
@@ -694,7 +708,7 @@ fn clean_transcript(text: &str) -> String {
         }
         i += 1;
     }
-    spoken.split_whitespace().collect::<Vec<_>>().join(" ")
+    suppress_loops(&spoken)
 }
 
 struct Process {

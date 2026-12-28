@@ -170,11 +170,15 @@ regions in the complete recording and transcribes them in bounded groups to
 reduce repetition across silence. Preview workers are canceled when capture
 ends. Offline dictation remains a draft for review.
 
-The Linux installer uses the small English Whisper model for previews and the
-larger quantized English small model for final recognition. This trades extra
-disk space and final-pass latency for improved recognition. The preview model
-can be overridden with `CETHIAH_WHISPER_PREVIEW_MODEL`; without it, the final
-model is used for both passes. Set `CETHIAH_WHISPER_MODEL` to an absolute path
+A local decoder can produce repeated text within one result. The speech worker
+collapses consecutive runs of three or more matching words or phrases up to
+twelve words long, ignoring case and surrounding punctuation. This can shorten
+intentional repetitions. A failed preview after a pause advances the preview
+cursor so later speech can appear. The final pass retains the original audio.
+
+The Linux installer uses Whisper tiny.en for previews and quantized small.en
+for final recognition. This trades extra
+disk space and final-pass latency for improved recognition. The launcher sets `CETHIAH_WHISPER_PREVIEW_MODEL` to the bundled tiny model. Without that variable the worker uses the final model for both passes. Set `CETHIAH_WHISPER_MODEL` to an absolute path
 to use another compatible model for final recognition. Recognition can still mishear fast speech,
 unusual words, and tongue twisters.
 
