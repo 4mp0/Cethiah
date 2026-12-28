@@ -1,6 +1,6 @@
 # Coding with Cethiah
 
-Open **New session** and choose a project folder. **Plan feature** and **Debug** put editable starting points in the composer. Add the behavior you want or the failure you saw, then review and send.
+Open **New session** and choose a project folder. Use the composer’s **+** menu or type a slash command to access tools. Add the behavior you want or the failure you saw, then review and send.
 
 ## Work in an active session
 
@@ -8,7 +8,7 @@ Use the code icon in the composer, **+ → Coding tools**, or `/coding`. The pan
 
 ## Choose a model
 
-Open **Model guide** or type `/model`. Hover over a row to see a suggested task, the provider, available context and listed input and tool support. The **Image** badge identifies models that accept pictures. For edits across a repository, look for tool support as well.
+Open **Coding tools → Model guide** or type `/model`. Hover over a row to see a suggested task, the provider, available context and listed input and tool support. The **Image** badge identifies models that accept pictures. For edits across a repository, look for tool support as well.
 
 | Task | Starting point | What to ask for |
 | --- | --- | --- |

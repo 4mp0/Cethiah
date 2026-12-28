@@ -1,5 +1,11 @@
 # Cethiah Companion v2 — Character and Implementation Plan
 
+## Current art direction
+
+- [x] Retain the Kaguya-inspired swept bun, burgundy ribbon, collar and ruby eyes. Use fully blonde hair and a morena complexion.
+- [x] Pack 16 aligned portraits for blinks, waving, listening, speaking, focus and emotional reactions. Earlier black-hair notes below describe previous builds.
+- [ ] Review live playback on the installed desktop and check reduced motion.
+
 ## Current Linux behavior
 
 - [x] Keep one floating window while a reply appears or expires. Expand toward the left at the bottom right of the selected monitor.
@@ -95,7 +101,7 @@ Cethiah's visual identity must follow this brief in every asset, expression, ani
 
 - **Primary reference:** Kaguya Shinomiya from *Kaguya-sama: Love Is War*.
 - **Character name:** Cethiah.
-- **Hair:** predominantly black with visible but restrained blonde sections/highlights. The overall read must remain black hair with blonde accents, not blonde hair with black accents.
+- **Hair:** fully golden blonde with the swept bun and red ribbon.
 - **Complexion:** morena/tan Filipina skin tone.
 - **Style:** elegant, polished anime character design inspired by the reference's visual language and silhouette. Cethiah must remain an original character, not a direct reproduction or a traced copy.
 - **Consistency:** preserve face shape, eye design/color, hair arrangement, accessories, outfit palette, proportions, and complexion across all frames and states. Do not silently substitute the earlier purple comet mascot or a generic anime girl.

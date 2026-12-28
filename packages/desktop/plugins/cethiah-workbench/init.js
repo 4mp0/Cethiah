@@ -7,9 +7,7 @@ module.exports = plugin.defineWindow((ctx) => {
     const System = ctx.GetService("System");
     const Composer = ctx.GetService("Composer");
     const Commands = ctx.GetService("Commands");
-    const Layout = ctx.GetService("Layout");
     const Dialog = ctx.GetService("Dialog");
-    const Models = ctx.GetService("Models");
     const Server = ctx.GetService("Server");
     const Workspace = ctx.GetService("Workspace");
     const Sessions = ctx.GetService("Sessions");
@@ -262,35 +260,5 @@ module.exports = plugin.defineWindow((ctx) => {
     ctx.AddMenuItem({ id: "hardware", menu: "composer.add", title: "Hardware", icon: "terminal", run: open });
     if (App.Platform === "linux") ctx.AddMenuItem({
         id: "capture", menu: "composer.add", title: "Capture screen region", icon: "monitor", run: () => Commands.Run("screen.capture"),
-    });
-
-    ctx.AddSlot({
-        id: "quick-start", at: "new-session.composer.after",
-        render() {
-            const compact = Layout.Narrow();
-            const current = Composer.Model();
-            const info = current && Models.Get(current.providerId, current.modelId);
-            const model = current ? current.name : "Choose a model";
-            const limit = info && info.contextLimit ? "  ·  " + Math.round(info.contextLimit / 1000) + "k context" : "";
-            const tools = [
-                ["plan", "branch", "Plan feature", () => insert("Inspect this project, identify the relevant files and propose a small implementation plan for ")],
-                ["debug", "code", "Debug", () => insert("Trace the failure to its root cause. Explain it, make the smallest safe fix and verify it. Here is what happened:\n")],
-                ["tools", "sliders", "Coding tools", () => Commands.Run("cethiah-coding.tools")],
-                ["photo", "photo", "Attach image", () => Commands.Run("file.attach")],
-            ];
-            if (App.Platform === "linux") tools.push(["capture", "monitor", "Capture region", () => Commands.Run("screen.capture")]);
-            tools.push(["hardware", "terminal", "Hardware", open]);
-            return ui.col({ key: "launch", w: "full", gap: 10, pad: 12, radius: 12, border: "border-weak", fill: "surface-1" }, [
-                ui.row({ w: "full", align: "center", gap: 8 }, [
-                    ui.icon("models", { size: 16, color: "text-interactive" }),
-                    ui.text(model + limit, { size: 13, weight: "medium", grow: 1, shrink: true, minW: 0, wrap: true }),
-                    ui.button({ key: "models", text: compact ? "Models" : "Model guide", size: "small", variant: "ghost", onPress: () => Commands.Run("model") }),
-                ]),
-                ui.divider({ color: "border-weak" }),
-                bar(tools.map(([key, icon, text, onPress]) => ui.button({
-                    key, icon, text, onPress, variant: "neutral", size: compact ? "small" : "normal",
-                }))),
-            ]);
-        },
     });
 });

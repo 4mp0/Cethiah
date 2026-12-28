@@ -1,6 +1,7 @@
 # Build a portable Cethiah desktop folder on native Windows.
 param(
     [string] $Output = '',
+    [ValidateRange(1, 4)][int] $Jobs = 1,
     [switch] $CliOnly
 )
 
@@ -31,12 +32,12 @@ try {
         Write-Host 'Building CLI'
         Push-Location 'packages/cli'
         try {
-            & bun run build --single --skip-web-ui --skip-install --skip-ripgrep
+            & bun run build --single --skip-web-ui --skip-install
             if ($LASTEXITCODE -ne 0) { throw 'CLI build failed.' }
         } finally { Pop-Location }
 
         if (-not $CliOnly) {
-            Write-Host 'Building desktop with one Cargo job'
+            Write-Host "Building desktop with $Jobs Cargo job(s)"
             $env:OPENCODE_RUNE_BUILD_CHANNEL = 'local'
             $env:OPENCODE_RUNE_BUNDLE_ID = 'ai.cethiah.desktop'
             $env:OPENCODE_RUNE_WINDOW_TITLE = 'Cethiah'
@@ -44,7 +45,7 @@ try {
             $env:CARGO_INCREMENTAL = '0'
             Push-Location 'packages/desktop'
             try {
-                & cargo build --locked -j 1 --profile dev-fast --no-default-features --features embed-plugins,knobs -p opencode-desktop --config 'profile.dev-fast.package.rune-runtime.opt-level=0'
+                & cargo build --locked -j $Jobs --profile dev-fast --no-default-features --features embed-plugins,knobs -p opencode-desktop --config 'profile.dev-fast.package.rune-runtime.opt-level=0'
                 if ($LASTEXITCODE -ne 0) { throw 'Desktop build failed.' }
             } finally { Pop-Location }
         }

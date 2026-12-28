@@ -27,8 +27,8 @@ if (manifest.schemaVersion !== 1) fail("schemaVersion must be 1");
 if (manifest.character?.id !== "cethiah") fail("character.id must be cethiah");
 if (!/Kaguya Shinomiya/.test(visual?.primaryReference ?? "")) fail("primaryReference must retain Kaguya Shinomiya");
 if (!/morena|tan/i.test(visual?.complexion ?? "")) fail("complexion must retain the morena/tan Filipina brief");
-if (visual?.hair?.base !== "black" || visual?.hair?.accent !== "blonde") {
-  fail("hair must be predominantly black with blonde accents");
+if (visual?.hair?.base !== "blonde" || visual?.hair?.accent !== "golden") {
+  fail("hair must be blonde with golden accents");
 }
 if (manifest.renderer?.mode !== "hybrid") fail("renderer.mode must remain hybrid");
 if (manifest.character?.assetPolicy?.fallback !== "omit-character") {

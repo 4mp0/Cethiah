@@ -382,73 +382,65 @@ fn speech_regions(pcm: &[u8], channels: usize) -> Vec<Range<usize>> {
     ranges
 }
 
-// High-pass rumble removal plus a soft downward expander. The noise floor comes from the
-// quieter frames of this take, so nothing is trained or persisted. It only reduces
-// stationary background sound between words; it does not claim to isolate overlapping voices.
+// Split the high-passed signal into four complementary bands. Estimate
+// stationary noise per band so a fan can be attenuated even during speech.
+// Both preview snapshots and the final recording pass through encode().
 fn suppress_noise(pcm: &mut [u8]) {
-    let mut samples = pcm
-        .chunks_exact(2)
-        .map(|pair| f32::from(i16::from_le_bytes([pair[0], pair[1]])) / 32768.0)
-        .collect::<Vec<_>>();
-    if samples.is_empty() {
+    if pcm.is_empty() || std::env::var("CETHIAH_NOISE_SUPPRESSION").as_deref() == Ok("0") {
         return;
     }
-    // 100 Hz one-pole high-pass removes DC, desk thumps and mains rumble.
-    let dt = 1.0 / SAMPLE_RATE as f32;
-    let rc = 1.0 / (2.0 * std::f32::consts::PI * 100.0);
-    let alpha = rc / (rc + dt);
-    let mut previous_input = samples[0];
-    let mut previous_output = 0.0;
-    for sample in &mut samples {
-        let input = *sample;
-        previous_output = alpha * (previous_output + input - previous_input);
-        previous_input = input;
-        *sample = previous_output;
-    }
-    // Frame energy estimates a conservative background level (15th percentile).
-    let frame = (SAMPLE_RATE / 100) as usize; // 10 ms
-    let mut levels = samples
-        .chunks(frame)
-        .filter(|chunk| chunk.len() == frame)
-        .map(|chunk| (chunk.iter().map(|x| x * x).sum::<f32>() / frame as f32).sqrt())
-        .collect::<Vec<_>>();
-    if levels.is_empty() {
-        return;
-    }
-    levels.sort_by(f32::total_cmp);
-    let floor = levels[levels.len() / 7];
-    // Never gate above a quiet-speech floor, even for a clip with no real pauses.
-    let threshold = (floor * 2.2).max(0.0015).min(0.015);
-    // Per-sample gain smoothing: quick open, slow close, never below -26 dB.
-    let attack = 1.0 - (-1.0 / (SAMPLE_RATE as f32 * 0.004)).exp();
-    let release = 1.0 - (-1.0 / (SAMPLE_RATE as f32 * 0.12)).exp();
-    let hold_frames = 12;
-    let mut gain = 1.0f32;
-    let mut quiet_frames = 0usize;
-    for chunk in samples.chunks_mut(frame) {
-        let rms = (chunk.iter().map(|x| x * x).sum::<f32>() / chunk.len() as f32).sqrt();
-        let target = if rms >= threshold {
-            quiet_frames = 0;
-            1.0
-        } else {
-            quiet_frames += 1;
-            if quiet_frames > hold_frames {
-                (rms / threshold).clamp(0.05, 1.0)
-            } else {
-                1.0
-            }
-        };
-        for sample in chunk.iter_mut() {
-            let step = if target > gain { attack } else { release };
-            gain += (target - gain) * step;
-            let value = (*sample * gain).clamp(-1.0, 1.0);
-            *sample = value;
+    const FRAME: usize = SAMPLE_RATE as usize / 100;
+    let poles = [90.0, 350.0, 1500.0, 4200.0].map(|hz| {
+        1.0 - (-std::f32::consts::TAU * hz / SAMPLE_RATE as f32).exp()
+    });
+    let mut low = [0.0; 4];
+    let mut split = |sample: f32| {
+        low[0] += poles[0] * (sample - low[0]);
+        let high = sample - low[0];
+        for i in 1..4 {
+            low[i] += poles[i] * (high - low[i]);
         }
-    }
-    for (sample, pair) in samples.iter().zip(pcm.chunks_exact_mut(2)) {
-        pair.copy_from_slice(
-            &((sample * 32768.0).round().clamp(-32768.0, 32767.0) as i16).to_le_bytes(),
-        );
+        [low[1], low[2] - low[1], low[3] - low[2], high - low[3]]
+    };
+    // A bounded frame buffer avoids allocating another full recording.
+    let mut bands = [[0.0; 4]; FRAME];
+    let mut gain = [1.0f32; 4];
+    let mut floor = [0.0f32; 4];
+    let mut hold = [0u8; 4];
+    for (index, chunk) in pcm.chunks_mut(FRAME * 2).enumerate() {
+        let count = chunk.len() / 2;
+        let mut power = [0.0f32; 4];
+        for (out, pair) in bands.iter_mut().zip(chunk.chunks_exact(2)) {
+            *out = split(f32::from(i16::from_le_bytes([pair[0], pair[1]])) / 32768.0);
+            for i in 0..4 {
+                power[i] += out[i] * out[i];
+            }
+        }
+        let mut delta = [0.0; 4];
+        for i in 0..4 {
+            let rms = (power[i] / count as f32).sqrt();
+            // Track falling noise quickly. Limit upward adaptation so sustained
+            // vowels and immediate speech at record start are not learned as noise.
+            let level = rms.clamp(0.00035, 0.009);
+            if index == 0 {
+                floor[i] = level.min(0.002);
+            }
+            let rate = if level < floor[i] { 0.3 } else { 0.012 };
+            floor[i] += (level - floor[i]) * rate;
+            let ratio = rms / floor[i];
+            hold[i] = if ratio >= 2.5 { 7 } else { hold[i].saturating_sub(1) };
+            let target = if hold[i] > 0 { 1.0 } else { (0.12 + (ratio - 1.0) * 0.65).clamp(0.12, 1.0) };
+            let speed = if target > gain[i] { 1.0 } else { 0.16 };
+            delta[i] = (target - gain[i]) * speed / count as f32;
+        }
+        for (band, pair) in bands.iter().zip(chunk.chunks_exact_mut(2)) {
+            let mut sample = 0.0;
+            for i in 0..4 {
+                gain[i] += delta[i];
+                sample += band[i] * gain[i];
+            }
+            pair.copy_from_slice(&((sample * 32768.0).round() as i16).to_le_bytes());
+        }
     }
 }
 

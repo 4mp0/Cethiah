@@ -1,0 +1,40 @@
+name: Cethiah Windows setup
+on:
+  workflow_dispatch:
+  push:
+    branches: [dev]
+    paths:
+      - '.github/workflows/windows-setup.yml'
+      - 'script/build-cethiah.ps1'
+      - 'script/windows/**'
+permissions:
+  contents: read
+concurrency:
+  group: windows-setup-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  installer:
+    runs-on: windows-2025
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Prepare Windows build tools
+        shell: pwsh
+        run: |
+          git config --global core.longpaths true
+          npm install --global bun@1.4.4
+          if ($LASTEXITCODE) { throw 'Bun installation failed' }
+          if (!(Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
+            choco install innosetup -y --no-progress
+          }
+      - name: Build offline setup
+        shell: pwsh
+        run: ./script/windows/package.ps1
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Cethiah-Windows-x64-Setup
+          path: artifacts/setup/*
+          compression-level: 0
+          if-no-files-found: error

@@ -37,6 +37,12 @@ separate Linux CLI inside the distribution.
 Use `/whatsnew` for bundled highlights and [Issues](https://github.com/4mp0/cethiah/issues)
 for support. Remove credentials and private project details from reports.
 
+## Windows x64 setup
+
+Download **Cethiah-Windows-x64-Setup** from a successful [Windows setup workflow](https://github.com/4mp0/cethiah/actions/workflows/windows-setup.yml). Extract the archive, compare the executable’s SHA256 with the companion checksum, then run the setup executable. It installs the desktop, CLI and plugins for the current user. Choose whether to add a desktop shortcut and expose the CLI in new terminals. Uninstall through Windows Settings. The user profile is retained. The installer is unsigned.
+
+To package from source on Windows x64, install Inno Setup 6.3 or newer alongside the build prerequisites below. Run `pwsh -File script/windows/package.ps1`. The setup executable and checksum go into `artifacts/setup`.
+
 ## Development
 
 Use Bun 1.4.4 and Rust stable. Install the JavaScript workspace from the root:
@@ -75,13 +81,9 @@ Use `-CliOnly` for the CLI and `-Output <new-directory>` to choose the destinati
 The Cethiah companion lives in
 [`packages/desktop/plugins/cethiah-companion`](packages/desktop/plugins/cethiah-companion).
 Its idle window is compact, activity captions are removed, and the window grows
-only while showing a reply. The companion stays on one display and has no roaming timer. Hyprland pins it across workspaces. Runtime poses use Cethiah's original character
-artwork with predominantly black hair and blonde highlights. Thinking, working,
-responding, listening, greeting, concern, and celebration use derived 24-step
-motion sequences. The native renderer uses individual decoded frames and keeps
-the torso anchored. Resting retains the eyes-open idle portrait. Independently
-drawn facial animation remains outstanding. Research and next steps are in the
-[companion implementation plan](docs/companion/IMPLEMENTATION_PLAN.md).
+only while showing a reply. The companion stays on one display and has no roaming timer. Hyprland pins it across workspaces. The [16-pose sheet](docs/companion/cethiah-blonde.png) uses a blonde swept bun, red ribbon and warm brown complexion. The runtime reuses transparent frames for blinks, waves, listening and other reactions. See the [companion implementation plan](docs/companion/IMPLEMENTATION_PLAN.md).
+
+Linux offline dictation applies adaptive noise suppression to previews and final audio. Set `CETHIAH_NOISE_SUPPRESSION=0` before launching to bypass the filter.
 
 ## Settings backup
 
