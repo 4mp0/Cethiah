@@ -92,11 +92,36 @@ fn draft_heading() -> El {
         .label_static(opencode_i18n::t!("command.session.new"))
 }
 
-/// The new-session page, as Desktop's `new-session/view.tsx`: the wordmark about a quarter of
-/// the way down, the composer 32 below it with where the session will start under that, and the
-/// wordmark's Easter egg (`egg`) about them while it's out.
-/// `panel_sz`: the panel's `(width, height)` last frame, so Frame 1 positions the wordmark at
-/// exact `25.375%` without waiting a frame for `layout_with("draft")` (preventing any mid-fade jump).
+/// On small panels, give the composer and project shortcuts priority over the title.
+fn workbench_heading(s: &App, p: &Pal, width: f32, top: Option<f32>, compact: bool) -> El {
+    if egg_live(s) {
+        return crate::egg::view::wordmark(s, p, width, top, p.dark);
+    }
+    let size = if compact { 28.0 } else { 40.0 };
+    let mark = row().key("cethiah-mark").size(size, size).radius(size * 0.3).center()
+        .fill(p.accent.alpha(0.12))
+        .child(icon(&ic::TERMINAL, size * 0.6).color(p.accent));
+    // Keep the native game accessible through the terminal mark. Its board needs the original
+    // wordmark geometry only when launched, so avoid constructing the logo on every draft.
+    #[cfg(not(target_arch = "wasm32"))]
+    let mark = if *s.appearance_state.reduced_motion {
+        mark
+    } else {
+        let dark = p.dark;
+        mark.role("button").label_static(opencode_i18n::t!("rune.egg.play")).focus_inset(p)
+            .hover(p.accent.alpha(0.2))
+            .on_press(move |s: &mut App, tx: &mut Tx| {
+                let _ = crate::egg::view::wordmark(s, &pal(dark), width, top, dark);
+                crate::egg::run_play_command(s, tx);
+            })
+    };
+    let title = if compact { TextStyle::new(20.0, 600.0).lh(28.0) } else { TextStyle::new(30.0, 600.0).lh(40.0) };
+    row().key("workbench-heading").w_full().center_y().gap(if compact { 8.0 } else { 12.0 })
+        .child(mark)
+        .child(text("Cethiah").font(title).color(p.text).shrink().truncate())
+        .children((!compact).then(|| text(opencode_i18n::t!("command.session.new")).font(UI_MED).color(p.muted).ml(4.0)))
+}
+
 pub(crate) fn draft_page(s: &App, p: &Pal, panel_sz: (f32, f32)) -> El {
     let (width, panel_h) = panel_sz;
     // A server that refused our credentials or runs an incompatible version covers the draft
@@ -124,7 +149,8 @@ pub(crate) fn draft_page(s: &App, p: &Pal, panel_sz: (f32, f32)) -> El {
     // on Frame 1 so there is zero vertical jump.
     let fallback_h = (panel_h > 0.0).then(|| if *s.diag.debug { (panel_h - 28.0).max(0.0) } else { panel_h });
     let draft_h = rune::memo::layout_with("draft", |r| r[3]).or(fallback_h);
-    let above_h = draft_h.map(|h| (0.25375 * h - 48.0).max(0.0));
+    let compact = width < 540.0 || draft_h.is_some_and(|h| h < 560.0);
+    let above_h = draft_h.map(|h| (0.25375 * h - 48.0).max(0.0).min((h - 540.0).max(0.0)));
     // Isolate `draft-composer` from raw `panel_sz`: only the folder path visibility
     // (`width > 560.0`) depends on panel width, so wide-window sidebar toggles still update
     // `egg::view::wordmark` with exact `width` (preserving `#3720` splash alignment and egg
@@ -200,7 +226,7 @@ pub(crate) fn draft_page(s: &App, p: &Pal, panel_sz: (f32, f32)) -> El {
         .key("draft-content")
         .w_full()
         .max_w(880.0)
-        .child(crate::egg::view::wordmark(s, p, width, above_h.map(|a| 48.0 + a), p.dark))
+        .child(workbench_heading(s, p, width, above_h.map(|a| 48.0 + a), compact))
         .children((!draft_pills.is_empty()).then(|| {
             row().key("activity-lane").w_full().mt(16.0).mb(-24.0).gap(6.0).center_y().children(draft_pills)
         }))
@@ -228,7 +254,9 @@ pub(crate) fn draft_page(s: &App, p: &Pal, panel_sz: (f32, f32)) -> El {
     let root = root
         .child(header)
         .child(above)
-        .child(col().key("draft-column").w_full().px(24.0).center().child(content))
+        .child(col().key("draft-column").w_full().px(if compact { 12.0 } else { 24.0 })
+            .shrink().min_h(0.0).items_center().scroll(rune::ScrollSpec { stick_bottom: false })
+            .child(content.pb(48.0)))
         .child(el().key("below").grow(0.7))
         .children(super::home::tip::new_session(s, p));
     #[cfg(not(target_arch = "wasm32"))]

@@ -5,6 +5,10 @@
 - [x] Add task guidance, catalog capabilities and an Image badge to model selection.
 - [x] Bring planning, debugging, image attachment and opt-in Linux region capture to the new-session composer.
 - [x] Add a hardware workbench with project detection, device discovery, explicit local builds and editable prompts.
+- [x] Refresh the Cethiah draft layout and keep the composer accessible on short screens.
+- [x] Add active-session coding tools, a change summary, editable task prompts and a searchable model comparison.
+- [x] Extend region selection to X11 and support Flameshot when the preferred tools are absent.
+- [x] Connect local Arduino CLI, PlatformIO and ESP-IDF to the Linux launcher. Confirm tool versions and installed Arduino cores.
 - [ ] Confirm live layout, image delivery and toolchain behavior on a connected board. See the [workbench guide](docs/workbench.md).
 
 ## Desktop update, 2026-12-28

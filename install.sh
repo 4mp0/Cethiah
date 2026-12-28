@@ -33,6 +33,7 @@ install -m755 "$cli" "$stage/opencode-cli"
 printf '%s\n' "$release" > "$stage/opencode-cli.version"
 if [[ $mode == desktop ]]; then
   bash script/install-voice.sh "$stage/voice"
+  install -Dm755 script/cethiah-idf.sh "$stage/hardware/idf.py"
   cp -R packages/desktop/plugins "$stage/plugins"
   install -m755 "$gui" "$stage/cethiah-desktop"
   install -m644 script/cethiah.svg "$stage/cethiah.svg"
@@ -73,6 +74,12 @@ fi
 case "${0##*/}" in
   cethiah-desktop)
     desktop=$(readlink -f "$root/desktop")
+    # Desktop menus may omit pipx and user-installed CLIs from PATH.
+    export PATH="$PATH:$HOME/.local/bin"
+    sdk=${IDF_PATH:-"$HOME/esp/esp-idf"}
+    if [[ $sdk == /* && -r "$sdk/export.sh" && -x "$sdk/tools/idf.py" ]]; then
+      export PATH="$PATH:$desktop/hardware"
+    fi
     export CETHIAH_WHISPER_BIN="$desktop/voice/transcribe"
     export CETHIAH_WHISPER_MODEL="${CETHIAH_WHISPER_MODEL:-$desktop/voice/small.en.bin}"
     export CETHIAH_WHISPER_PREVIEW_MODEL="$desktop/voice/tiny.en.bin"

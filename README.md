@@ -8,6 +8,8 @@ branch.
 Start a new session to plan a feature, debug a failure or share a screenshot.
 The [coding workbench guide](docs/workbench.md) covers model selection, Linux
 region capture and firmware projects with Arduino, PlatformIO and ESP-IDF.
+Use `/coding` to review changes, `/compare` for model limits, `/capture` to
+share a Linux screen region and `/hardware` to build firmware.
 
 ## Development
 

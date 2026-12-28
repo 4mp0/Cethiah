@@ -507,6 +507,7 @@ fn capture_region(s: &mut App, _: &mut Tx) {
         let result = capture_png();
         app.update(move |s, tx| {
             if !s.has_composer() || crate::restore::draft_key(&s.route) != owner
+                || s.kernel.slots.get(&crate::add_menu::ADD_MENU).shell()
                 || directory != s.composer_directory()
                 || !crate::servers::runtime::same_peer_key(crate::servers::runtime::active(s), &server)
             {
@@ -534,25 +535,54 @@ fn capture_region(s: &mut App, _: &mut Tx) {
 
 #[cfg(target_os = "linux")]
 fn capture_png() -> Result<Option<Vec<u8>>, &'static str> {
-    use std::process::Command;
     use std::io::Read;
-    const HELP: &str = "Use grim and slurp on supported Wayland desktops, or paste a screenshot.";
-    let selection = Command::new("slurp").output().map_err(|_| HELP)?;
-    if !selection.status.success() {
-        return if selection.stderr.is_empty() { Ok(None) } else { Err(HELP) };
-    }
-    let region = std::str::from_utf8(&selection.stdout).map_err(|_| HELP)?.trim();
-    if region.is_empty() { return Ok(None); }
-    let mut process = Command::new("grim").args(["-g", region, "-"])
-        .stdout(std::process::Stdio::piped()).spawn().map_err(|_| HELP)?;
+    use std::os::unix::fs::PermissionsExt;
+    use std::process::{Command, Stdio};
+
+    // Xwayland also sets DISPLAY. X11 tools there cannot see native Wayland windows.
+    let wayland = std::env::var_os("WAYLAND_DISPLAY").is_some()
+        || std::env::var("XDG_SESSION_TYPE").is_ok_and(|kind| kind == "wayland");
+    let help = if wayland {
+        "Use grim and slurp on compatible Wayland desktops, try Flameshot, or paste a screenshot."
+    } else {
+        "Install maim, Flameshot or ImageMagick for X11, or paste a screenshot."
+    };
+    let path = std::env::var_os("PATH").unwrap_or_default();
+    let installed = |name: &str| std::env::split_paths(&path).any(|dir| {
+        dir.join(name).metadata().is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
+    });
+    let command = |name: &str, args: &[&str]| {
+        let mut capture = Command::new(name);
+        capture.args(args);
+        capture
+    };
+    let mut capture = if wayland && installed("grim") && installed("slurp") {
+        let selection = Command::new("slurp").output().map_err(|_| help)?;
+        if !selection.status.success() {
+            let cancelled = selection.stderr.is_empty() || String::from_utf8_lossy(&selection.stderr).contains("selection cancelled");
+            return if cancelled { Ok(None) } else { Err(help) };
+        }
+        let region = std::str::from_utf8(&selection.stdout).map_err(|_| help)?.trim();
+        if region.is_empty() { return Ok(None); }
+        command("grim", &["-g", region, "-"])
+    } else if !wayland && installed("maim") {
+        command("maim", &["-s", "-f", "png"])
+    } else if installed("flameshot") {
+        command("flameshot", &["gui", "--raw"])
+    } else if !wayland && installed("import") {
+        command("import", &["png:-"])
+    } else {
+        return Err(help);
+    };
+    let mut process = capture.stdin(Stdio::null()).stdout(Stdio::piped()).spawn().map_err(|_| help)?;
     let mut bytes = Vec::new();
-    let read = process.stdout.take().ok_or(HELP)?.take(20 * 1024 * 1024 + 1).read_to_end(&mut bytes);
-    let status = process.wait().map_err(|_| HELP)?;
-    if read.map_err(|_| HELP)? > 20 * 1024 * 1024 {
+    let read = process.stdout.take().ok_or(help)?.take(20 * 1024 * 1024 + 1).read_to_end(&mut bytes);
+    let status = process.wait().map_err(|_| help)?;
+    if read.map_err(|_| help)? > 20 * 1024 * 1024 {
         return Err("Choose a smaller region. The image limit is 20 MiB.");
     }
     if !status.success() || !session_view::composer::attachments::valid_image_bytes("image/png", &bytes) {
-        return Err(HELP);
+        return Err(help);
     }
     Ok(Some(bytes))
 }
