@@ -221,28 +221,29 @@ module.exports = plugin.defineWindow((ctx) => {
     // from the manifest when first selected, and each image handle is reused.
     const sequenceCache = Object.create(null);
     const frameCache = new Map();
-    function loadSequence(name) {
+    function loadSequence(name, still = false) {
         const spec = characterManifest.states && characterManifest.states[name];
         if (!spec) return null;
-        if (!sequenceCache[name]) {
+        const cacheKey = still ? name + ":still" : name;
+        if (!sequenceCache[cacheKey]) {
             // Native images are individual frames. Atlas offsets can place
             // texture bounds outside the window and produce clipped frames.
             const frames = Array.isArray(spec.frames)
-                ? spec.frames.map((frame) => {
+                ? (still ? spec.frames.slice(0, 1) : spec.frames).map((frame) => {
                     if (!frameCache.has(frame)) frameCache.set(frame, { image: Images.Load("character/" + frame) });
                     return frameCache.get(frame);
                 })
                 : [];
             if (frames.length === 0) return null;
-            sequenceCache[name] = {
+            sequenceCache[cacheKey] = {
                 frames,
                 fps: spec.fps,
                 loop: spec.loop !== false,
             };
         }
-        return sequenceCache[name];
+        return sequenceCache[cacheKey];
     }
-    const idleSequence = loadSequence("idle");
+    const idleSequence = loadSequence("idle", true);
     const idleAsset = idleSequence && idleSequence.frames[0] ? idleSequence.frames[0] : null;
     let activeCharacterFrame = idleAsset;
     let lastReadyCharacterFrame = null;
@@ -251,7 +252,6 @@ module.exports = plugin.defineWindow((ctx) => {
     let spritePlayer = null;
     let sequenceTask = null;
     let sequenceGeneration = 0;
-    loadSequence("blink");
     const balloon = Images.FromSvg(BALLOON);
 
     function renderCharacterFrame(frame, width, height) {
@@ -507,7 +507,8 @@ module.exports = plugin.defineWindow((ctx) => {
         cancelSequencePreparation();
         spritePlayer.stop();
         activePose = pose;
-        const sequence = loadSequence(pose) || loadSequence(POSE_FALLBACKS[pose]) || idleSequence;
+        const still = !Windows.IsOpen(WINDOW_ID) || motionReduced();
+        const sequence = loadSequence(pose, still) || loadSequence(POSE_FALLBACKS[pose], still) || loadSequence("idle", still);
         if (!sequence || sequence.frames.length === 0) {
             activeCharacterFrame = idleAsset;
             return;
@@ -518,7 +519,7 @@ module.exports = plugin.defineWindow((ctx) => {
             fps: sequence.fps * (settings.Get().animationIntensity || 1),
             loop,
         });
-        if (!Windows.IsOpen(WINDOW_ID) || motionReduced() || sequence.frames.length === 1) {
+        if (still || sequence.frames.length === 1) {
             play(sequence.frames.slice(0, 1), false);
             return;
         }
@@ -576,14 +577,18 @@ module.exports = plugin.defineWindow((ctx) => {
     function scheduleBlink(delaySeconds = getBlinkIntervalSeconds()) {
         cancelBlink();
         if (!Windows.IsOpen(WINDOW_ID) || motionReduced()) return;
+        // Decode while idle so the blink timer never races a cold image load.
+        loadSequence("blink");
         const generation = blinkGeneration;
         blinkTask = task.delay(delaySeconds, () => {
             if (generation !== blinkGeneration) return;
             blinkTask = null;
             if (!Windows.IsOpen(WINDOW_ID) || motionReduced()) return;
             const current = characterController.snapshot();
-            // Active work suspends blinking; every idle or resting pose can blink.
-            if (current.activity !== "idle" && current.activity !== "resting") return;
+            // Blink keys share the neutral silhouette. Avoid cutting away from
+            // gestures or an error reaction just to show the idle blink.
+            if (reactionMood || (current.activity !== "idle" && current.activity !== "resting")) return;
+            if (current.activity === "idle" && current.mood !== "neutral") return;
             isBlinking = true;
             syncCharacterPose();
             surface.Refresh();
@@ -721,7 +726,7 @@ module.exports = plugin.defineWindow((ctx) => {
     ctx.AddSetting({
         id: "animation-intensity",
         title: "Animation intensity",
-        description: "Adjust the speed of timed expressions and future sprite animations.",
+        description: "Adjust the playback speed of Cethiah's expressions and gestures.",
         render: (view) => ui.settingsRow(
             { id: "animation-intensity", title: "Animation intensity", description: "Adjust animation speed from subtle to lively." },
             ui.slider({

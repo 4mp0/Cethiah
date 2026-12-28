@@ -81,7 +81,7 @@ Use `-CliOnly` for the CLI and `-Output <new-directory>` to choose the destinati
 The Cethiah companion lives in
 [`packages/desktop/plugins/cethiah-companion`](packages/desktop/plugins/cethiah-companion).
 Its idle window is compact, activity captions are removed, and the window grows
-only while showing a reply. The companion stays on one display and has no roaming timer. Hyprland pins it across workspaces. The [16-pose sheet](docs/companion/cethiah-blonde.png) uses a blonde swept bun, red ribbon and warm brown complexion. The runtime reuses transparent frames for blinks, waves, listening and other reactions. See the [companion implementation plan](docs/companion/IMPLEMENTATION_PLAN.md).
+only while showing a reply. The companion stays on one display and has no roaming timer. Hyprland pins it across workspaces. The [16-pose sheet](docs/companion/cethiah-blonde.png) uses a blonde swept bun, red ribbon and warm brown complexion. The renderer uses 15 sequences of 60 distinct frames each, derived from the 16 key drawings. See the [companion implementation plan](docs/companion/IMPLEMENTATION_PLAN.md).
 
 Linux offline dictation applies adaptive noise suppression to previews and final audio. Set `CETHIAH_NOISE_SUPPRESSION=0` before launching to bypass the filter.
 

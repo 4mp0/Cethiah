@@ -1,5 +1,13 @@
 # Progress
 
+## Companion and installation
+
+- [x] Remove the new-session shortcut panel. Keep the composer menu and slash commands.
+- [x] Render 900 distinct motion frames from the blonde companion key art. Preserve the original swept silhouette and ribbon.
+- [x] Add adaptive four-band noise suppression for Linux offline preview and final transcription.
+- [x] Add per-user Windows x64 setup packaging, optional shortcuts and CLI PATH integration.
+- [ ] Verify Windows installation, upgrading and removal on a Windows PC.
+
 ## Desktop help and portable settings
 
 - [x] Point native menus and feedback actions to the private Cethiah project.

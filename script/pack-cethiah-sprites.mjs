@@ -1,7 +1,10 @@
 // Extract whole portraits from the approved art. Anchor at the collar and waist,
 // not the moving hands or the outer hair silhouette. Requires ImageMagick 7.
+import { createHash } from "node:crypto"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 import { execFileSync } from "node:child_process"
-import { readFileSync, writeFileSync, mkdirSync } from "node:fs"
+import { readFileSync, writeFileSync, mkdirSync, mkdtempSync, unlinkSync, rmdirSync } from "node:fs"
 import { fileURLToPath } from "node:url"
 
 const dir = fileURLToPath(new URL("../packages/desktop/plugins/cethiah-companion/character/", import.meta.url))
@@ -18,29 +21,31 @@ const keys = anchors.map((x, index) => {
 })
 execFileSync("magick", ["montage", ...keys.map(file => dir + file), "-background", "none", "-geometry", "+0+0", "-tile", "4x4", "-quality", "95", dir + "sprites/expressions.webp"])
 
-// Repeated references hold a drawing without decoding additional textures.
-const hold = (key, ticks) => Array(ticks).fill(key)
-function clip(fps, loop, ...ticks) {
-    return { kind: "sprite", loop, fps, frames: ticks.flat().map(key => keys[key]) }
-}
+// Bake the mesh offline. No compiler, atlas transforms or motion synthesis at runtime.
+const compiler = process.env.CXX || "c++"
+const build = mkdtempSync(join(tmpdir(), "cethiah-motion-"))
+const binary = join(build, "render")
+execFileSync(compiler, ["-std=c++17", "-O2", fileURLToPath(new URL("./render-cethiah-motion.cpp", import.meta.url)), "-lwebp", "-o", binary])
+execFileSync(binary, [dir])
+unlinkSync(binary)
+rmdirSync(build)
 manifest.character.visualBrief.hair = { base: "blonde", accent: "golden", balance: "Fully blonde with a swept bun, side locks and burgundy ribbon" }
 manifest.character.visualBrief.complexion = "Warm brown morena Filipina"
 manifest.character.assetPolicy.assetProvenance = "Original Cethiah companion redesign based on the supplied expression strip. Source atlas in docs/companion."
-manifest.states = {
-    idle: { ...clip(1, true, 0), required: true },
-    blink: clip(24, false, 0, 1, 2, 2, 1, 0),
-    greeting: clip(8, false, 4, 4, 5, 5, 4, 4, 5, 5, 4, 7, 7, 7, 4),
-    happy: clip(6, false, 7, 7, 4, 4, 7),
-    annoyed: clip(8, false, hold(12, 6), 13, 13, 12),
-    curious: clip(5, false, 8, 8, 8, 9, 9, 9, 8),
-    sleepy: clip(6, false, 1, 1, 2, 2, 2, 2, 1),
-    thinking: clip(5, true, hold(8, 9), hold(9, 6), hold(8, 4)),
-    working: clip(10, true, hold(12, 27), 13, 13, hold(12, 7)),
-    concerned: clip(6, false, 14),
-    celebrating: clip(6, false, 15, 15, 15, 15, 7, 7, 7, 15),
-    affectionate: clip(6, false, 6, 6, 6, 6, 6, 0, 2, 2, 0),
-    shy: clip(7, false, 1, 1, 2, 2, 2, 2, 1, 0),
-    responding: clip(7, true, 3, 3, 0, 3, 3, 3, 0, 0, 3, 3, 0, 1, 2, 1, 0),
-    listening: clip(5, true, hold(10, 7), hold(11, 4), hold(10, 3)),
+const rates = {
+    idle: 15, blink: 60, greeting: 36, happy: 36, annoyed: 36, curious: 36, sleepy: 20,
+    thinking: 20, working: 24, concerned: 24, celebrating: 36, affectionate: 36, shy: 36,
+    responding: 30, listening: 24,
+}
+manifest.states = {}
+for (const [name, fps] of Object.entries(rates)) {
+    const frames = Array.from({ length: 60 }, (_, i) => "sprites/motion/" + name + "/" + String(i).padStart(2, "0") + ".webp")
+    const unique = new Set(frames.map(frame => createHash("sha256").update(readFileSync(dir + frame)).digest("hex")))
+    if (unique.size !== 60) throw new Error(name + " has only " + unique.size + " distinct frames")
+    manifest.states[name] = {
+        kind: "sprite",
+        loop: ["idle", "thinking", "working", "responding", "listening"].includes(name),
+        fps, frames, required: name === "idle",
+    }
 }
 writeFileSync(dir + "manifest.json", JSON.stringify(manifest, null, 2) + "\n")
