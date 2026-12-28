@@ -1,4 +1,4 @@
-// Cethiah: a transparent floating companion for the routed OpenCode session.
+// Cethiah: a transparent floating companion for the routed Cethiah session.
 
 const plugin = require("@opencode/plugin");
 const ui = require("@opencode/ui");
@@ -48,17 +48,13 @@ module.exports = plugin.defineWindow((ctx) => {
     const Server = ctx.GetService("Server");
     const Sessions = ctx.GetService("Sessions");
     const Store = ctx.GetService("Store");
-    const Layout = ctx.GetService("Layout");
     const settings = Store.Value("companion.settings", { autonomousBehavior: true, reducedMotion: false });
-    const notes = Store.Value("companion.notes", "");
-    const notesEditor = ctx.CreateEditor(typeof notes.Get() === "string" ? notes.Get() : "");
-    notesEditor.Changed.Connect((text) => notes.Set(text.slice(0, 100000)));
     function motionReduced() {
         return settings.Get().reducedMotion === true || App.ReducedMotion();
     }
 
     const storedSettings = settings.Get() || {};
-    settings.Set({ ...storedSettings, autonomousBehavior: storedSettings.autonomousBehavior !== false, roaming: storedSettings.roamingConfigured === true && storedSettings.roaming === true, roamingConfigured: true, reducedMotion: storedSettings.reducedMotion === true, blinkIntervalSeconds: Number.isFinite(storedSettings.blinkIntervalSeconds) ? Math.max(2.5, Math.min(8, storedSettings.blinkIntervalSeconds)) : DEFAULT_BLINK_INTERVAL_SECONDS, characterScale: Number.isFinite(storedSettings.characterScale) ? Math.max(0.75, Math.min(1.25, storedSettings.characterScale)) : 1, animationIntensity: Number.isFinite(storedSettings.animationIntensity) ? Math.max(0.5, Math.min(1.5, storedSettings.animationIntensity)) : 1 });
+    settings.Set({ ...storedSettings, autonomousBehavior: storedSettings.autonomousBehavior !== false, reducedMotion: storedSettings.reducedMotion === true, blinkIntervalSeconds: Number.isFinite(storedSettings.blinkIntervalSeconds) ? Math.max(2.5, Math.min(8, storedSettings.blinkIntervalSeconds)) : DEFAULT_BLINK_INTERVAL_SECONDS, characterScale: Number.isFinite(storedSettings.characterScale) ? Math.max(0.75, Math.min(1.25, storedSettings.characterScale)) : 1, animationIntensity: Number.isFinite(storedSettings.animationIntensity) ? Math.max(0.5, Math.min(1.5, storedSettings.animationIntensity)) : 1 });
     let idleTask = null;
     let reactionTask = null;
     let reactionGeneration = 0;
@@ -66,13 +62,14 @@ module.exports = plugin.defineWindow((ctx) => {
     let isBlinking = false;
     let blinkGeneration = 0;
     let idleGeneration = 0;
-    let roamTask = null;
-    let roamGeneration = 0;
     let resizeRetry = null;
     let resizeGeneration = 0;
     let scaleResizeTask = null;
     let currentBounds = { x: -1, y: -1, ...COMPACT_BOUNDS };
-    let resizeReopenBounds = null;
+    let monitorName = null;
+    let displayTask = null;
+    let displayLayout = "";
+    let hyprMonitor = null;
     let reactionMood = null;
     let terminalTask = null;
     let terminalGeneration = 0;
@@ -90,26 +87,68 @@ module.exports = plugin.defineWindow((ctx) => {
         const attempt = (index) => task.delay(delays[index], async () => {
             if (generation !== workspacePinGeneration || !Windows.IsOpen(WINDOW_ID)) return;
             // Wayland clients cannot pin themselves. On Hyprland, ask the
-            // compositor to pin this exact window, including after a resize
-            // recreates it. Other compositors simply lack hyprctl.
+            // compositor to pin this exact window, after it opens or resizes. Other compositors simply lack hyprctl.
             try {
                 const clients = await Process.RunAsync({ program: "hyprctl", args: ["clients", "-j"], timeout: 2 });
                 if (!clients.ok || generation !== workspacePinGeneration) return;
-                const windows = companionWindowsToPin(JSON.parse(clients.stdout));
-                const results = await Promise.all(windows.filter((window) => !window.pinned).map(async (window) => {
-                    // Hyprland's Lua configuration requires a dispatcher
-                    // expression. Classic configurations use the old form.
+                const list = JSON.parse(clients.stdout);
+                const windows = companionWindowsToPin(list);
+                if (windows.length > 1) return;
+                if (windows.length === 1) {
+                    const window = windows[0];
+                    const client = list.find(item => item.address === window.address);
                     const target = "address:" + window.address;
-                    const lua = await Process.RunAsync({
-                        program: "hyprctl",
-                        args: ["dispatch", 'hl.dsp.window.pin({ window = "' + target + '", action = "set" })'],
-                        timeout: 2,
-                    });
-                    if (lua.ok && lua.stdout.trim() === "ok") return lua;
-                    return Process.RunAsync({ program: "hyprctl", args: ["dispatch", "pin", target], timeout: 2 });
-                }));
-                if (generation !== workspacePinGeneration) return;
-                if (windows.length && results.every((result) => result.ok && result.stdout.trim() === "ok")) return;
+                    const dispatch = async (action, options, legacy, value) => {
+                        if (generation !== workspacePinGeneration) return false;
+                        const lua = await Process.RunAsync({
+                            program: "hyprctl",
+                            args: ["dispatch", 'hl.dsp.window.' + action + '({ window = "' + target + '", ' + options + ' })'],
+                            timeout: 2,
+                        });
+                        if (lua.ok && lua.stdout.trim() === "ok") return true;
+                        if (generation !== workspacePinGeneration) return false;
+                        const classic = await Process.RunAsync({
+                            program: "hyprctl", args: ["dispatch", legacy, value + target], timeout: 2,
+                        });
+                        return classic.ok && classic.stdout.trim() === "ok";
+                    };
+                    // A resizable Wayland surface can initially be tiled. Float before
+                    // resizing so the compositor never resizes adjacent tiled windows.
+                    if (client.floating === false) {
+                        await dispatch("float", 'action = "enable"', "setfloating", "");
+                    } else {
+                        const monitors = await Process.RunAsync({ program: "hyprctl", args: ["monitors", "-j"], timeout: 2 });
+                        if (generation !== workspacePinGeneration) return;
+                        const screens = monitors.ok ? JSON.parse(monitors.stdout) : [];
+                        const screen = screens.find(d => d.name === hyprMonitor)
+                            || screens.find(d => d.id === client.monitor) || screens[0];
+                        let bounds = currentBounds;
+                        if (screen && screen.scale > 0) {
+                            hyprMonitor = screen.name;
+                            const [left, top, right, bottom] = screen.reserved || [0, 0, 0, 0];
+                            const rotated = screen.transform % 2 === 1;
+                            const workWidth = Math.floor((rotated ? screen.height : screen.width) / screen.scale) - left - right;
+                            const workHeight = Math.floor((rotated ? screen.width : screen.height) / screen.scale) - top - bottom;
+                            bounds = fitWindowBounds({ ...bounds, x: -1, y: -1 }, bounds.width, bounds.height, [{
+                                workX: screen.x + left, workY: screen.y + top, workWidth, workHeight,
+                            }]);
+                        }
+                        let placed = true;
+                        for (const [action, actual, x, y] of [
+                            ["resize", client.size, bounds.width, bounds.height],
+                            ["move", client.at, bounds.x, bounds.y],
+                        ]) {
+                            if (actual && actual[0] === x && actual[1] === y) continue;
+                            if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+                            const coords = Math.round(x) + " " + Math.round(y);
+                            const ok = await dispatch(action, "x = " + Math.round(x) + ", y = " + Math.round(y) +
+                                ", relative = false", action + "windowpixel", "exact " + coords + ",");
+                            placed = placed && ok;
+                        }
+                        const pinned = window.pinned || await dispatch("pin", 'action = "enable"', "pin", "");
+                        if (placed && pinned) return;
+                    }
+                }
             } catch {
                 // A compositor may not expose hyprctl or return client JSON.
             }
@@ -156,12 +195,6 @@ module.exports = plugin.defineWindow((ctx) => {
         idleGeneration += 1;
         if (idleTask) task.cancel(idleTask);
         idleTask = null;
-    }
-
-    function cancelRoaming() {
-        roamGeneration += 1;
-        if (roamTask) task.cancel(roamTask);
-        roamTask = null;
     }
 
     function cancelResizeRetries() {
@@ -275,28 +308,35 @@ module.exports = plugin.defineWindow((ctx) => {
         };
     }
 
-    function destination(width, height, random = false) {
-        return fitWindowBounds(currentBounds, width, height, Windows.Displays(), random);
+    function destination(width, height) {
+        const displays = Windows.Displays().filter(d => d.workWidth > 0 && d.workHeight > 0);
+        displayLayout = JSON.stringify(displays);
+        const screen = displays.find(d => monitorName && d.name === monitorName)
+            || displays.find(d => d.primary) || displays[0];
+        if (screen) monitorName = screen.name;
+        return fitWindowBounds(currentBounds, width, height, screen ? [screen] : []);
     }
 
-    function syncWindowBounds(random = false, force = false) {
+    function watchDisplay() {
+        displayTask = task.delay(10, () => {
+            if (!Windows.IsOpen(WINDOW_ID)) return;
+            syncWindowBounds(true);
+            watchDisplay();
+        });
+    }
+
+    function syncWindowBounds(checkDisplay = false) {
         if (!Windows.IsOpen(WINDOW_ID)) return;
         const size = windowSize();
-        const sizeChanged = size.width !== currentBounds.width || size.height !== currentBounds.height;
-        if (!random && !force && !sizeChanged) return;
-        const nextBounds = destination(size.width, size.height, random);
-        currentBounds = nextBounds;
-        // Linux compositors can ignore resize requests even when the window
-        // stays at the same position. Reopen at the desired content size.
-        if (App.Platform === "linux" && sizeChanged) {
-            cancelResizeRetries();
-            resizeReopenBounds = nextBounds;
-            Windows.Close(WINDOW_ID);
-            return;
-        }
+        if (!checkDisplay && size.width === currentBounds.width && size.height === currentBounds.height) return;
+        const previousLayout = displayLayout;
+        const next = destination(size.width, size.height);
+        if (previousLayout === displayLayout && next.x === currentBounds.x && next.y === currentBounds.y &&
+            next.width === currentBounds.width && next.height === currentBounds.height) return;
+        currentBounds = next;
+        pinToWorkspaces();
         Windows.SetBounds(WINDOW_ID, currentBounds.x, currentBounds.y, currentBounds.width, currentBounds.height);
         cancelResizeRetries();
-        if (!sizeChanged && !force) return;
         const target = { ...currentBounds };
         const generation = resizeGeneration;
         const retry = (index) => {
@@ -310,25 +350,6 @@ module.exports = plugin.defineWindow((ctx) => {
         resizeRetry = task.delay(RESIZE_RETRY_DELAYS[0], () => retry(0));
     }
 
-    function scheduleRoaming() {
-        cancelRoaming();
-        if (!Windows.IsOpen(WINDOW_ID)) return;
-        const generation = roamGeneration;
-        roamTask = task.delay(55 + Math.random() * 35, () => {
-            if (generation !== roamGeneration || !Windows.IsOpen(WINDOW_ID)) return;
-            roamTask = null;
-            const activity = characterController.snapshot().activity;
-            if (!motionReduced() && settings.Get().roaming && (activity === "idle" || activity === "resting")) {
-                syncWindowBounds(true);
-            } else {
-                // Keep the companion on an available display after manual moves
-                // or monitor changes, even when roaming is disabled.
-                syncWindowBounds(false, true);
-            }
-            scheduleRoaming();
-        });
-    }
-
     function toggle() {
         if (Windows.IsOpen(WINDOW_ID)) {
             Windows.Close(WINDOW_ID);
@@ -338,6 +359,7 @@ module.exports = plugin.defineWindow((ctx) => {
         currentBounds = destination(size.width, size.height);
         Windows.Open(WINDOW_ID, currentBounds);
         pinToWorkspaces();
+        watchDisplay();
         if (pausedPose !== null && pausedPose === activePose && pausedPose === resolveCharacterPose()) {
             spritePlayer.resume();
         } else {
@@ -345,7 +367,6 @@ module.exports = plugin.defineWindow((ctx) => {
         }
         pausedPose = null;
         scheduleBlink(1.2);
-        scheduleRoaming();
         // Re-arm autonomous idle when the companion becomes visible again.
         scheduleAutonomousIdle();
     }
@@ -355,37 +376,18 @@ module.exports = plugin.defineWindow((ctx) => {
         title: "Cethiah Companion",
         width: COMPACT_BOUNDS.width,
         height: COMPACT_BOUNDS.height,
-        resizable: false,
+        resizable: App.Platform === "linux",
         alwaysOnTop: true,
         frameless: true,
         transparent: true,
         onClose: () => {
             cancelWorkspacePin();
-            if (resizeReopenBounds) {
-                const bounds = destination(windowSize().width, windowSize().height);
-                resizeReopenBounds = null;
-                currentBounds = bounds;
-                task.delay(0.12, () => {
-                    if (Windows.IsOpen(WINDOW_ID)) return;
-                    Windows.Open(WINDOW_ID, { ...bounds, title: "Cethiah Companion", alwaysOnTop: true });
-                    pinToWorkspaces();
-                    task.delay(0.18, () => {
-                        if (!Windows.IsOpen(WINDOW_ID)) return;
-                        syncWindowBounds(false, true);
-                        syncCharacterPose(true);
-                        scheduleBlink(1.2);
-                        scheduleRoaming();
-                        scheduleAutonomousIdle();
-                        surface.Refresh();
-                    });
-                });
-                return;
-            }
+            if (displayTask) task.cancel(displayTask);
+            displayTask = null;
             cancelResizeRetries();
             if (scaleResizeTask) task.cancel(scaleResizeTask);
             scaleResizeTask = null;
             cancelAutonomousIdle();
-            cancelRoaming();
             settleReaction();
             cancelBlink();
             blinkTask = null;
@@ -413,7 +415,7 @@ module.exports = plugin.defineWindow((ctx) => {
             const shownReply = visible(reply);
             if (shownReply !== renderedReplyVisible) {
                 renderedReplyVisible = shownReply;
-                syncWindowBounds(false, true);
+                syncWindowBounds();
             }
             if (character) {
                 const characterScale = settings.Get().characterScale || 1;
@@ -625,10 +627,7 @@ module.exports = plugin.defineWindow((ctx) => {
         blinkTask = null;
         isBlinking = false;
         syncCharacterPose();
-        if (event.type === "session.idle") {
-            scheduleAutonomousIdle();
-            scheduleRoaming();
-        }
+        if (event.type === "session.idle") scheduleAutonomousIdle();
         const current = characterController.snapshot();
         if (current.activity === "idle" || current.activity === "resting") scheduleBlink(getBlinkIntervalSeconds());
         if (changed) surface.Refresh();
@@ -636,6 +635,9 @@ module.exports = plugin.defineWindow((ctx) => {
 
     Sessions.RoutedChanged.Connect(() => {
         cancelTerminal();
+        expireAfterReading(null);
+        preview = { mode: "new", since: Date.now() };
+        syncWindowBounds();
         cancelAutonomousIdle();
         settleReaction();
         cancelBlink();
@@ -654,14 +656,12 @@ module.exports = plugin.defineWindow((ctx) => {
         if (motionReduced()) {
             cancelBlink();
             cancelAutonomousIdle();
-            cancelRoaming();
             isBlinking = false;
         }
         syncCharacterPose(true);
         if (!motionReduced()) {
             scheduleBlink(1.5);
             scheduleAutonomousIdle();
-            scheduleRoaming();
         }
         surface.Refresh();
     }
@@ -673,7 +673,7 @@ module.exports = plugin.defineWindow((ctx) => {
         title: "Reduce motion",
         description: "System and app reduced-motion preferences are always respected.",
         render: (view) => ui.settingsRow(
-            { id: "reduced-motion", title: "Reduce motion", description: "Stop animation and roaming. System and app preferences also apply." },
+            { id: "reduced-motion", title: "Reduce motion", description: "Stop character animation. System and app preferences also apply." },
             ui.switch({
                 key: "cethiah-reduced-motion",
                 label: "Reduce motion",
@@ -705,7 +705,7 @@ module.exports = plugin.defineWindow((ctx) => {
                     const characterScale = Math.round(Math.max(0.75, Math.min(1.25, event.numberValue)) * 20) / 20;
                     settings.Set({ ...settings.Get(), characterScale });
                     // Apply the final slider value once, avoiding repeated window
-                    // recreation while dragging on Linux compositors.
+                    // bounds updates while dragging on Linux compositors.
                     if (scaleResizeTask) task.cancel(scaleResizeTask);
                     scaleResizeTask = task.delay(0.3, () => {
                         scaleResizeTask = null;
@@ -769,26 +769,6 @@ module.exports = plugin.defineWindow((ctx) => {
     });
 
     ctx.AddSetting({
-        id: "roaming",
-        title: "Roaming",
-        description: "Allow Cethiah to move to another position while idle.",
-        render: (view) => ui.settingsRow(
-            { id: "roaming", title: "Roaming", description: "Move around the display while idle. Turn off to keep the companion in place." },
-            ui.switch({
-                key: "cethiah-roaming",
-                label: "Roaming",
-                checked: !!settings.Get().roaming,
-                onChange: view.Handler((event) => {
-                    const enabled = event.checked === true;
-                    settings.Set({ ...settings.Get(), roaming: enabled, roamingConfigured: true });
-                    scheduleRoaming();
-                    surface.Refresh();
-                }),
-            }),
-        ),
-    });
-
-    ctx.AddSetting({
         id: "autonomous-behavior",
         title: "Autonomous idle behavior",
         description: "Let Cethiah become sleepy after 90 seconds of session inactivity.",
@@ -843,51 +823,6 @@ module.exports = plugin.defineWindow((ctx) => {
         slash: { name: "companion" },
         run: () => {
             toggle();
-            return null;
-        },
-    });
-
-    ctx.AddSettingsPage({
-        id: "cethiah-notes",
-        icon: "outline-text",
-        title: "Cethiah Notes",
-        description: "Write and save notes on this device.",
-        entries: [{ id: "cethiah-notes", title: "Cethiah Notes", keywords: "companion notes save memo" }],
-        render: (view) => view.Memo("cethiah-notes", `${notes.Version()}|${notesEditor.Version()}`, () =>
-            ui.col({ key: "cethiah-notes-page", w: "full", gap: 12 }, [
-                ui.text("Notes are saved locally as you type.", { size: 13, color: "text-muted", wrap: true }),
-                ui.field({
-                    key: "cethiah-notes-editor",
-                    editor: notesEditor,
-                    label: "Notes",
-                    placeholder: "Write a note…",
-                    multiline: true,
-                    minH: 280,
-                    w: "full",
-                    keys: ["Mod+S"],
-                    onSubmit: view.Handler(() => notes.Set(notesEditor.Text().slice(0, 100000))),
-                }),
-                ui.row({ gap: 8 }, [
-                    ui.button({
-                        key: "cethiah-notes-save",
-                        text: "Save notes",
-                        variant: "primary",
-                        onPress: view.Handler(() => notes.Set(notesEditor.Text().slice(0, 100000))),
-                    }),
-                ]),
-            ])
-        ),
-    });
-
-    ctx.AddCommand({
-        id: "notes",
-        title: "Cethiah Notes",
-        description: "Open your saved Cethiah notes",
-        keywords: "companion notes memo",
-        group: "Cethiah",
-        section: "general",
-        run: () => {
-            Layout.OpenSettings("cethiah-notes");
             return null;
         },
     });

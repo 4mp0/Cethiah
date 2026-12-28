@@ -1,8 +1,16 @@
 # Cethiah Companion v2 — Character and Implementation Plan
 
+## Current Linux behavior
+
+- [x] Keep one floating window while a reply appears or expires. Expand toward the left at the bottom right of the selected monitor.
+- [x] Remove idle relocation and its preference. Preserve workspace pinning separately from monitor placement. Ignore stale delayed placement work after a close or newer resize.
+- [x] Remove the Notes page, editor and palette command. Existing local data is left in the profile.
+- [x] Review the new six-pose idle draft. Its wider highlights and narrower shoulders differ from the original. Keep the original portraits in production.
+- [ ] Review the installed window under Hyprland and other compositors. Manual acceptance belongs to the user.
+
 ## Workspace and visual stabilization
 
-- [x] Reapply Hyprland workspace pinning after opening or recreating the
+- [x] Reapply Hyprland workspace pinning after opening or resizing the
   companion. Select only windows with the Cethiah class and companion title.
 - [x] Fit the window to the selected character scale and debounce slider
   resizing. Keep the balloon aligned with the character.
@@ -14,9 +22,7 @@
   switching from workspace 1 to 2 and back. The main window remained unpinned.
 - [ ] Verify reply expansion and collapse, rapid switching, and scale changes
   in the native window on Linux and Windows.
-- [ ] Obtain and review independently drawn animation frames. The built-in
-  image generator was unavailable during this work and the CLI fallback requires
-  an API key. Existing motion and blink frames are derived from current art.
+- [ ] Obtain and review independently drawn animation frames. The first generated draft did not meet the identity requirements. Existing motion and blink frames are derived from current art.
 
 ## Research and recommendations
 
@@ -64,7 +70,7 @@ resource use, and compositor placement still need measurement.
    - [ ] Produce and approve consistent facial and gesture frames.
 4. **Performance and accessibility** — profile idle and active CPU/GPU use,
    memory, and redraw frequency on Linux and Windows. Keep reduced motion and
-   roaming independently controllable.
+   window placement independent of idle motion.
    - [ ] Verify hidden-window work stops and measure frame pacing on both OSes.
    - [ ] Verify reply placement, resizing, keyboard interaction, and reduced
      motion in the native window.
@@ -156,7 +162,7 @@ Provide controls for enable/disable, autonomous behavior, animation intensity/qu
 - [x] Implement a manifest-driven lazy image loader and reusable sprite player with looping, one-shot playback, interruption, pause/resume, and disposal.
 - [x] Integrate frame playback with mood/activity pose selection and suspend playback while the companion window is closed.
 - [x] Accept up to 60 animation frames per state and play at 60 fps; focused tests cover a full 60-frame loop and reject 61-frame states.
-- [ ] Add reviewed multi-frame character artwork for idle, breathing, and expression transitions. The image-generation tool is unavailable in this session, so this remains blocked on approved generated artwork; the current assets are static poses and must not be described as full frame animation.
+- [ ] Add reviewed multi-frame character artwork for idle, breathing, and expression transitions. The initial draft needs closer identity matching before integration.
 - [ ] Validate pose playback, timed blink, reduced-motion stop, and breathing cadence in the native Linux window. Source checks and CI cover state logic, but this live visual/performance run is still required.
 - **Exit:** current state changes and timers are bounded and interruptible; full multi-frame animation remains blocked on artwork.
 
@@ -165,7 +171,7 @@ Provide controls for enable/disable, autonomous behavior, animation intensity/qu
 - [x] Expose persistent autonomous-idle settings; remove the obsolete caption toggle because the companion has no activity text.
 - [x] Add a reduced-motion control that disables frame loops, blinking, and autonomous idle behavior.
 - [x] Add persistent character-scale control (0.75×–1.25×) using the documented native slider API; apply the selected dimensions to both the image node and its layout frame.
-- [x] Finish supported controls: animation intensity, show/hide, size, idle behavior, reduced motion, blink interval, and display-aware roaming. Speech and sound controls remain intentionally absent because no verified companion speech/audio path is available; preview is provided by the live companion window itself.
+- [x] Finish supported controls: animation intensity, show/hide, size, idle behavior, reduced motion, blink interval, and fixed monitor placement. Speech and sound controls remain intentionally absent because no verified companion speech/audio path is available; preview is provided by the live companion window itself.
 - **Exit:** behavior is interruptible, configurable, testable, and does not spam reactions.
 - Scale-setting implementation and image-node sizing correction are on `dev` at `ac2b88b` and `23db41c`; CI run [#51520617702](https://github.com/4mp0/cethiah/actions/runs/51520617702) passed all four jobs. Native slider interaction and visual sizing still require live desktop acceptance.
 
@@ -180,7 +186,7 @@ Provide controls for enable/disable, autonomous behavior, animation intensity/qu
 
 ### Phase 6 — Settings, optimization, and acceptance
 - [x] Keep supported companion settings bounded and stop motion work when hidden or reduced-motion is enabled; compact idle bounds are 132×142 and reply bounds are 300×164.
-- [ ] Record live Linux acceptance for reply expansion/shrink, click interaction, roaming/display bounds, session switching, and STT non-regression. The latest app was rebuilt and launched, but the complete acceptance matrix has not yet been exercised.
+- [ ] Record live Linux acceptance for reply expansion/shrink, click interaction, display bounds, session switching, and STT non-regression. The latest app was rebuilt and launched, but the complete acceptance matrix has not yet been exercised.
 - **Exit:** focused checks and native build pass; the remaining user-facing acceptance matrix is explicitly listed rather than inferred from CI.
 
 ## Repository and workflow rules
@@ -248,8 +254,7 @@ Commit `b4b18ab4773e06efaeeb705a1b9278c667b4f7c2` passed all four jobs in [Actio
 
 ## Saved notes
 
-- Added a Cethiah Notes settings page with a multiline editor, Save notes button, and `Cethiah Notes` command-palette entry.
-- Notes persist in the desktop plugin store (`companion.notes`) and are capped at 100,000 characters. They remain local to this Cethiah desktop profile.
+- The former Notes page and command have been retired. Previously stored notes remain local.
 
 ## Workspace pin and user configuration sync
 
@@ -265,7 +270,7 @@ Commit `b4b18ab4773e06efaeeb705a1b9278c667b4f7c2` passed all four jobs in [Actio
 - [ ] Verify reply expansion, collapse, and the maximum supported reply text on the live Wayland desktop.
 - [ ] Confirm transition behavior during rapid state changes and with reduced motion enabled.
 
-The screenshot clipping issue occurs when the expanded bubble keeps the compact window's old right-edge position. The display-fit helper calculates a new position; on Wayland, the window is recreated at the new dimensions so compositor placement rules can place the wider surface safely. This source change still needs live visual acceptance.
+The screenshot clipping issue occurs when the expanded bubble keeps the compact window's old right-edge position. The display-fit helper calculates the new bounds. Hyprland receives a targeted resize and move request for the same floating window. This source change still needs live visual acceptance.
 
 ## Playback stability and state review — 2026-12-25
 
