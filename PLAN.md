@@ -1,11 +1,20 @@
 # Cethiah assessment and implementation plan
 
-**Updated:** 2026-12-25
+**Updated:** 2026-12-28
 **Integration branch:** `dev`
 **Repository:** private `4mp0/cethiah`
 
 This file is the working roadmap for Cethiah. Keep it current as work lands;
 check off an item only after the change and its verification are complete.
+
+## Current desktop work
+
+- [x] Remove free roaming, the periodic position reset and the Notes page and command. Leave previously saved note data private and intact.
+- [x] Resize the same Linux window and keep the companion anchored to one monitor on Hyprland. Clear old reply timers on session changes.
+- [x] Suppress repeated recognition loops within previews and final results. Skip stalled preview regions while retaining the full audio for final decoding.
+- [x] Split Backup & Sync into Local file, GitHub and Recovery. Group preview files by outcome, show counts and offer replacement only on conflicts.
+- [x] Locate the manually installed Cethiah launcher and its local service inside WSL.
+- [ ] User acceptance covers live placement, dictation accuracy, transfer behavior and recovery. No acceptance results are implied by implementation checkmarks.
 
 ## Assessment
 
@@ -45,7 +54,7 @@ Cethiah repository.
   tests passed in CI. A missing `jsonc-parser` TUI dependency was fixed in
   `5137192`.
 - **Companion:** the direct integration branch adds compact and reply-sized windows,
-  display-aware roaming, a window bounds API, and a six-cell atlas. The latest
+  single-display placement, a window bounds API, and a six-cell atlas. The latest
   native Linux build is installed. The idle window is 132×142 with no activity
   text; a live Hyprland capture confirms the original black hair with blonde
   highlights is visible.
@@ -71,7 +80,7 @@ Cethiah repository.
 2. Let the character express clear states and emotions while preserving the
    original design. Keep transitions stable when session state changes.
 3. Keep the idle companion compact and transparent; expand only to fit a reply,
-   then shrink after it expires. Let it roam within display work areas and
+   then shrink after it expires. Keep the character on one display and
    respond to clicks.
 4. Make settings portable across devices with local backups and private GitHub
    sync. Exclude API keys, OAuth credentials, and MCP environment values by
@@ -93,7 +102,7 @@ Cethiah repository.
 - [x] Desktop architecture guardrails and Rust build checks passed on GitHub
   run #51683217928; the native binary was installed and launched.
 - [ ] Finish Linux acceptance for reply expansion/shrink, click interaction,
-  state changes, roaming/display bounds, and session transitions. The compact
+  state changes, monitor bounds, and session transitions. The compact
   132×142 idle window, original black hair with blonde highlights, and
   cross-workspace pinning were verified live; a visible reply is still needed
   to verify expansion/shrink.
@@ -121,10 +130,10 @@ Cethiah repository.
 - [ ] Add playback coverage for state transitions, cancellation, reduced motion,
   and reply visibility. Ensure a stale animation cannot overwrite a newer
   state.
-- [ ] Review roaming with multiple displays, work-area insets, very small
-  screens, and reduced-motion settings.
-- [ ] Rebuild and launch the packaged Cethiah app with its bundled CLI and
-  companion assets once the verified desktop PR lands.
+- [x] Remove random destinations. Account for display work areas and use Hyprland monitor scale, rotation and reserved edges for placement.
+- [ ] User review on multiple displays, including unplugging the selected display.
+- [x] Build and install the Linux desktop with updated plugins, Whisper models and the existing local CLI.
+- [ ] User launch and visual acceptance of the installed build.
 
 ### P1 — verify settings backup and sync
 
@@ -136,48 +145,37 @@ Cethiah repository.
   GitHub optimistic concurrency with a disposable private repo.
 - [ ] Confirm profile payloads contain no provider auth, OAuth files, MCP env
   values, or local absolute paths.
-- [ ] Review what plugin references and custom Markdown should sync; keep the
-  preview explicit when content could contain prose secrets.
+- [x] Review plugin references and custom Markdown. Transfer package references only. Flag Markdown for local review in the preview.
 
 ### P2 — separate product identity from compatibility names
 
-- [ ] Inventory `opencode` identifiers by category: executable/service names,
-  config paths, package and crate names, API wire contracts, docs, and product
-  branding.
-- [ ] Keep compatible data and protocol identifiers until replacement paths
+- [x] Inventory compatibility identifiers in [CETHIAH.md](CETHIAH.md).
+- [x] Keep compatible data and protocol identifiers until replacement paths
   and migrations are implemented and tested.
 - [ ] Move release, installation, and help copy to Cethiah-owned docs and
   artifacts.
 - [x] Retire the stale translated upstream README files; the new Cethiah root
   README no longer links to them.
-- [ ] Audit workflows for actions that publish, deploy, or write to a repo
-  other than `4mp0/cethiah`.
+- [x] Audit the five workflows. PR comments and labels use the current repository context. Release notes use `GITHUB_REPOSITORY`. Health and checks have no upstream write step.
 - [ ] Publish a Cethiah-owned CLI artifact and wire WSL setup to that artifact
   before re-enabling automatic installation.
 
 ### P2 — sustainable desktop builds
 
-- [ ] Keep a documented low-memory command with one Cargo job and low process
-  priority. Measure peak resident memory and elapsed time on the ThinkPad.
-- [ ] Reuse the desktop target directory for incremental builds; avoid parallel
-  desktop builds and clear target data only when disk pressure requires it.
-- [ ] Decide whether the project needs a dedicated local build script that
-  constrains jobs and reports which stage failed.
+- [x] Build at nice level 12 with one Cargo job. The desktop build took 232 seconds. Peak child RSS was 2,935,988 KiB (2.80 GiB), which measures the largest child process, not total system memory.
+- [x] Reuse the desktop target and cached dependencies. Keep one Cargo job and disable incremental compilation to limit memory.
+- [x] Use `script/build-cethiah.sh` for stage timing, failure reporting and single-job desktop compilation.
 
 ## Rebuild guidance
 
-For a memory-limited machine, run one low-priority build from `packages/desktop`
-and reuse the same `CARGO_TARGET_DIR` across worktrees when safe. The current
-verified build attempt uses:
+From the repository root, with the matching CLI already built, run one low-priority desktop build at a time.
 
 ```sh
-CARGO_BUILD_JOBS=1 CARGO_TARGET_DIR=/path/to/shared/desktop-target \
-  cargo build --profile dev-fast -p opencode-desktop \
-  --no-default-features --features knobs \
-  --config 'profile.dev-fast.package.rune-runtime.opt-level=0'
+nice -n 12 ./script/build-cethiah.sh --desktop-only
+./install.sh
 ```
 
-Do not run another Cargo build while this attempt is active.
+The script enters the desktop workspace and reuses its target directory. The installer stages the binary, plugins, local speech models and matching CLI together. Restart Cethiah to load the staged release.
 
 ## Direct push tracking
 

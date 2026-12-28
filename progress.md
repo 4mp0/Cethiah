@@ -1,5 +1,14 @@
 # Progress
 
+## Desktop update, 2026-12-28
+
+- [x] Remove roaming and Notes, keep window placement separate from idle animation and resize the Linux companion in place.
+- [x] Filter recognition loops and advance past failed preview windows.
+- [x] Add native backup pickers, private repository recall, grouped file counts and conflict actions.
+- [x] Review the generated idle sheet. Keep it out of the runtime due to differences in the character.
+- [x] Align WSL discovery with the local Cethiah launcher.
+- [ ] The user will assess live behavior. Earlier acceptance entries refer to their original builds.
+
 ## Companion workspace stabilization
 
 - [x] Verify Hyprland workspace pinning on the installed companion across a
@@ -26,18 +35,18 @@
 ## Windows compatibility and Linux build
 
 - [x] Added a native Windows PowerShell build that stages the desktop, CLI, plugins, and launchers in a new folder.
-- [x] Limit companion window recreation to Linux and use the host-resolved CLI for desktop backup operations. Windows backup path entry accepts drive and UNC paths.
+- [x] Resize the companion in place and use the host-resolved CLI for desktop backup operations. Windows backup path entry accepts drive and UNC paths.
 - [ ] Verify Windows build, companion placement, and backup operations on a Windows machine.
-- [ ] Finish the Linux build and install the resulting binaries and plugins.
+- [x] Install the Linux desktop build and plugins. The rebuild took 3m 52s at nice level 12 with a peak child RSS of 2.80 GiB.
 
 ## Current integration
 
 - [x] Consolidated the companion and repair histories into `dev` and pushed them to GitHub.
 - [x] Added build stage timing and failure reporting to `script/build-cethiah.sh`. Desktop builds use one Cargo job and the documented runtime optimization setting.
-- [x] Added a persistent Roaming switch to companion settings. It stops automatic movement immediately and leaves reply resizing available.
+- [x] Retired the Roaming switch and timer. Reply resizing remains available.
 - [x] Added merge or replace selection to settings restore, with the chosen mode shown before confirmation. Local folder imports are now discoverable in the prompt.
-- [ ] Verify the new settings flow and roaming switch in the installed app.
-- [ ] Review and integrate the next companion and settings improvements.
+- [ ] Verify the new settings flow and fixed placement in the installed app.
+- [x] Integrate companion and settings improvements.
 
 Last updated: 2026-12-24
 
@@ -115,14 +124,14 @@ and phase exit criteria are in [docs/stabilization/README.md](docs/stabilization
 - Persistent character scale is now exposed through the documented native slider API (0.75×–1.25×); the selected dimensions are applied to the rendered image and its layout frame. CI verified source-level checks and the Rust desktop build, but native slider interaction/visual sizing still need live acceptance.
 - Latest lifecycle source review found that opening the companion or changing routed sessions reset activity without re-arming autonomous idle. The scheduler is now re-armed after both transitions and remains guarded by visibility, preference, reduced-motion, and idle-state checks. The lifecycle follow-up, blink timer generation guards, asset metadata parser tests, asset validation, and desktop build checks all passed CI run [#51516841125](https://github.com/4mp0/cethiah/actions/runs/51516841125).
 - The renderer contract exposes image-node scale/rotation/origin/offset transforms, but no verified skeletal rig API. Rigging remains an optional experiment and is deferred until layered source art and native packaging/performance can be validated.
-- Still open: visible reply expansion/shrink and click interaction, real session-switch/failure reactions, multi-display roaming, and STT non-regression. The screenshot verifies the current compact native window only; CI does not prove these behaviors.
+- Still open: visible reply expansion/shrink and click interaction, real session-switch/failure reactions, multi-display placement, and STT non-regression. The screenshot verifies the current compact native window only; CI does not prove these behaviors.
 - Multi-frame character art remains blocked until the built-in image-generation tool is available or reviewed frames are supplied. The checked-in expression cells are static states, not full animation.
 
 
 - **Asset contract hardening verified:** the validator now inspects PNG/WebP dimensions and alpha metadata, rejects unsupported/corrupt headers and non-transparent frames, and enforces matching canvas sizes within each state. Pure parser regression tests cover PNG, WebP VP8X/VP8L, opaque images, and unsupported formats. This change passed Core preflight in CI run [#51516841125](https://github.com/4mp0/cethiah/actions/runs/51516841125).
 
 - **Compact companion update:** the idle window is 132×142; reply size is now 300×164. Activity captions and the stale caption command are removed. The manifest references the original idle and expression WebPs. The installed native app rendered the original idle sprite; `node script/validate-companion-assets.mjs` passed. The complete reply/session acceptance matrix remains open.
-- **Current companion work:** Cethiah Notes now saves locally from its settings page; the sprite player/validator accept and test 60-frame 60fps sequences; and the Hyprland launcher rule pins the live companion across workspaces. The active Cethiah profile now includes all 23 user agents (orchestrator default and researcher), 10 skills, and 7 local plugins copied from the OpenCode user config. All 9 MCP definitions are present but disabled; credentials and service state were not copied. Reply resize remains the one live UI check that needs an actual response.
+- **Current companion work:** The Notes page was later retired; the sprite player/validator accept and test 60-frame 60fps sequences; and the Hyprland launcher rule pins the live companion across workspaces. The active Cethiah profile now includes all 23 user agents (orchestrator default and researcher), 10 skills, and 7 local plugins copied from the OpenCode user config. All 9 MCP definitions are present but disabled; credentials and service state were not copied. Reply resize remains the one live UI check that needs an actual response.
 - **Fade-free interaction update:** Added scale/slide transitions for state and reply changes, click reactions cycling through existing expressions, and display clamping with Wayland-safe reopen on resize. Live reply expansion/collapse and reduced-motion acceptance remain open.
 
 - **Companion playback stabilization:** Reviewed the supplied playback and corrected persistent sleeping poses, whole-character rocking, atlas-offset rendering, and click/session state interference. Individual anchored motion frames and decoded-frame preparation replace the previous native atlas path. Focused controller, sprite-player, and asset validation checks pass. Native playback acceptance and independently drawn transitions remain open.

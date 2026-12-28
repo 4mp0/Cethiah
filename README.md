@@ -43,7 +43,7 @@ Use `-CliOnly` for the CLI and `-Output <new-directory>` to choose the destinati
 The Cethiah companion lives in
 [`packages/desktop/plugins/cethiah-companion`](packages/desktop/plugins/cethiah-companion).
 Its idle window is compact, activity captions are removed, and the window grows
-only while showing a reply. Runtime poses use Cethiah's original character
+only while showing a reply. The companion stays on one display and has no roaming timer. Hyprland pins it across workspaces. Runtime poses use Cethiah's original character
 artwork with predominantly black hair and blonde highlights. Thinking, working,
 responding, listening, greeting, concern, and celebration use derived 24-step
 motion sequences. The native renderer uses individual decoded frames and keeps
@@ -53,9 +53,16 @@ drawn facial animation remains outstanding. Research and next steps are in the
 
 ## Settings backup
 
-Settings backup and sync is tracked in [PLAN.md](PLAN.md). Local exports and
-private GitHub sync are designed to omit secrets and keep imported MCP servers
-disabled pending local review.
+Open **Settings → Backup & Sync** and select **Local file**, **GitHub** or
+**Recovery**. Review the grouped file changes before applying them. See the
+[backup guide](docs/settings-backup-sync.md) for private repository setup,
+excluded credentials and conflict resolution.
+
+## Linux dictation
+
+Dictation previews text in the composer and leaves the final text as an editable
+draft. Repeated recognition loops are filtered locally. Very deliberate repeats
+may need manual correction. See the [desktop notes](docs/stabilization/README.md).
 
 ## Source and license
 

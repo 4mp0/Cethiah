@@ -67,53 +67,20 @@ function isAllowedServiceEnv(key, value) {
     );
 }
 
-// The managed CLI's path, falling back to non-Windows-interop PATH entries and standard
-// install locations (so package-managed installs like `/usr/bin/opencode` are discovered).
+// The Linux installer creates this launcher and an isolated profile.
+// Never adopt a different product's service just because it is on PATH.
 runtime.DISCOVER_SCRIPT = [
-    'cli=""',
-    'if [ -n "${HOME:-}" ] && [ -f "$HOME/.opencode/bin/opencode" ] && [ -x "$HOME/.opencode/bin/opencode" ]; then',
-    '  cli="$HOME/.opencode/bin/opencode"',
+    'if [ -n "${HOME:-}" ] && [ -f "$HOME/.local/bin/cethiah" ] && [ -x "$HOME/.local/bin/cethiah" ]; then',
+    '  printf "%s\\n" "$HOME/.local/bin/cethiah"',
     'fi',
-    'if [ -z "$cli" ]; then',
-    '  __oc_rest="${PATH:-}:"',
-    '  while [ -n "$__oc_rest" ]; do',
-    '    __oc_dir="${__oc_rest%%:*}"',
-    '    __oc_rest="${__oc_rest#*:}"',
-    '    case "$__oc_dir" in',
-    '      /mnt|/mnt/*) continue ;;',
-    '      /*) ;;',
-    '      *) continue ;;',
-    '    esac',
-    '    __oc_dir="${__oc_dir%/}"',
-    '    if [ -f "$__oc_dir/opencode" ] && [ -x "$__oc_dir/opencode" ]; then',
-    '      cli="$__oc_dir/opencode"',
-    '      break',
-    '    fi',
-    '  done',
-    'fi',
-    'if [ -z "$cli" ]; then',
-    '  if [ -n "${HOME:-}" ] && [ -f "$HOME/.local/bin/opencode" ] && [ -x "$HOME/.local/bin/opencode" ]; then',
-    '    cli="$HOME/.local/bin/opencode"',
-    '  elif [ -f /usr/local/bin/opencode ] && [ -x /usr/local/bin/opencode ]; then',
-    '    cli=/usr/local/bin/opencode',
-    '  elif [ -f /usr/bin/opencode ] && [ -x /usr/bin/opencode ]; then',
-    '    cli=/usr/bin/opencode',
-    '  fi',
-    'fi',
-    'if [ -n "$cli" ]; then printf \'%s\\n\' "$cli"; fi',
     "",
 ].join("\n");
 
-// Prints the saved `service.json` (or `service-local.json` falling back to `service.json` for
-// local builds) inside a format-split sentinel so login-shell startup output cannot corrupt JSON
-// parsing. Matches `shell_env.rs` config-dir resolution: `OPENCODE_CONFIG_DIR`, else
-// `<XDG_CONFIG_HOME || $HOME/.config>/opencode`. Prints nothing when absent or unreadable.
+// Match the isolated config directory and local service channel in install.sh.
 runtime.serviceConfigScript = function serviceConfigScript(packaged, marker) {
     const lines = [
-        '__oc_d="${OPENCODE_CONFIG_DIR:-}"',
-        '[ -n "$__oc_d" ] || [ -z "${XDG_CONFIG_HOME:-}" ] || __oc_d="$XDG_CONFIG_HOME/opencode"',
-        '[ -n "$__oc_d" ] || [ -z "${HOME:-}" ] || __oc_d="$HOME/.config/opencode"',
-        packaged ? '__oc_f="$__oc_d/service.json"' : '__oc_f="$__oc_d/service-local.json"',
+        '__oc_d="${XDG_DATA_HOME:-$HOME/.local/share}/cethiah/config/opencode"',
+        '__oc_f="$__oc_d/service-local.json"',
     ];
     if (!packaged) {
         lines.push('if [ -n "$__oc_d" ] && { [ ! -f "$__oc_f" ] || [ ! -r "$__oc_f" ]; }; then');
@@ -476,7 +443,7 @@ runtime.serviceSidecarScript = function serviceSidecarScript(opencode, marker, s
     return [
         ...envPreludeLines(serviceEnv),
         `__oc_bin=${runtime.quote(opencode)}`,
-        '__oc_state="$XDG_STATE_HOME"',
+        '__oc_state="${XDG_DATA_HOME:-$HOME/.local/share}/cethiah/state"',
         `__oc_channel_file=${qChannelFile}`,
         "__oc_tab=$(printf '\\t')",
         "__oc_norm_url() {",

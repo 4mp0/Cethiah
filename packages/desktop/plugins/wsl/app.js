@@ -247,7 +247,7 @@ module.exports = plugin.defineApp((ctx) => {
         return { name, canExecute: true, hasBash: await has("bash"), hasCurl: await has("curl") };
     }
 
-    // Where the distro's OpenCode is and what version it runs. Any version that runs will do.
+    // Locate the distro's installed Cethiah launcher and read its version.
     async function inspectCli(distro) {
         const [out, err] = await wsl(runtime.sh(runtime.DISCOVER_SCRIPT, distro), runtime.TIMEOUT);
         if (!out) {
@@ -565,7 +565,7 @@ module.exports = plugin.defineApp((ctx) => {
                 serviceConfig = runtime.parseServiceConfig(cfg.stdout, marker);
             }
             if (!serviceConfig.disabled) {
-                const outcome = await tryAdoptService(side, attempt, path, serviceConfig.env, App.Channel);
+                const outcome = await tryAdoptService(side, attempt, path, serviceConfig.env, "local");
                 if (outcome !== "fallback") return;
             }
             if (shuttingDown || sidecars[attempt] !== side) return;
