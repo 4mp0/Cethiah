@@ -6,7 +6,7 @@ Open **Settings → Backup & sync** to export a local profile, import one, or pu
 
 Choose **Local file** to export a new JSON file or import a trusted profile or configuration directory. Use **Open JSON**, **Import folder** or **Save to folder** to fill the path. Saving to a folder proposes a new timestamped filename. You can edit it before preview. **GitHub** remembers the last private repository that passed preview. **Recovery** previews the local restore point from the last import or pull.
 
-Review the grouped file counts and paths. A conflict means the incoming file differs from an existing file. **Keep local versions** preserves local conflicts while adding new settings. **Replace conflicting files** is available only for conflicting imports and pulls. **Cancel** discards the preview. Changing the destination requires another preview.
+Review the grouped file counts and paths. Conflicts appear first. Choose a group to browse eight paths at a time. Applying a transfer covers the full preview across all groups and pages. A conflict means the incoming file differs from an existing file. **Keep local versions** preserves local conflicts while adding new settings. **Replace conflicting files** is available only for conflicting imports and pulls. **Cancel** discards the preview. Changing the destination requires another preview.
 
 Export and folder previews list skipped paths and count the reasons. Agent Markdown can include a numeric `temperature` from 0 through 2. A file with unsupported metadata, including permission overrides, is skipped in full. Review those files locally before transferring them. Removing permission rules can change what an agent is allowed to do.
 

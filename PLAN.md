@@ -9,6 +9,14 @@ check off an item only after the change and its verification are complete.
 
 ## Current desktop work
 
+### Local desktop follow-up
+
+- [x] Append Task guide and Hardware prompts after existing draft text. Separate unsent draft tabs in the same folder.
+- [x] Preserve manual hardware targets across rescans and show detected project mismatches.
+- [x] Page through model alternatives, combine search terms and show name-based suggestions for study, research and technical work.
+- [x] Group backup previews with conflicts first and eight paths per page. Actions retain the full preview scope.
+- [ ] Review selected Unicode text, two unsent tabs, a hardware rescan and a multi-page backup in the running desktop.
+
 ### Reliability follow-up
 
 - [x] Stop Linux capture at its memory ceiling and transcribe the bounded audio into a draft. Treat an immediate stop before recording starts as no speech.

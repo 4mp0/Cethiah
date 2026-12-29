@@ -9,6 +9,12 @@ const operations = [
     { action: "rollback", label: "Roll back", field: "rollback" },
 ];
 
+const pageSize = 8;
+const labels = {
+    Conflict: "Conflicts", New: "New files", Include: "Included",
+    Restore: "Restore", Skipped: "Skipped", Identical: "Unchanged",
+};
+
 function step(state, event, platform) {
     if (event.type === "finished") {
         if (state !== event.request) return state;
@@ -19,13 +25,24 @@ function step(state, event, platform) {
         if (typeof result.token !== "string" || !result.token.trim()) {
             return { phase: "error", operation, message: "No confirmation token received. Preview again." };
         }
+        // Group once per preview. A large skills folder can have hundreds of paths.
+        const groups = new Map();
+        for (const item of result.items || []) {
+            const match = /^(Conflict|New|Identical|Include|Restore|Skipped): (.+)$/.exec(item);
+            const key = match ? match[1] : "Restore";
+            if (!groups.has(key)) groups.set(key, []);
+            groups.get(key).push(match ? match[2] : item);
+        }
         return {
             phase: "review",
             operation,
             target: state.target,
             token: result.token,
             message: result.message,
-            items: result.items || [],
+            groups,
+            group: Object.keys(labels).find(key => groups.has(key)),
+            offset: 0,
+            markdown: result.items?.some(item => /\.md$/i.test(item)),
         };
     }
     if (state.phase === "applying") return state;
@@ -41,9 +58,12 @@ function step(state, event, platform) {
             return { phase: "error", operation, message: "Enter an absolute path. Exports need a new .json file." };
         }
         if (operation.field === "repo" && !/^[a-z0-9][a-z0-9-]*\/[a-z0-9_.-]+$/i.test(target)) {
-            return { phase: "error", operation, message: "Enter the private repository as owner/repo, not a URL." };
+            return { phase: "error", operation, message: "Enter owner/repo or a GitHub repository URL." };
         }
         return { phase: "previewing", operation, target };
+    }
+    if (event.type === "page" && state.phase === "review" && event.review === state) {
+        return { ...state, group: event.group, offset: event.offset };
     }
     if (event.type === "apply" && state.phase === "review" && event.review === state) {
         return {
@@ -99,7 +119,7 @@ module.exports = plugin.defineWindow((ctx) => {
     function dispatch(event) {
         const next = step(state, event, App.Platform);
         if (next === state) return;
-        if (next.phase === "review" && next.operation.field === "repo") saved.Set(next.target);
+        if (event.type === "finished" && next.phase === "review" && next.operation.field === "repo") saved.Set(next.target);
         state = next;
         changed.Fire();
         if (next.phase === "previewing" || next.phase === "applying") {
@@ -177,26 +197,39 @@ module.exports = plugin.defineWindow((ctx) => {
             ui.text(`${op.label} preview${review.target ? ` · ${review.target}` : ""}`, { weight: "medium", wrap: true }),
             note(review.message),
         ];
-        const groups = new Map();
-        for (const item of review.items) {
-            const match = /^(Conflict|New|Identical|Include|Skipped): (.+)$/.exec(item);
-            const key = match ? match[1] : "Restore";
-            if (!groups.has(key)) groups.set(key, []);
-            groups.get(key).push(match ? match[2] : item);
+        const conflicts = review.groups.get("Conflict") || [];
+        const files = review.groups.get(review.group);
+        if (files) {
+            const page = (group, offset) => dispatch({ type: "page", review, group, offset });
+            const keys = Object.keys(labels).filter(key => review.groups.has(key));
+            if (keys.length === 1) {
+                rows.push(ui.text(labels[review.group] + " (" + files.length + ")", { weight: "medium" }));
+            } else {
+                rows.push(ui.row({ gap: 6, wrap: true }, keys.map(key => ui.button({
+                    key: "group-" + key, text: labels[key] + " (" + review.groups.get(key).length + ")",
+                    variant: review.group === key ? "primary" : "neutral",
+                    onPress: () => page(key, 0),
+                }))));
+            }
+            const start = review.offset;
+            const end = Math.min(start + pageSize, files.length);
+            if (files.length > pageSize) {
+                rows.push(ui.row({ align: "center", gap: 8, wrap: true }, [
+                    ui.button({ key: "previous", text: "Previous", variant: "neutral", disabled: start === 0,
+                        onPress: () => page(review.group, start - pageSize) }),
+                    note(`${start + 1}–${end} of ${files.length}`),
+                    ui.button({ key: "next", text: "Next", variant: "neutral", disabled: end === files.length,
+                        onPress: () => page(review.group, end) }),
+                ]));
+            }
+            rows.push(ui.text(files.slice(start, end).join("\n"), { size: 13, lineHeight: 19, wrap: true, selectable: true }));
+            if (keys.length > 1 || files.length > pageSize) {
+                rows.push(note("Actions apply to the full preview across all pages and groups."));
+            }
         }
-        const conflicts = groups.get("Conflict") || [];
-        for (const key of ["Conflict", "New", "Include", "Restore", "Skipped", "Identical"]) {
-            const files = groups.get(key);
-            if (!files) continue;
-            const label = { Conflict: "Conflicts", New: "New files", Include: "Included", Restore: "Restore", Skipped: "Skipped", Identical: "Unchanged" }[key];
-            rows.push(ui.divider({ key: "rule-" + key }));
-            rows.push(ui.row({ align: "center", gap: 8 }, [
-                ui.text(label, { weight: "medium", color: key === "Conflict" ? "status-danger" : "text-chrome" }),
-                ui.badge({ text: String(files.length) }),
-            ]));
-            rows.push(ui.text(files.join("\n"), { size: 13, lineHeight: 19, wrap: true, selectable: true }));
-        }
-        if (review.items.some(item => /\.md$/i.test(item))) {
+        if (op.action === "rollback") {
+            rows.push(note("Rollback restores previous versions and removes files added by the last import or pull."));
+        } else if (review.markdown) {
             rows.push(note("Read custom Markdown for private information and instructions before transferring it."));
         }
         const buttons = [
@@ -208,10 +241,10 @@ module.exports = plugin.defineWindow((ctx) => {
             }),
         ];
         if (op.replace && conflicts.length) {
-            rows.push(note("By default, local versions win conflicts. Replacing them overwrites your local changes."));
+            rows.push(note("Keep local versions to add missing settings while preserving local values. Replace overwrites conflicting settings and Markdown files."));
             buttons.push(ui.button({
                 key: `apply-${op.replace}`,
-                text: "Replace conflicting files",
+                text: "Replace conflicting files (" + conflicts.length + ")",
                 variant: "danger",
                 onPress: () => dispatch({ type: "apply", review, replace: true }),
             }));

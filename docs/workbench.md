@@ -12,7 +12,7 @@ Open **+ → Task guide** or use the checklist icon. Choose an area, enter a top
 | `/research` | Compare battery types, check a claim against primary sources | Study |
 | `/tech` | Diagnose a network problem, design a system, analyze data | Technical Guide |
 
-The agent button changes the active composer agent. You can keep your current agent and use just the draft. The guide reads project changes only on the Code tab. Attach source material in chat before sending. Live research depends on available tools and source access.
+Adding instructions appends them after your notes, even if text is selected. Changing chats requires reopening the guide for the new draft. The agent button changes the active composer agent. You can keep your current agent and use just the draft. The guide reads project changes only on the Code tab. Attach source material in chat before sending. Live research depends on available tools and source access.
 
 ## Work in an active session
 
@@ -20,7 +20,7 @@ Use **+ → Task guide → Code** or `/coding`. The panel shows the selected mod
 
 ## Choose a model
 
-Open **Coding tools → Model guide** or type `/model`. Hover over a row to see a suggested task, the provider, available context and listed input and tool support. The **Image** badge identifies models that accept pictures. For edits across a repository, look for tool support as well.
+Open **Task guide → Model guide** or type `/model`. Hover over a row to see a suggested task, the provider, available context and listed input and tool support. The **Image** badge identifies models that accept pictures. For edits across a repository, look for tool support as well.
 
 | Task | Starting point | What to ask for |
 | --- | --- | --- |
@@ -29,7 +29,7 @@ Open **Coding tools → Model guide** or type `/model`. Hover over a row to see 
 | Iterate on a small fix | Haiku, Flash or a compact model | Work from a narrow example and a clear expected result. |
 | Diagnose a visual issue | Any model with Image | Compare a screenshot or board photo with a specific file. |
 
-Use **Coding tools → Compare** or `/compare` to keep the current model visible while searching for alternatives by provider or name. Compare context and output token limits. The Free and Metered labels reflect provider catalog entries, which may differ from your subscription. **Use this model** changes the active selection without sending the draft.
+Use **Task guide → Compare** or `/compare` to keep the current model visible while browsing three alternatives per page. Combine provider and model search terms in any order. Editing the search returns to the first page. Compare context and output token limits. The Free and Metered labels reflect provider catalog entries, which may differ from your subscription. **Use this model** changes the active selection without sending the draft.
 
 These are suggestions based on model names, not measured rankings. The provider catalog supplies capabilities and limits. Custom names fall back to capability-based advice. Providers can expose different tools for the same family. See the [OpenAI Codex profile](https://developers.openai.com/api/docs/models/gpt-5-codex), [Anthropic selection guide](https://platform.claude.com/docs/en/about-claude/models/choosing-a-model), [Gemini catalog](https://ai.google.dev/gemini-api/docs/models) and [DeepSeek thinking mode](https://api-docs.deepseek.com/guides/thinking_mode/).
 
@@ -39,7 +39,7 @@ Use **Attach image** for a screenshot, schematic or photo. On Linux, **Capture r
 
 ## Work with hardware
 
-Open **+ → Hardware** or `/hardware`. Use a trusted local project folder. **Scan** checks top-level project markers and available command-line tools. Device discovery checks PlatformIO when Arduino CLI has unmatched ports or no board matches. Identified devices appear first. Unidentified port names stay out of the AI draft. The scan includes tool versions when available. Confirm the exact target before building.
+Open **+ → Hardware** or `/hardware`. Use a trusted local project folder. **Scan** checks top-level project markers and available command-line tools. Device discovery checks PlatformIO when Arduino CLI has unmatched ports or no board matches. Identified devices appear first. Unidentified port names stay out of the AI draft. The scan includes tool versions when available. Scanning preserves a manually chosen platform or board ID. If the detected project type differs, check the target before building.
 
 | Project | Setup | Build locally |
 | --- | --- | --- |
