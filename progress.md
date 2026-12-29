@@ -5,13 +5,15 @@
 - [x] Remove the new-session shortcut panel. Keep the composer menu and slash commands.
 - [x] Render 1,200 motion frames across 20 sequences from the blonde companion key art. Preserve the original swept silhouette and ribbon.
 - [x] Add adaptive four-band noise suppression for Linux offline preview and final transcription.
+- [x] Rebuilt and installed the Linux cleanup change for grouped math and code. Verify real speech and recognition accuracy separately.
 - [x] Add per-user Windows x64 setup packaging, optional shortcuts and CLI PATH integration.
 - [x] Add desktop performance settings, incremental cleanup and Linux automatic mode.
 - [ ] Review live memory pressure, recovery and motion on the ThinkPad.
 - [x] [Windows Server 2025](https://github.com/4mp0/cethiah/actions/runs/52420928742/job/162156393653) verified an in-place upgrade between two 2.6.6 installers, CLI startup, PATH restoration, uninstall and preservation of user data.
 - [x] [Installed Windows CLI](https://github.com/4mp0/cethiah/actions/runs/52421514177/job/162158406257) exported a profile to a path containing spaces, identified an agent conflict, preserved the local edit on merge, replaced it on request and restored it on rollback.
 - [x] [Windows setup with the Linux CLI](https://github.com/4mp0/cethiah/actions/runs/52426282437/job/162174490432) passed upgrade, bundled archive and plugin checksum verification, settings recovery and removal. See the [installer guide](CETHIAH.md#windows-x64-installation).
-- [ ] Verify WSL provisioning and interactive desktop behavior on Windows.
+- [x] [Provisioned Ubuntu 24.04 on WSL 2](https://github.com/4mp0/cethiah/actions/runs/52426768589/job/162176118755) with the installed plugin's commands. Discovery and version checks passed as root.
+- [ ] Verify interactive desktop behavior and WSL server connection with a regular Linux account on Windows.
 
 ## Live discovery
 

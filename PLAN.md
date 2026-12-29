@@ -20,7 +20,8 @@ check off an item only after the change and its verification are complete.
 - [x] [Windows Server 2025 installation review](https://github.com/4mp0/cethiah/actions/runs/52420928742/job/162156393653) verified both checksums, installed `d111878e23`, upgraded in place to `212c8cac2f`, launched both CLIs and removed the app. PATH was restored and a synthetic user agent survived upgrade and uninstall. Both packages use the same 2.6.6 version label.
 - [x] [Installed Windows CLI](https://github.com/4mp0/cethiah/actions/runs/52421514177/job/162158406257) exported a profile to a path containing spaces, identified an agent conflict, preserved the local edit on merge, replaced it on request and restored it on rollback.
 - [x] [Windows x64 setup](https://github.com/4mp0/cethiah/actions/runs/52420505515/artifacts/18105047268) built at `04e0c511cb`. The [Windows Server 2025 review](https://github.com/4mp0/cethiah/actions/runs/52426282437/job/162174490432) upgraded from `212c8cac2f`, compared the installed Linux archive and plugin checksum with the same run's Linux build, verified CLI backup and rollback, then uninstalled and checked PATH and profile preservation.
-- [ ] Exercise opt-in WSL provisioning in an initialized x64 distribution and interactive desktop launch on Windows.
+- [x] [WSL 2 provisioning](https://github.com/4mp0/cethiah/actions/runs/52426768589/job/162176118755) ran the installed plugin's actual install, discovery and version commands in a fresh Ubuntu 24.04 x64 distribution. The bundled archive passed checksum verification and `/root/.local/bin/cethiah` returned `cethiah v2.6.6`.
+- [ ] Review interactive Windows desktop launch, choosing Install Cethiah CLI in Settings and connecting to a WSL server as a regular Linux user.
 - [ ] Complete the private GitHub round trip with synthetic profiles. The current gh credential cannot create a private repository (HTTP 403).
 
 
@@ -35,6 +36,7 @@ check off an item only after the change and its verification are complete.
 - [x] Keep the composer compact. Add a task guide for study, research, technical work and code, with editable drafts and optional agent selection.
 - [x] Include Study and Technical Guide in Linux and Windows packaging. Preserve existing custom prompts.
 - [x] Gate Linux previews and final audio on speech, batch short phrases and clear unedited previews on empty results.
+- [x] Narrow offline transcript cleanup to known sound labels so paired punctuation in technical text is retained. Built and installed on Linux in a single-job build. Verified binary and plugin equality and passed all 14 desktop guardrails.
 - [ ] Measure first-word latency, stop-to-draft time and accuracy with quiet speech, fan noise, keyboard clicks and background conversation on real devices.
 - [x] Confirm server discovery on Linux with the installed CLI. Orchestrator, Study and Technical Guide are primary agents. Researcher is a subagent. The live location exposed 20 skills and six search providers.
 - [ ] Review agent switching, mixed technical vocabulary and source-backed research on both desktops.
@@ -110,7 +112,7 @@ Cethiah repository.
   user skills and plugins, and disabled MCP definitions. Verify discovery in
   the installed app after profile changes.
 - **Web search** returned ten results via TinyFish for the public query `ice cream history Smithsonian` on the installed Cethiah server. This confirms an end-to-end default search. It does not establish that a particular billing failure occurred during that request.
-- **WSL** installation is opt-in. The private Windows workflow packages a same-run Linux x64 CLI and verifies its digest before staging. See [WSL setup](CETHIAH.md#linux-x64-cli-and-wsl). Live distribution provisioning is still open.
+- **WSL** installation is opt-in. The private Windows workflow packages a same-run Linux x64 CLI and verifies its digest before staging. See [WSL setup](CETHIAH.md#linux-x64-cli-and-wsl). The hosted run covered CLI provisioning inside WSL 2. Interactive server connection remains open.
 
 ## What you are trying to implement
 
@@ -223,7 +225,7 @@ The script enters the desktop workspace and reuses its target directory. The ins
 - [x] Push consolidated `dev` to `origin/dev` and verify the GitHub revision
   `30d3f3e002`.
   The local consolidation includes the repair branch specialist definitions.
-- [x] [Linux packaging succeeded](https://github.com/4mp0/cethiah/actions/runs/52419730844/job/162152316664) for `9bba8b997e`. Verify explicit installation on a real WSL distribution before changing default behavior.
+- [x] [Linux packaging succeeded](https://github.com/4mp0/cethiah/actions/runs/52419730844/job/162152316664) for `9bba8b997e`. Later WSL 2 provisioning is recorded above. Installation remains opt-in.
 - [ ] Do not force-push `dev`, merge a failed build, or claim a live Linux
   acceptance test that was not run.
 

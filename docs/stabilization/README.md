@@ -176,6 +176,11 @@ twelve words long, ignoring case and surrounding punctuation. This can shorten
 intentional repetitions. A failed preview after a pause advances the preview
 cursor so later speech can appear. The final pass retains the original audio.
 
+Linux preview and final decoding remove recognized sound annotations such as
+`[BLANK_AUDIO]` and `(keyboard clicking)`. Grouped text such as `f(x)`,
+`array[i]` and `(x + y) * 4` survives cleanup. Unrecognized annotations can
+still appear, and background speech can pass the acoustic filter.
+
 The Linux installer uses Whisper tiny.en for previews and quantized small.en
 for final recognition. This trades extra
 disk space and final-pass latency for improved recognition. The launcher sets `CETHIAH_WHISPER_PREVIEW_MODEL` to the bundled tiny model. Without that variable the worker uses the final model for both passes. Set `CETHIAH_WHISPER_MODEL` to an absolute path

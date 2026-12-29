@@ -680,40 +680,58 @@ fn transcribe_audio(
     }
 }
 
-// Whisper writes sound events in brackets, parentheses, braces or asterisks. Those are
-// descriptions of audio, not speech, so do not put them in the user's draft.
-fn clean_transcript(text: &str) -> String {
-    let chars = text.chars().collect::<Vec<_>>();
+// Whisper can emit stage directions. Preserve technical content such as
+// f(x), array[i], (x + y) and 2 * 3 * 4 in both drafts and final results.
+fn clean_transcript(mut text: &str) -> String {
     let mut spoken = String::with_capacity(text.len());
-    let mut i = 0;
-    while i < chars.len() {
-        let ch = chars[i];
+    while let Some(ch) = text.chars().next() {
+        text = &text[ch.len_utf8()..];
         let close = match ch {
-            '(' => Some(')'),
-            '[' => Some(']'),
-            '{' => Some('}'),
-            '*' => Some('*'),
-            _ => None,
+            '(' => ')',
+            '[' => ']',
+            '{' => '}',
+            '*' => '*',
+            '♪' | '♫' | '♬' | '🔊' | '🎵' => {
+                spoken.push(' ');
+                continue;
+            }
+            _ => {
+                spoken.push(ch);
+                continue;
+            }
         };
-        // Only remove complete annotation pairs: an unmatched opener may be real dictation.
-        if let Some(close) = close
-            && let Some(end) = chars[i + 1..].iter().position(|&c| c == close)
+        // Bound the scan even when a decoder emits repeated unmatched openers.
+        if !spoken.ends_with(|c: char| c.is_alphanumeric() || c == '_')
+            && let Some(end) = text[..text.floor_char_boundary(64)].find(close)
+            && sound_label(&text[..end])
         {
+            text = &text[end + 1..];
             spoken.push(' ');
-            i += end + 2;
             continue;
         }
-        if matches!(ch, '♪' | '♫' | '♬' | '🔊' | '🎵') {
-            spoken.push(' ');
-        } else {
-            spoken.push(ch);
-        }
-        i += 1;
+        spoken.push(ch);
     }
     if !spoken.chars().any(char::is_alphanumeric) {
         return String::new();
     }
     suppress_loops(&spoken)
+}
+
+fn sound_label(text: &str) -> bool {
+    let label = text.trim().trim_end_matches(['.', '!', '?']);
+    [
+        "blank_audio", "blank audio", "no speech", "silence", "inaudible",
+        "unintelligible", "background noise", "noise", "static", "wind blowing",
+        "buzzing", "humming", "fan noise", "keyboard clicking", "typing",
+        "clicking", "click", "beep", "beeping", "ringing", "rustling",
+        "music", "background music", "music playing", "upbeat music",
+        "soft music", "instrumental music", "singing", "applause", "clapping",
+        "laughter", "laughs", "laughing", "chuckles", "chuckling", "cheering",
+        "sigh", "sighs", "sighing", "cough", "coughs", "coughing", "breathing",
+        "clears throat", "sniffles", "chatter", "indistinct chatter", "mumbling",
+    ]
+    .iter()
+    .any(|name| label.eq_ignore_ascii_case(name))
 }
 
 struct Process {
