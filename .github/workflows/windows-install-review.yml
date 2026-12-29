@@ -94,6 +94,28 @@ jobs:
             if ((Get-Content -Raw -LiteralPath $agent).Trim() -ne 'Synthetic study preferences') { throw 'Profile changed during upgrade.' }
             Write-Host "$stage installed $version with digest $hash"
           }
+          function Invoke-CethiahProfile {
+            $result = & (Join-Path $app 'cethiah.cmd') profile @args | ConvertFrom-Json
+            if ($LASTEXITCODE -or !$result.ok) { throw "Profile $($args[0]) failed. $($result.message)" }
+            return $result
+          }
+          $backup = Join-Path $env:RUNNER_TEMP 'Cethiah profile.json'
+          $sample = Join-Path $profileDir 'config/opencode/agents/example.md'
+          Set-Content -LiteralPath $sample -Value 'Portable example'
+          $preview = Invoke-CethiahProfile export-preview $backup
+          Invoke-CethiahProfile export $backup $preview.token | Out-Null
+          Set-Content -LiteralPath $sample -Value 'Local example'
+          $preview = Invoke-CethiahProfile import-preview $backup
+          if ($preview.items -notcontains 'Conflict: agents/example.md') { throw 'Expected a profile conflict.' }
+          Invoke-CethiahProfile import $backup $preview.token | Out-Null
+          if ((Get-Content -Raw -LiteralPath $sample).Trim() -ne 'Local example') { throw 'Merge overwrote local settings.' }
+          $preview = Invoke-CethiahProfile import-preview $backup
+          Invoke-CethiahProfile replace $backup $preview.token | Out-Null
+          if ((Get-Content -Raw -LiteralPath $sample).Trim() -ne 'Portable example') { throw 'Replacement failed.' }
+          $undo = Invoke-CethiahProfile rollback-preview
+          Invoke-CethiahProfile rollback local $undo.token | Out-Null
+          if ((Get-Content -Raw -LiteralPath $sample).Trim() -ne 'Local example') { throw 'Rollback failed.' }
+          Write-Host 'Installed CLI exported, merged, replaced and restored synthetic settings.'
           $uninstaller = Get-ChildItem -LiteralPath $app -Filter 'unins*.exe' -File | Select-Object -First 1
           $process = Start-Process -FilePath $uninstaller.FullName -ArgumentList $options -Wait -PassThru
           if ($process.ExitCode -or (Test-Path (Join-Path $app 'opencode-desktop.exe')) -or (Test-Path (Join-Path $app 'cethiah.cmd'))) { throw 'Incomplete uninstall.' }
