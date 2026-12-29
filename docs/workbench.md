@@ -39,7 +39,7 @@ Use **Attach image** for a screenshot, schematic or photo. On Linux, **Capture r
 
 ## Work with hardware
 
-Open **+ → Hardware** or `/hardware`. Use a trusted local project folder. **Scan** checks top-level project markers and available command-line tools. Device discovery uses Arduino CLI, with PlatformIO as a fallback. A serial port alone does not identify a board. Confirm the exact target before building.
+Open **+ → Hardware** or `/hardware`. Use a trusted local project folder. **Scan** checks top-level project markers and available command-line tools. Device discovery checks PlatformIO when Arduino CLI has unmatched ports or no board matches. Identified devices appear first. Unidentified port names stay out of the AI draft. The scan includes tool versions when available. Confirm the exact target before building.
 
 | Project | Setup | Build locally |
 | --- | --- | --- |

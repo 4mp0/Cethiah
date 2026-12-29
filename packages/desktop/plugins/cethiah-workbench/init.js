@@ -119,7 +119,7 @@ module.exports = plugin.defineWindow((ctx) => {
         if (platform.id === "arduino" && board.Text().trim()) lines.push("Board: " + board.Text().trim());
         if (report) {
             if (report.markers.length) lines.push("Project files: " + report.markers.join(", "));
-            if (report.tools.length) lines.push("Detected tools: " + report.tools.join(", "));
+            if (report.tools.length) lines.push("Detected tools: " + report.versions.join(", "));
             if (report.boards.length) lines.push("Devices: " + report.boards.map(item => item.label).join("\n"));
         }
         if (state.phase === "result") lines.push("Local build: " + state.command, state.ok ? "Succeeded" : "Failed", state.text);
@@ -179,13 +179,17 @@ module.exports = plugin.defineWindow((ctx) => {
                     if (state.phase === "scanning") devices.push(note("Checking the project, toolchains and connected boards…"));
                     else if (report) {
                         devices.push(note(report.error || report.markers.join(", ") || "No project files recognized at the folder root."));
-                        if (report.tools.length) devices.push(note("Available tools · " + report.tools.join(" · ")));
+                        if (report.tools.length) devices.push(note("Available tools · " + report.versions.join(" · ")));
                         if (report.boards.length) {
                             devices.push(ui.text(report.boards.map(item => item.label).join("\n"), { size: 13, wrap: true, selectable: true }));
                             devices.push(note("Confirm the board model before using a match."));
+                        }
+                        if (report.ports.length) {
+                            devices.push(note("Unidentified ports (" + report.ports.length + ") · " + report.ports.slice(0, 6).join(", ") +
+                                (report.ports.length > 6 ? "…" : "") + ". A port alone does not identify a board."));
                         } else if (!report.tools.includes("Arduino") && !report.tools.includes("PlatformIO")) {
                             devices.push(note("Device discovery needs Arduino CLI or PlatformIO Core."));
-                        } else if (!report.errors.length) devices.push(note("No serial devices found. Check the USB data cable and port permissions."));
+                        } else if (!report.boards.length && !report.errors.length) devices.push(note("No serial devices found. Check the USB data cable and port permissions."));
                         if (platform.id === "arduino") {
                             const ids = [...new Set(report.boards.map(item => item.id).filter(Boolean))];
                             if (ids.length) devices.push(bar(ids.map(id => ui.button({

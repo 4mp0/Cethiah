@@ -68,27 +68,47 @@ async function inspect(Workspace, Process) {
         Promise.all(platforms.map(platform => run(Process, platform.program, platform.version, undefined, platform.id === "idf" ? 45 : 12))),
     ]);
     const tools = platforms.filter((_, index) => probes[index].ok).map(platform => platform.label);
+    const versions = platforms.flatMap((platform, i) => {
+        if (!probes[i].ok) return [];
+        const version = probes[i].stdout?.match(/\b[vV]?(\d+\.\d+(?:\.\d+)?(?:-[\w.-]+)?)\b/);
+        return [version ? platform.label + " " + version[1] : platform.label];
+    });
     const boards = [];
+    const unknown = new Set();
+    const identified = new Set();
     const errors = [];
+    // Arduino and PlatformIO can both report the same generic serial port.
+    // Prefer recognized board IDs, then USB descriptions, then unnamed ports.
     if (tools.includes("Arduino")) {
         const list = await run(Process, "arduino-cli", ["board", "list", "--json"]);
         for (const port of devices(list, "detected_ports", errors, "Arduino")) {
-            if (!port?.port?.address) continue;
+            const address = port?.port?.address;
+            if (!address) continue;
             const matches = port.matching_boards || [];
-            if (!matches.length) boards.push({ label: port.port.address });
+            if (!matches.length) unknown.add(address);
             for (const match of matches) {
-                boards.push({ label: [port.port.address, match.name, match.fqbn].filter(Boolean).join(" · "), id: match.fqbn });
+                identified.add(address);
+                boards.push({ label: [address, match.name, match.fqbn].filter(Boolean).join(" · "), id: match.fqbn });
             }
         }
     }
-    if (!boards.length && tools.includes("PlatformIO")) {
+    if (tools.includes("PlatformIO") && (!boards.length || unknown.size)) {
         const list = await run(Process, "pio", ["device", "list", "--json-output"]);
         for (const device of devices(list, null, errors, "PlatformIO")) {
-            if (device?.port) boards.push({ label: [device.port, device.description].filter(Boolean).join(" · ") });
+            if (!device?.port || identified.has(device.port)) continue;
+            const description = device.description?.trim();
+            if (!description || /^n\/a$/i.test(description)) {
+                // PlatformIO also enumerates unused motherboard UARTs on Linux.
+                if (!/^\/dev\/ttyS\d+$/.test(device.port)) unknown.add(device.port);
+                continue;
+            }
+            identified.add(device.port);
+            boards.push({ label: device.port + " · " + description });
         }
     }
+    for (const address of identified) unknown.delete(address);
     if (boards.length > 12) errors.push("Showing the first 12 device matches.");
-    return { ...folder, tools, boards: boards.slice(0, 12), errors };
+    return { ...folder, tools, versions, boards: boards.slice(0, 12), ports: [...unknown], errors };
 }
 
 function buildArgs(platform, board) {

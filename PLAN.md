@@ -50,6 +50,8 @@ check off an item only after the change and its verification are complete.
 - [x] Add active-session coding tools, a change summary, editable task prompts and a searchable model comparison.
 - [x] Extend region selection to X11 and support Flameshot when the preferred tools are absent.
 - [x] Connect local Arduino CLI, PlatformIO and ESP-IDF to the Linux launcher. Confirm tool versions and installed Arduino cores.
+- [x] Verify the local Arduino CLI 1.6.1, PlatformIO 6.2.0 and ESP-IDF 5.5.5 installations. Compile an isolated Uno sketch with one job. No upload was attempted. Two generic serial ports had no recognized board.
+- [x] Separate unmatched ports from recognized devices in the scan and exclude unnamed ports from the AI draft.
 - [ ] Confirm live layout, image delivery and toolchain behavior on a connected board. See the [workbench guide](docs/workbench.md).
 
 ### Desktop stabilization
@@ -186,8 +188,7 @@ Cethiah repository.
   round trip using a disposable profile.
 - [ ] Exercise export, preview, import, conflict handling, rollback, and
   GitHub optimistic concurrency with a disposable private repo.
-- [ ] Confirm profile payloads contain no provider auth, OAuth files, MCP env
-  values, or local absolute paths.
+- [x] Inspect the installed CLI’s synthetic export for provider auth, OAuth files, MCP environment values, headers, plugin options and absolute paths. All seeded private values were absent. Relative paths remained. This covers the exercised fields, not arbitrary free-form Markdown.
 - [x] Review plugin references and custom Markdown. Transfer package references only. Flag Markdown for local review in the preview.
 
 ### P2 — separate product identity from compatibility names
