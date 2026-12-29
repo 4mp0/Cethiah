@@ -37,7 +37,7 @@ pub enum Cmd {
     Cancel,
 }
 
-/// What a dictation heard, in order: `Ready`, any `Partial`s, then `Words` or `Failed`. A
+/// What a dictation heard, in order: `Ready`, any `Partial`s, optional `CaptureEnded`, then `Words` or `Failed`. A
 /// cancelled one ends with nothing.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Heard {
@@ -45,6 +45,8 @@ pub enum Heard {
     Ready,
     /// The words so far while it listens: `stable` won't change, `tentative` may.
     Partial { stable: String, tentative: String },
+    /// Capture stopped automatically. Final transcription is still running.
+    CaptureEnded,
     /// The finished transcript. Empty means no speech, so discard the live preview.
     Words(String),
     Failed(Problem),

@@ -129,7 +129,7 @@ fn capture(
 ) -> Result<Vec<u8>, Failure> {
     // A release, Escape or closing the window can beat the worker to its first instruction.
     match cmds.try_recv() {
-        Ok(Cmd::Stop) => return Err(MIC),
+        Ok(Cmd::Stop) => return Err(Failure::NoSpeech),
         Ok(Cmd::Cancel) | Err(TryRecvError::Disconnected) => return Err(Failure::Cancelled),
         Err(TryRecvError::Empty) => {}
     }
@@ -160,7 +160,11 @@ fn capture(
     loop {
         let first = wav.len() == HEADER;
         let eof = mic.read(&mut wav, AUDIO_LIMIT).map_err(|_| MIC)?;
-        check_limit(wav.len())?;
+        // A bounded read reports EOF at its own limit, even with a live mic.
+        if wav.len() >= AUDIO_LIMIT {
+            emit(Heard::CaptureEnded);
+            break;
+        }
         if eof || (wav.len() == HEADER && start.elapsed() >= Duration::from_secs(5)) {
             return Err(MIC);
         }
@@ -263,7 +267,6 @@ fn capture(
             Ok(Cmd::Stop) => {
                 // Drain the audio already queued when Stop was pressed.
                 mic.read(&mut wav, AUDIO_LIMIT).map_err(|_| MIC)?;
-                check_limit(wav.len())?;
                 break;
             }
             Ok(Cmd::Cancel) | Err(RecvTimeoutError::Disconnected) => {
@@ -274,6 +277,7 @@ fn capture(
     }
     // Stop the mic before building the header or starting the model. Keep only whole samples.
     drop(mic);
+    wav.truncate(AUDIO_LIMIT);
     // Tiny English can hallucinate a word even for a completely silent stream.
     if !wav[HEADER..]
         .chunks_exact(2)
@@ -446,15 +450,6 @@ fn suppress_noise(pcm: &mut [u8]) {
             pair.copy_from_slice(&((sample * 32768.0).round() as i16).to_le_bytes());
         }
     }
-}
-
-fn check_limit(bytes: usize) -> Result<(), Failure> {
-    if bytes >= AUDIO_LIMIT {
-        return Err(Failure::Message(
-            "Recording reached the safe in-memory audio limit. Stop and transcribe this take, then continue in a new take.",
-        ));
-    }
-    Ok(())
 }
 
 /// Local Whisper watchdog. Set CETHIAH_STT_WATCHDOG_SECS to a larger number of seconds,

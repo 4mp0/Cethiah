@@ -358,6 +358,12 @@ fn hear(d: &mut Dictation, phase: Phase, h: Heard, now: f64) -> (bool, Option<Ef
     };
     d.phase = match (phase, h) {
         (Phase::Starting { rec, hold, .. }, Heard::Ready) => Phase::Listening { rec, heard: None, hold },
+        (Phase::Listening { rec, heard, .. }, Heard::CaptureEnded) => {
+            Phase::Finishing { rec, heard, stopped: now, send: None }
+        }
+        (Phase::Starting { rec, .. }, Heard::CaptureEnded) => {
+            Phase::Finishing { rec, heard: None, stopped: now, send: None }
+        }
         (Phase::Listening { rec, hold, .. }, Heard::Partial { stable, tentative }) => {
             Phase::Listening { heard: rec.partial(stable, tentative), rec, hold }
         }
