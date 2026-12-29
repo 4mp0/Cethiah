@@ -20,11 +20,8 @@ use crate::host::SettingsHost;
 /// `.settings-about-content`: 13 on 20 at 440, -0.04 tracking.
 const BODY: TextStyle = TextStyle::new(13.0, 440.0).lh(20.0).tracking(-0.04);
 
-/// `FALLBACK_OTHER_CONTRIBUTORS`, until GitHub answers.
+/// Historical OpenCode credit count bundled with the fork. About works offline.
 pub const FALLBACK_OTHERS: u32 = 935;
-
-/// The 16 credited writers on Settings › About (hosts subtract `WRITERS_COUNT` from total contributors).
-pub const WRITERS_COUNT: u32 = WRITERS.len() as u32;
 
 const WRITERS: [&str; 16] = [
     "thdxr", "adamdotdev", "rekram1-node", "kitlangton", "iamdavidhill", "jayair", "fwang", "brendonovich", "nexxeln", "hona", "kommander", "jlongster", "vimtor", "r44vcorp", "simonklee", "arvsrn",
@@ -100,7 +97,7 @@ pub fn view<H: SettingsHost + 'static>(s: &H, p: &Pal) -> El {
         .dir(rune::Direction::Ltr)
         .font(BODY)
         .color(p.faint)
-        .link(Link::new(0..site_words.len(), "https://opencode.ai").role("link").label(site_words).hover(link_hover))
+        .link(Link::new(0..site_words.len(), "https://github.com/4mp0/cethiah").role("link").label(site_words).hover(link_hover))
         .on_link(|s: &mut H, url: &str, tx: &mut Tx| crate::open_external(s, url, tx));
     let notices_words = t!("settings.about.notices.title");
     let notices = row()
@@ -137,13 +134,12 @@ fn build_about_page<H: SettingsHost + 'static>(s: &H, p: &Pal, others: u32, vers
     };
     let others_label = opencode_i18n::plural!("settings.about.otherContributor", others);
     let mut writers: Vec<String> = WRITERS.iter().map(|w| (*w).to_owned()).collect();
-    writers.push(others_label.clone());
-    let mut writer_links: Vec<(String, String)> = WRITERS.iter().map(|w| ((*w).to_owned(), profile(w))).collect();
-    writer_links.push((others_label, "https://github.com/anomalyco/opencode/graphs/contributors".to_owned()));
+    writers.push(others_label);
+    let writer_links: Vec<(String, String)> = WRITERS.iter().map(|w| ((*w).to_owned(), profile(w))).collect();
     let illustrator_links: Vec<(String, String)> = ILLUSTRATORS.iter().map(|w| ((*w).to_owned(), profile(w))).collect();
     let ink = p.muted;
-    let (stem, weak) = (ink.alpha(ink.a * 0.2), ink.alpha(ink.a * 0.2 * 0.3));
-    let wordmark = wordmark(&s.settings_pages().wordmark.letters, 178.0 / 234.0, stem, weak).key("settings-about-wordmark");
+    let (stem, weak) = (p.text, ink.alpha(ink.a * 0.2));
+    let wordmark = wordmark(&s.settings_pages().wordmark.letters, 178.0 / 204.0, stem, weak).key("settings-about-wordmark");
     let clipped = |key: &str, glyph: rune::IconSource, w: f32, h: f32| el().key(key.to_owned()).size(w, h).clip_soft(0.0).child(icon(glyph, w));
     #[cfg(not(target_arch = "wasm32"))]
     let brush = Some(clipped("settings-about-anomaly-brush", (&BRUSH).into(), 126.72, 48.384));
@@ -160,6 +156,9 @@ fn build_about_page<H: SettingsHost + 'static>(s: &H, p: &Pal, others: u32, vers
         .items_center()
         .child(col().key("settings-about-intro").items_center().gap(14.0).child(version_button).child(line("license", t!("settings.about.license"), false)))
         .child(wordmark)
+        .child(line("description", t!("settings.about.description"), false))
+        .child(site)
+        .child(line("upstream", "OpenCode · MIT", true))
         .child(
             col()
                 .key("settings-about-credits")
@@ -177,14 +176,12 @@ fn build_about_page<H: SettingsHost + 'static>(s: &H, p: &Pal, others: u32, vers
                 .child(line("published", t!("settings.about.firstPublished"), false))
                 .child(line("illustrated", t!("settings.about.firstIllustrated"), false)),
         )
-        .child(site)
         .child(
             col()
                 .key("settings-about-details")
                 .w_full()
                 .items_center()
                 .gap(16.0)
-                .child(line("description", t!("settings.about.description"), false))
                 .child(line("trademark", t!("settings.about.trademark"), false))
                 .child(line("typeset", t!("settings.about.typeset"), false))
                 .child(notices),
@@ -203,20 +200,19 @@ fn build_about_page<H: SettingsHost + 'static>(s: &H, p: &Pal, others: u32, vers
     col().key("settings-about").w_full().px(24.0).items_center().child(content)
 }
 
-/// The wordmark's letters, as `AnimatedWordmark` spells it: o p e n c o d e.
-const TARGET: [u8; 8] = [0, 1, 2, 3, 4, 0, 5, 2];
-/// The letters a scramble draws from: o, p, e, n, c, d.
+/// C E T H I A H
+const TARGET: [u8; 7] = [0, 1, 2, 3, 4, 5, 3];
 const CHOICES: u8 = 6;
-/// Each letter's rects in its 24 by 42 cell (`settings-about-letter-*`), `true` for its shadow.
+/// Each letter's rects in its 24 by 42 cell, with an optional inset shadow.
 type LetterRect = (u8, u8, u8, u8, bool);
 
 const LETTERS: [&[LetterRect]; 6] = [
-    &[(0, 6, 24, 6, false), (0, 12, 6, 24, false), (18, 12, 6, 24, false), (6, 30, 12, 6, false), (6, 18, 12, 12, true)],
-    &[(0, 6, 24, 6, false), (0, 12, 6, 30, false), (18, 12, 6, 24, false), (6, 30, 12, 6, false), (6, 18, 12, 12, true)],
-    &[(0, 6, 24, 6, false), (0, 12, 6, 24, false), (18, 12, 6, 12, false), (6, 18, 12, 6, false), (6, 30, 18, 6, false), (6, 24, 18, 6, true)],
-    &[(0, 6, 18, 6, false), (0, 12, 6, 24, false), (18, 12, 6, 24, false), (6, 18, 12, 18, true)],
-    &[(0, 6, 24, 6, false), (0, 12, 6, 18, false), (0, 30, 24, 6, false), (6, 18, 18, 12, true)],
-    &[(0, 6, 18, 6, false), (18, 0, 6, 36, false), (0, 12, 6, 24, false), (6, 30, 12, 6, false), (6, 18, 12, 12, true)],
+    &[(0, 3, 24, 6, false), (0, 9, 6, 24, false), (0, 33, 24, 6, false), (6, 27, 18, 6, true)],
+    &[(0, 3, 6, 36, false), (6, 3, 18, 6, false), (6, 18, 15, 6, false), (6, 33, 18, 6, false), (6, 27, 18, 6, true)],
+    &[(0, 3, 24, 6, false), (9, 9, 6, 30, false), (15, 9, 6, 30, true)],
+    &[(0, 3, 6, 36, false), (6, 18, 12, 6, false), (18, 3, 6, 36, false), (6, 24, 12, 6, true)],
+    &[(0, 3, 24, 6, false), (9, 9, 6, 24, false), (0, 33, 24, 6, false), (15, 9, 6, 24, true)],
+    &[(3, 3, 18, 6, false), (0, 9, 6, 30, false), (18, 9, 6, 30, false), (6, 21, 12, 6, false), (6, 15, 12, 6, true)],
 ];
 /// A scramble's step (`tick * 75` ms).
 const TICK: f64 = 0.075;
@@ -226,7 +222,7 @@ const TICK: f64 = 0.075;
 /// 6 to 13, then stays right. Under Reduce Motion it is spelled at once.
 #[derive(Clone)]
 pub struct Wordmark {
-    pub letters: [u8; 8],
+    pub letters: [u8; 7],
     scramble: Scramble,
     /// Interior-mutable so idle `poll` frames update the clock without dirtying `SETTINGS_PAGES`.
     clock: Cell<f64>,
@@ -238,7 +234,7 @@ pub struct Wordmark {
 enum Scramble {
     Still,
     Pending { since: f64 },
-    Running { start: f64, settles: [u8; 8], drawn: u8 },
+    Running { start: f64, settles: [u8; 7], drawn: u8 },
 }
 
 enum Event {
@@ -270,9 +266,9 @@ impl Wordmark {
         self.step(Event::Active(active), |_| 0.0);
     }
 
-    /// Formats the current 8 letters as a string (for diagnostic traces).
+    /// Formats the current letters as a string (for diagnostic traces).
     pub fn letters_string(&self) -> String {
-        const NAMES: [char; 6] = ['o', 'p', 'e', 'n', 'c', 'd'];
+        const NAMES: [char; 6] = ['c', 'e', 't', 'h', 'i', 'a'];
         self.letters.iter().map(|&l| NAMES[usize::from(l) % NAMES.len()]).collect()
     }
 
@@ -292,8 +288,8 @@ impl Wordmark {
             }
             (Scramble::Pending { since }, Event::Poll { now, .. }) => {
                 let seed = now.to_bits();
-                let starts: [u8; 8] = std::array::from_fn(|_| pick(&mut next_unit, seed, CHOICES));
-                let settles: [u8; 8] = std::array::from_fn(|_| 6 + pick(&mut next_unit, seed, 8));
+                let starts: [u8; 7] = std::array::from_fn(|_| pick(&mut next_unit, seed, CHOICES));
+                let settles: [u8; 7] = std::array::from_fn(|_| 6 + pick(&mut next_unit, seed, 8));
                 self.letters = starts;
                 self.scramble = Scramble::Running { start: since, settles, drawn: 0 };
                 let fx = self.step(Event::Poll { now, reduced: false }, next_unit);
@@ -305,7 +301,7 @@ impl Wordmark {
                 let tick = tick.min(last);
                 let seed = now.to_bits();
                 for at in drawn + 1..=tick {
-                    for i in 0..8 {
+                    for i in 0..TARGET.len() {
                         self.letters[i] = if at >= settles[i] { TARGET[i] } else { pick(&mut next_unit, seed, CHOICES) };
                     }
                 }
@@ -529,11 +525,9 @@ mod brush_web {
     }
 }
 
-/// The wordmark spelling `letters`, `k` points a unit of its 234 by 42 grid, each letter 30 on.
-/// Matches `.settings-about-wordmark { width: 178px; height: 32px; }` (avoiding `42 * 178/234 = 31.95`
-/// flooring by 1 px at 1.5x scale).
-fn wordmark(letters: &[u8; 8], k: f32, stem: rune::Color, weak: rune::Color) -> El {
-    let mut logo = el().size((234.0 * k).round(), (42.0 * k).round()).dir(rune::Direction::Ltr).pixel_snap(false);
+/// The seven letters occupy a 204 by 42 grid, with a six-unit gap between cells.
+fn wordmark(letters: &[u8; 7], k: f32, stem: rune::Color, weak: rune::Color) -> El {
+    let mut logo = el().size((204.0 * k).round(), (42.0 * k).round()).dir(rune::Direction::Ltr).pixel_snap(false);
     let (mut ib, mut xb, mut yb, mut wb, mut hb) =
         ([0u8; 20], [0u8; 20], [0u8; 20], [0u8; 20], [0u8; 20]);
     for (i, &letter) in letters.iter().enumerate() {
