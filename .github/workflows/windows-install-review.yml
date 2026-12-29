@@ -77,7 +77,7 @@ jobs:
             if ($exe.Count -ne 1) { throw 'Expected one setup executable.' }
             $file = $exe[0].FullName
             $hash = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash
-            if ($hash -ne (Get-Content -Raw -LiteralPath "$file.sha256").Trim()) { throw 'Installer digest mismatch.' }
+            if ("$hash  $($exe[0].Name)" -ne (Get-Content -Raw -LiteralPath "$file.sha256").Trim()) { throw 'Installer digest mismatch.' }
             $process = Start-Process -FilePath $file -ArgumentList ($options + '/TASKS=clipath') -Wait -PassThru
             if ($process.ExitCode) { throw "Setup exited $($process.ExitCode)." }
             foreach ($item in 'cethiah.cmd','cethiah-desktop.cmd','opencode-desktop.exe','opencode-cli.exe','plugins/cethiah-companion/character/manifest.json') {
