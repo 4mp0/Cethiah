@@ -230,6 +230,8 @@ Cethiah repository.
 - [x] Reuse the desktop target and cached dependencies. Keep one Cargo job and disable incremental compilation to limit memory.
 - [x] Use `script/build-cethiah.sh` for stage timing, failure reporting and single-job desktop compilation.
 
+- [x] Stage plugin changes with `./script/install-cethiah-plugins.sh` when the native app and CLI are unchanged. An isolated same-disk run with the installed binaries took 0.25 seconds and added 21 MiB. Verified the previous release pointer, unchanged CLI, speech runtime version, duplicate install skip and exclusive storage estimate.
+
 ## Rebuild guidance
 
 From the repository root, with the matching CLI already built, run one low-priority desktop build at a time.

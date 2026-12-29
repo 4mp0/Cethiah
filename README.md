@@ -33,6 +33,15 @@ commands at the repository root.
 The installer uses local binaries and registers the Cethiah desktop entry.
 Restart Cethiah after installation. For desktop-only edits, use
 `./script/build-cethiah.sh --desktop-only` if the matching CLI already exists.
+
+When only files under `packages/desktop/plugins` changed, run
+`./script/install-cethiah-plugins.sh` on Linux and reopen the desktop.
+This stages a new plugin directory, keeps the previous desktop release and
+leaves the standalone CLI and running processes alone. Unchanged executables
+and speech files share disk space through hard links. Treat those files as
+read-only across releases. Use the full build and install for changes to Rust,
+the CLI, the launcher or the speech runtime.
+
 For native Windows, follow the portable build steps below. WSL needs a
 separate Linux CLI inside the distribution.
 
@@ -89,7 +98,7 @@ Search Settings for **Preview companion** to see a sample bubble for eight secon
 
 ### Linux release cleanup
 
-Run `./script/prune-cethiah-releases.sh` from the checkout to list older builds and their estimated total disk usage. This is an estimate because hard links and shared storage can affect the space actually freed. Review the list before using `--apply`. The script keeps active, previous and running installations, identifies processes still using older builds and skips releases with unrecognized top-level files, including hidden files. It never removes profile directories. Run it from the host after installation has finished.
+Run `./script/prune-cethiah-releases.sh` from the checkout to list older builds and their estimated exclusive disk usage. Shared files are excluded, so removing the last copies of several linked releases can free more space than the preview reports. Review the list before using `--apply`. The script keeps active, previous and running installations, identifies processes still using older builds and skips releases with unrecognized top-level files, including hidden files. It never removes profile directories. Run it from the host after installation has finished.
 
 ### Settings → Performance
 

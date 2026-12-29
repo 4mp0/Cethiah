@@ -54,14 +54,16 @@ for build in "$releases"/*; do
     esac
   done
   [[ $known == true ]] || continue
-  usage=$(du -sx -B1 -- "$build")
-  size=${usage%%[[:space:]]*}
+  # Plugin-only releases share binaries and models. Count only exclusive blocks
+  # so a retained release's payload is never advertised as reclaimable.
+  size=$(find "$build" -xdev \( -type d -o -links 1 \) -printf '%b\n' |
+    awk '{ blocks += $1 } END { printf "%.0f", blocks * 512 }')
   bytes=$((bytes + size))
   printf '%8s  %s\n' "$(numfmt --to=iec-i --suffix=B "$size")" "$build"
   if [[ ${1:-} == --apply ]]; then rm -rf --one-file-system -- "$build"; fi
   ((count+=1))
 done
-printf 'Eligible builds: %d. Estimated disk usage: %s\n' "$count" "$(numfmt --to=iec-i --suffix=B "$bytes")"
+printf 'Eligible builds: %d. Estimated exclusive disk usage: %s\n' "$count" "$(numfmt --to=iec-i --suffix=B "$bytes")"
 if [[ ${1:-} == --apply ]]; then
   echo "Removed $count older releases."
 else
