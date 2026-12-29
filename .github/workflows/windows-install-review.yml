@@ -21,7 +21,7 @@ jobs:
         github.event.workflow_run.head_repository.full_name == github.repository &&
         github.event.workflow_run.event == 'push'))
     runs-on: windows-2025
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - name: Locate two successful private dev packages
         id: packages
@@ -72,7 +72,7 @@ jobs:
           github-token: ${{ github.token }}
           run-id: ${{ steps.packages.outputs.current }}
           path: linux
-      - name: Install, upgrade in place and remove the desktop
+      - name: Install, upgrade in place and restore a profile
         shell: pwsh
         env:
           HAS_LINUX: ${{ steps.packages.outputs.linux }}
@@ -139,6 +139,62 @@ jobs:
           Invoke-CethiahProfile rollback local $undo.token | Out-Null
           if ((Get-Content -Raw -LiteralPath $sample).Trim() -ne 'Local example') { throw 'Rollback failed.' }
           Write-Host 'Installed CLI exported, merged, replaced and restored synthetic settings.'
+          "original=$original" >> $env:GITHUB_OUTPUT
+        id: upgrade
+      - name: Provision the bundled CLI inside a disposable Ubuntu distribution
+        if: steps.packages.outputs.linux == 'true'
+        shell: pwsh
+        timeout-minutes: 12
+        env:
+          WSL_UTF8: '1'
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $catalog = Invoke-RestMethod 'https://raw.githubusercontent.com/microsoft/WSL/master/distributions/DistributionInfo.json'
+          $image = ($catalog.ModernDistributions.Ubuntu | Where-Object Name -eq 'Ubuntu-24.04').Amd64Url
+          if ($image.Url -cnotmatch '^https://releases\.ubuntu\.com/[\d.]+/ubuntu-[\d.]+-wsl-amd64\.wsl$') { throw 'Unexpected Ubuntu image URL.' }
+          $file = Join-Path $env:RUNNER_TEMP 'ubuntu.tar.gz'
+          curl.exe --fail --retry 2 --silent --show-error --output $file $image.Url
+          if ($LASTEXITCODE -or (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne $image.Sha256) { throw 'Ubuntu download failed verification.' }
+          $location = Join-Path $env:RUNNER_TEMP 'CethiahReview'
+          wsl.exe --import CethiahReview $location $file --version 2
+          if ($LASTEXITCODE) { throw 'WSL 2 import failed on the hosted runner.' }
+          Set-Location (Join-Path $env:LOCALAPPDATA 'Programs/Cethiah')
+          @'
+          const { execFileSync } = require("node:child_process")
+          const path = require("node:path")
+          const fs = require("node:fs")
+          const runtime = require("./plugins/wsl/runtime.js")
+          const artifact = require("./plugins/wsl/artifact.js")
+          const version = fs.readFileSync("opencode-cli.version", "utf8").trim()
+          const distro = "CethiahReview"
+          const wsl = args => execFileSync(path.join(process.env.SystemRoot, "System32", "wsl.exe"), args, {
+            encoding: "utf8", timeout: 180000, stdio: ["ignore", "pipe", "inherit"]
+          })
+          const installed = runtime.parseInstalled(wsl(["--list", "--verbose"]))
+          if (!installed.some(item => item.name === distro && item.version === 2)) throw Error("WSL 2 unavailable")
+          const script = runtime.installScript(version, path.resolve("opencode-cli.exe"), artifact.sha256)
+          if (!script) throw Error("Installed plugin could not locate its bundled CLI")
+          console.log(wsl(runtime.inDistro(["bash", "-lc", script], distro)))
+          const cli = runtime.firstLine(wsl(runtime.sh(runtime.DISCOVER_SCRIPT, distro)))
+          if (!cli) throw Error("Could not discover Cethiah")
+          const output = wsl(runtime.sh(runtime.versionScript(runtime.quote(cli)), distro))
+          if (runtime.parseVersion(output) !== version) throw Error("Wrong Linux CLI version")
+          console.log("Discovered", cli, output.trim())
+          '@ | node -
+          if ($LASTEXITCODE) { throw 'WSL provisioning failed.' }
+          'Installed and started the bundled Linux CLI inside Ubuntu 24.04 on WSL 2.' >> $env:GITHUB_STEP_SUMMARY
+      - name: Remove desktop and verify retained profile
+        if: always() && steps.upgrade.outcome == 'success'
+        shell: pwsh
+        env:
+          ORIGINAL_PATH: ${{ steps.upgrade.outputs.original }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $app = Join-Path $env:LOCALAPPDATA 'Programs/Cethiah'
+          $archive = Join-Path $app 'cethiah-linux-x64.tar.gz'
+          $agent = Join-Path $env:LOCALAPPDATA 'Cethiah/profile/config/opencode/agents/study.md'
+          $original = $env:ORIGINAL_PATH
+          $options = @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART')
           $uninstaller = Get-ChildItem -LiteralPath $app -Filter 'unins*.exe' -File | Select-Object -First 1
           $process = Start-Process -FilePath $uninstaller.FullName -ArgumentList $options -Wait -PassThru
           if ($process.ExitCode -or (Test-Path (Join-Path $app 'opencode-desktop.exe')) -or (Test-Path (Join-Path $app 'cethiah.cmd'))) { throw 'Incomplete uninstall.' }
