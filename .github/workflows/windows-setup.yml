@@ -13,13 +13,17 @@ on:
       - 'script/windows/**'
       - 'packages/desktop/plugins/cethiah-*/**'
       - 'packages/desktop/features/dictation/**'
+      # Offline Whisper is compiled only into the Linux desktop, never the WSL CLI.
+      - '!packages/desktop/features/dictation/src/offline.rs'
+      - '!packages/desktop/features/dictation/src/offline/**'
       - 'packages/desktop/crates/hex-client/**'
       - 'packages/tui/src/profile*.ts'
 permissions:
   contents: read
 concurrency:
   group: windows-setup-${{ github.ref }}
-  cancel-in-progress: true
+  # Keep the installer already compiling. Only the newest pending push is needed.
+  cancel-in-progress: false
 jobs:
   linux:
     runs-on: ubuntu-24.04
@@ -69,6 +73,12 @@ jobs:
           if (!(Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
             choco install innosetup -y --no-progress
           }
+      - name: Restore desktop Rust dependencies
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: packages/desktop -> target
+          key: windows-x64-dev-fast
+          save-if: ${{ github.ref == 'refs/heads/dev' }}
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           name: Cethiah-Linux-x64-CLI

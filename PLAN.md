@@ -9,6 +9,13 @@ check off an item only after the change and its verification are complete.
 
 ## Current desktop work
 
+### Reliability follow-up
+
+- [x] Preserve edits and selection changes made before dictation delivers its first words. Keep signs and language suffixes in duplicate comparisons.
+- [x] Allow queued messages to interrupt celebrations, clear a failed tool pose on idle and stop terminal reaction timers while the companion is closed.
+- [x] Include nested Markdown and singular agent, command and skill directories in portable settings. Verified merge, replacement, rollback, secret exclusion and rejection of duplicate paths using synthetic profiles.
+- [ ] Compare Windows build times after a dependency cache hit. The first run creates the cache. Linux-only offline speech edits no longer trigger a Windows setup rebuild.
+
 ### Release evidence, December 29
 
 - [x] [Latest Windows installer](https://github.com/4mp0/cethiah/actions/runs/52427794253/artifacts/18106494756) at `e27733e142` passed the [upgrade and WSL review](https://github.com/4mp0/cethiah/actions/runs/52433725628/job/162199420319) from `04e0c511cb`. The runner verified the installed archive, restored synthetic settings and matched the Ubuntu service process ID from Windows. Use the [executable checksum](CETHIAH.md#windows-x64-installation) to identify this build.
