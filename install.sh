@@ -15,11 +15,6 @@ if [[ ! -x $cli || ( $mode == desktop && ! -x $gui ) ]]; then
   echo "Missing compiled executables. Run ./script/build-cethiah.sh first." >&2
   exit 1
 fi
-version=$("$cli" --version)
-[[ $version =~ ^cethiah\ v([0-9a-zA-Z._-]+)$ ]] || {
-  echo "Unexpected CLI version: $version" >&2; exit 1
-}
-release=${BASH_REMATCH[1]}
 bin=$HOME/.local/bin
 data=${XDG_DATA_HOME:-$HOME/.local/share}
 root=$data/cethiah
@@ -27,6 +22,14 @@ apps=$data/applications
 [[ $root == /* && $bin == /* && $bin != *['"$`%\']* && $bin != *$'\n'* ]] || {
   echo "Unsupported application directory for a desktop entry" >&2; exit 1
 }
+# Even --version can initialize logging. Keep it in Cethiah's own profile.
+version=$(CETHIAH_ISOLATED_PROFILE=1 OPENCODE_DISABLE_AUTOUPDATE=1 \
+  XDG_CONFIG_HOME="$root/config" XDG_DATA_HOME="$root/data" XDG_STATE_HOME="$root/state" XDG_CACHE_HOME="$root/cache" \
+  "$cli" --version)
+[[ $version =~ ^cethiah\ v([0-9a-zA-Z._-]+)$ ]] || {
+  echo "Unexpected CLI version: $version" >&2; exit 1
+}
+release=${BASH_REMATCH[1]}
 mkdir -p "$bin" "$root/releases"
 agents="$root/config/opencode/agents"
 mkdir -p "$agents"
@@ -69,6 +72,8 @@ fi
 export CETHIAH_ISOLATED_PROFILE=1 OPENCODE_DISABLE_AUTOUPDATE=1 OPENCODE_DESKTOP_SERVER_CHANNEL=local
 export RUNE_DIRS_ROOT="$root/rune"
 export XDG_STATE_HOME="$root/state" XDG_DATA_HOME="$root/data"
+# Preserve the user's GitHub CLI login before isolating Cethiah's config.
+export GH_CONFIG_DIR="${GH_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/gh}"
 export XDG_CONFIG_HOME="$root/config" XDG_CACHE_HOME="$root/cache"
 unset OPENCODE_DESKTOP_CLI_DEV OPENCODE_DESKTOP_REUSE_SERVER OPENCODE_DESKTOP_ISOLATED_SERVER
 unset OPENCODE_DB OPENCODE_CONFIG_DIR OPENCODE_CONFIG OPENCODE_CONFIG_CONTENT SEER_HEX

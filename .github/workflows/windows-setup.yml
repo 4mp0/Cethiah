@@ -6,6 +6,10 @@ on:
     paths:
       - '.github/workflows/windows-setup.yml'
       - 'script/build-cethiah.ps1'
+      - 'script/package-linux-cli.sh'
+      - 'script/cethiah-agents/**'
+      - 'install.sh'
+      - 'packages/desktop/plugins/wsl/**'
       - 'script/windows/**'
       - 'packages/desktop/plugins/cethiah-companion/character/manifest.json'
 permissions:
@@ -14,7 +18,39 @@ concurrency:
   group: windows-setup-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    outputs:
+      sha256: ${{ steps.pack.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-bun
+        with:
+          bun-version: '1.4.4'
+          install-flags: --ignore-scripts
+      - name: Compile Linux x64 CLI
+        working-directory: packages/cli
+        env:
+          OPENCODE_CHANNEL: local
+        run: |
+          export OPENCODE_VERSION=$(bun -p 'require("./package.json").version')
+          bun run build --single --skip-web-ui --skip-install --skip-ripgrep
+      - name: Package Linux x64 CLI
+        id: pack
+        run: |
+          ./script/package-linux-cli.sh
+          echo "sha256=$(cut -d' ' -f1 artifacts/linux/cethiah-linux-x64.tar.gz.sha256)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Cethiah-Linux-x64-CLI
+          path: artifacts/linux/*
+          compression-level: 0
+          if-no-files-found: error
   installer:
+    needs: linux
     runs-on: windows-2025
     timeout-minutes: 150
     steps:
@@ -30,7 +66,13 @@ jobs:
           if (!(Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
             choco install innosetup -y --no-progress
           }
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: Cethiah-Linux-x64-CLI
+          path: artifacts/linux
       - name: Build offline setup
+        env:
+          CETHIAH_LINUX_SHA256: ${{ needs.linux.outputs.sha256 }}
         shell: pwsh
         run: ./script/windows/package.ps1
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

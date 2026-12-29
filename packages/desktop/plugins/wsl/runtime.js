@@ -152,10 +152,32 @@ function validVersion(version) {
     return version === "local" || (/^\d/.test(version) && /^[A-Za-z0-9.+-]+$/.test(version));
 }
 
-// Cethiah does not yet publish a WSL CLI artifact. Keep the installer disabled
-// until the app can provide a Cethiah-owned binary instead of downloading upstream.
-runtime.installScript = function installScript() {
-    return null;
+// Only the Windows installer carries the same-run Linux archive and digest.
+// Resolve the sibling of the bundled host CLI, never a PATH or network fallback.
+runtime.installScript = function installScript(version, program, digest) {
+    if (!validVersion(version) || !/^[a-f0-9]{64}$/.test(digest || "")) return null;
+    const cli = (program || "").replace(/^\\\\\?\\/, "").replace(/\\/g, "/");
+    if (!/^[a-z]:\/.*\/opencode-cli\.exe$/i.test(cli)) return null;
+    const archive = cli.slice(0, cli.lastIndexOf("/") + 1) + "cethiah-linux-x64.tar.gz";
+    return [
+        "set -euo pipefail",
+        "umask 077",
+        '[[ $(uname -m) == x86_64 ]] || { echo "Cethiah requires an x64 distribution." >&2; exit 1; }',
+        `source_file=$(wslpath -u ${runtime.quote(archive)})`,
+        'work=$(mktemp -d)',
+        `trap 'rm -rf -- "$work"' EXIT`,
+        'cp -- "$source_file" "$work/cli.tar.gz"',
+        'cd "$work"',
+        `printf "%s  cli.tar.gz\\n" ${digest} | sha256sum -c -`,
+        "tar -xzf cli.tar.gz --no-same-owner",
+        'launcher="$HOME/.local/bin/cethiah"',
+        'if [[ -e "$launcher" || -L "$launcher" ]]; then',
+        '  [[ $(readlink "$launcher") == "${XDG_DATA_HOME:-$HOME/.local/share}/cethiah/cli/launch" ]] || { echo "A custom Cethiah launcher exists. Install manually." >&2; exit 1; }',
+        '  "$launcher" service stop </dev/null >/dev/null 2>&1 || true',
+        "fi",
+        "bash ./install.sh --cli-only",
+        "",
+    ].join("\n");
 };
 
 // Shared bash environment prelude: bounded login-shell PATH probe (merged ahead of inherited
@@ -294,13 +316,6 @@ runtime.sidecarScript = function sidecarScript(opencode, password, port, package
         `exec ${runtime.quote(opencode)} --log-level ${packaged ? "warn" : "info"} serve --hostname 0.0.0.0 --port ${port}`,
         "",
     ].join("\n");
-};
-
-// Best-effort stop of the shared WSL background service (used only before replacing the CLI
-// binary in `installCli`, never on app quit).
-runtime.stopServiceScript = function stopServiceScript(opencode) {
-    const bin = runtime.quote(opencode);
-    return `if [ -x ${bin} ]; then ${bin} service stop </dev/null >/dev/null 2>&1 || true; fi\n`;
 };
 
 // Depth-tracking POSIX awk scanner (mawk/gawk compatible): reads a full JSON object across

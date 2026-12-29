@@ -8,6 +8,7 @@
 const plugin = require("@opencode/plugin");
 const machine = require("./machine");
 const runtime = require("./runtime");
+const artifact = require("./artifact");
 const service = require("./service");
 const decode = require("./decode");
 
@@ -325,17 +326,10 @@ module.exports = plugin.defineApp((ctx) => {
     }
 
     async function installCli(distro, attempt) {
-        const script = runtime.installScript(Server.Version() || "");
+        const script = runtime.installScript(Server.Version() || "", App.CliCommand()?.program, artifact.sha256);
         if (!script) {
             dispatch({ type: "job.failed", distro, attempt, message: I18n.T("error.installOpencode") });
             return;
-        }
-        // Stop any running shared WSL service before replacing the binary so `cli.installed`
-        // starts the upgraded service cleanly.
-        const [found] = await wsl(runtime.sh(runtime.DISCOVER_SCRIPT, distro), runtime.TIMEOUT);
-        const existing = found && found.ok ? runtime.firstLine(found.stdout) : null;
-        if (existing) {
-            await wsl(runtime.sh(runtime.stopServiceScript(existing), distro), runtime.TIMEOUT);
         }
         const [out, err] = await wsl(runtime.inDistro(["bash", "-lc", script], distro), runtime.INSTALL_TIMEOUT);
         const failed = out ? runtime.failed(out, I18n.T("error.installOpencode")) : err;

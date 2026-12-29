@@ -1,6 +1,13 @@
 # Build one offline installer. No toolchain is needed on the destination PC.
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
+$linux = Join-Path $root 'artifacts/linux/cethiah-linux-x64.tar.gz'
+$digest = $env:CETHIAH_LINUX_SHA256
+if ($digest -or $env:GITHUB_ACTIONS -eq 'true') {
+    if ($digest -cnotmatch '^[0-9a-f]{64}$' -or (Get-FileHash -LiteralPath $linux -Algorithm SHA256).Hash -ne $digest) {
+        throw 'Linux CLI checksum mismatch or missing build digest.'
+    }
+}
 $destination = Join-Path $root 'artifacts/setup'
 $stage = Join-Path $env:TEMP ("cethiah-" + [guid]::NewGuid().ToString('N'))
 if ([Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture.ToString() -ne 'X64') { throw 'Build on Windows x64.' }
@@ -12,6 +19,12 @@ if ($version -notmatch '^\d+\.\d+\.\d+([.-][a-zA-Z0-9.-]+)?$') { throw 'Invalid 
 New-Item -ItemType Directory -Force -Path $destination | Out-Null
 $jobs = if ($env:GITHUB_ACTIONS -eq 'true') { 3 } else { 1 }
 & (Join-Path $root 'script/build-cethiah.ps1') -Output $stage -Jobs $jobs
+if ($digest) {
+    $archive = Join-Path $stage 'cethiah-linux-x64.tar.gz'
+    Copy-Item -LiteralPath $linux -Destination $archive
+    if ((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash -ne $digest) { throw 'Staged CLI checksum mismatch.' }
+    Set-Content -LiteralPath (Join-Path $stage 'plugins/wsl/artifact.js') -Value "module.exports = { sha256: '$digest' };" -Encoding Ascii
+}
 Copy-Item -LiteralPath (Join-Path $root 'LICENSE') -Destination (Join-Path $stage 'LICENSE.txt')
 foreach ($entry in @('opencode-cli.exe','opencode-desktop.exe','cethiah-desktop.cmd','cethiah.cmd','plugins/cethiah-companion/character/manifest.json')) {
     if (!(Test-Path -LiteralPath (Join-Path $stage $entry) -PathType Leaf)) { throw "Missing payload file $entry" }

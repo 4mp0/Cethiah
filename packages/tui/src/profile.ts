@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto"
 import { lstatSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs"
 import { homedir } from "node:os"
-import { dirname, isAbsolute, join, resolve, sep } from "node:path"
+import { dirname, isAbsolute, join, parse, resolve, sep } from "node:path"
 import { snapshot, validate, merge } from "./profile-bundle"
 import { download, revision, upload } from "./profile-github"
 
@@ -11,8 +11,9 @@ type Change = { path: string; before: string | null; after: string | null }
 class Problem extends Error {}
 
 function check(path: string) {
-  let dir = "/"
-  for (const part of resolve(path).split(sep).filter(Boolean)) {
+  const absolute = resolve(path)
+  let dir = parse(absolute).root
+  for (const part of absolute.slice(dir.length).split(sep).filter(Boolean)) {
     dir = join(dir, part)
     if (lstatSync(dir, { throwIfNoEntry: false })?.isSymbolicLink())
       throw new Problem("Choose a path without symbolic links.")
