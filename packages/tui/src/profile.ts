@@ -161,7 +161,7 @@ export async function run(args: string[]): Promise<Result> {
       const files = validate(bundle.files)
       const text = JSON.stringify({ format, files }, null, 2) + "\n"
       if (Buffer.byteLength(text) > limit) throw new Problem("Backup exceeds 900 KiB.")
-      if (!Object.keys(files).length) throw new Problem("No portable settings found.")
+      if (!Object.keys(files).length) throw new Problem("No portable settings found." + bundle.summary)
       const previous = github ? await revision(target) : "new"
       if (!github && read(target) !== null)
         throw new Problem("Choose a new filename. Existing files are never overwritten.")
@@ -169,7 +169,7 @@ export async function run(args: string[]): Promise<Result> {
         action,
         token,
         ["export", github, target, previous, text],
-        "Review included files for secrets, especially Markdown. Authentication and history are excluded.",
+        "Review included files for secrets, especially Markdown. Authentication and history are excluded." + bundle.summary,
         [...Object.keys(files).map((p) => `Include: ${p}`), ...bundle.skipped.map((p) => `Skipped: ${p}`)],
       )
       if (preview) return preview
@@ -187,7 +187,7 @@ export async function run(args: string[]): Promise<Result> {
     if (!source) throw new Problem("Backup missing or empty.")
     const files = decode(source)
     if (!Object.keys(files).length)
-      throw new Problem("No compatible files. Select the OpenCode config folder or a Cethiah backup.")
+      throw new Problem("No compatible files. Select a config folder or a Cethiah backup." + (portable?.summary ?? ""))
     // JSON and JSONC describe one logical config. Never create an overriding
     // sibling file when the destination already has the other extension.
     for (const base of ["opencode.json", "cli.json"]) {
@@ -212,7 +212,7 @@ export async function run(args: string[]): Promise<Result> {
       action,
       token,
       ["import", github, target, root, existing],
-      "Import only trusted content. MCP servers stay disabled. Replace overwrites conflicting definitions.",
+      "Import only trusted content. MCP servers stay disabled. Replace overwrites conflicting definitions." + (portable?.summary ?? ""),
       [
         ...existing.map(
           (c) => `${c.before === null ? "New" : c.before === c.incoming ? "Identical" : "Conflict"}: ${c.path}`,

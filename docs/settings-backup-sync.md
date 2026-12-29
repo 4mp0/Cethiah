@@ -8,6 +8,8 @@ Choose **Local file** to export a new JSON file or import a trusted profile or c
 
 Review the grouped file counts and paths. A conflict means the incoming file differs from an existing file. **Keep local versions** preserves local conflicts while adding new settings. **Replace conflicting files** is available only for conflicting imports and pulls. **Cancel** discards the preview. Changing the destination requires another preview.
 
+Export and folder previews list skipped paths and count the reasons. Agent Markdown can include a numeric `temperature` from 0 through 2. A file with unsupported metadata, including permission overrides, is skipped in full. Review those files locally before transferring them. Removing permission rules can change what an agent is allowed to do.
+
 ## First-time GitHub setup
 
 Install the GitHub CLI and sign in on each device with `gh auth login`. Create a private repository in GitHub, or run:

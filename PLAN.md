@@ -51,7 +51,7 @@ check off an item only after the change and its verification are complete.
 - [x] Gate Linux previews and final audio on speech, batch short phrases and clear unedited previews on empty results.
 - [x] Narrow offline transcript cleanup to known sound labels so paired punctuation in technical text is retained. Built and installed on Linux in a single-job build. Verified binary and plugin equality and passed all 14 desktop guardrails.
 - [ ] Measure first-word latency, stop-to-draft time and accuracy with quiet speech, fan noise, keyboard clicks and background conversation on real devices.
-- [x] Confirm server discovery on Linux with the installed CLI. Orchestrator, Study and Technical Guide are primary agents. Researcher is a subagent. The live location exposed 20 skills and six search providers.
+- [x] Confirm server discovery on Linux with the installed CLI. Orchestrator, Study and Technical Guide are primary agents. Researcher is a subagent. The installed service exposed 15 skills in the default location, 24 in the checkout and six search providers. All ten user skills were present.
 - [ ] Review agent switching, mixed technical vocabulary and source-backed research on both desktops.
 
 ### Performance and companion playback
@@ -188,6 +188,8 @@ Cethiah repository.
 - [ ] User launch and visual acceptance of the installed build.
 
 ### P1 — verify settings backup and sync
+
+- [x] Preserve numeric agent temperatures and summarize skipped files by reason. The installed Linux preview included 20 of 25 agents and 8 of 10 skills. Five agents had unsupported metadata and two skills triggered privacy filters. Disposable profiles verified round trips and rollback without exporting the live profile.
 
 - [x] Implement local import/export and GitHub profile transfer with preview
   and rollback. Focused profile tests passed in CI.

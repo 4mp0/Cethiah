@@ -11,6 +11,8 @@ const identifier = /^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,99}$/
 
 export class ProfileConflict extends Error {}
 
+class SkipMarkdown extends Error {}
+
 function invalid(): never {
   throw new Error("Unsafe or unsupported profile content")
 }
@@ -267,7 +269,7 @@ function project(input: Record<string, unknown>, cli: boolean, strict: boolean) 
 function portable(path: string, content: string, strict: boolean) {
   if (Buffer.byteLength(content) > maximum) invalid()
   if (path.endsWith(".md")) {
-    if (!safe(content)) invalid()
+    if (!safe(content)) throw new SkipMarkdown("potentially private text or local references")
     // Accept plain Markdown or simple YAML metadata, never an executable
     // frontmatter engine or inline permission/request overrides.
     const body = content.trimStart()
@@ -281,12 +283,13 @@ function portable(path: string, content: string, strict: boolean) {
           .every(
             (line) =>
               !line.trim() ||
+              (/^agents?\//.test(path) && /^temperature:[ \t]+(?:[01](?:\.\d+)?|2(?:\.0+)?)[ \t]*$/.test(line)) ||
               /^(?:name|description|mode|model|variant|color|steps|hidden|disabled|agent|subagent|subtask|disable-model-invocation):/.test(
                 line,
               ),
           )
       )
-        invalid()
+        throw new SkipMarkdown("unsupported Markdown metadata")
     }
     return content
   }
@@ -321,11 +324,16 @@ export function validate(files: unknown): Record<string, string> {
   return output
 }
 
-export function snapshot(root: string): { files: Record<string, string>; skipped: string[] } {
+export function snapshot(root: string) {
   const files: Record<string, string> = {}
   const skipped: string[] = []
+  const reasons = new Map<string, number>()
+  function skip(path: string, reason: string) {
+    skipped.push(path)
+    reasons.set(reason, (reasons.get(reason) ?? 0) + 1)
+  }
   const info = lstatSync(root, { throwIfNoEntry: false })
-  if (!info) return { files, skipped }
+  if (!info) return { files, skipped, summary: "" }
   if (!info.isDirectory()) invalid()
   let bytes = 0
   let count = 0
@@ -333,15 +341,13 @@ export function snapshot(root: string): { files: Record<string, string>; skipped
   function visit(path: string) {
     if (++scanned > 8192) invalid()
     if (path.length > 240) {
-      skipped.push(path)
-      return
+      return skip(path, "path too long")
     }
     const file = join(root, path)
     const stat = lstatSync(file, { throwIfNoEntry: false })
     if (!stat) return
     if (stat.isSymbolicLink()) {
-      skipped.push(path)
-      return
+      return skip(path, "symbolic link")
     }
     if (stat.isDirectory() && !configs.includes(path)) {
       for (const entry of readdirSync(file).sort()) {
@@ -351,20 +357,19 @@ export function snapshot(root: string): { files: Record<string, string>; skipped
     }
     if (!allowed(path)) return
     if (!stat.isFile() || stat.nlink !== 1 || stat.size > maximum) {
-      skipped.push(path)
-      return
+      return skip(path, "linked, special or oversized file")
     }
     try {
       files[path] = portable(path, readFileSync(file, "utf8"), false)
-    } catch {
-      skipped.push(path)
-      return
+    } catch (error) {
+      return skip(path, error instanceof SkipMarkdown ? error.message : "unreadable or unsupported file")
     }
     bytes += Buffer.byteLength(files[path])
     if (++count > 512 || bytes > total) invalid()
   }
   for (const path of [...configs, ...directories]) visit(path)
-  return { files: validate(files), skipped }
+  const summary = Array.from(reasons, ([reason, count]) => `${count} (${reason})`).join(", ")
+  return { files: validate(files), skipped, summary: summary ? ` Skipped ${summary}.` : "" }
 }
 
 export function merge(path: string, current: string, incoming: string, replace: boolean): string {
