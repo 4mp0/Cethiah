@@ -18,6 +18,7 @@ check off an item only after the change and its verification are complete.
 - [x] Replace product references in 64 languages and remove the About page's automatic upstream contributors request. Preserve third-party credits and provider names.
 - [x] Package a private Linux x64 CLI and wire explicit WSL setup to the same build's checksum. Verified extraction and local installation in an isolated Linux home.
 - [x] [Windows Server 2025 installation review](https://github.com/4mp0/cethiah/actions/runs/52420928742/job/162156393653) verified both checksums, installed `d111878e23`, upgraded in place to `212c8cac2f`, launched both CLIs and removed the app. PATH was restored and a synthetic user agent survived upgrade and uninstall. Both packages use the same 2.6.6 version label.
+- [x] [Installed Windows CLI](https://github.com/4mp0/cethiah/actions/runs/52421514177/job/162158406257) exported a profile to a path containing spaces, identified an agent conflict, preserved the local edit on merge, replaced it on request and restored it on rollback.
 - [ ] Verify the newer WSL-enabled installer after packaging, then exercise WSL provisioning and interactive desktop launch on Windows.
 - [ ] Complete the private GitHub round trip with synthetic profiles. The current gh credential cannot create a private repository (HTTP 403).
 

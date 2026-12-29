@@ -42,6 +42,9 @@ jobs:
             $files = gh api "$api/runs/$($run.id)/artifacts" | ConvertFrom-Json
             if ($LASTEXITCODE) { throw 'Could not list setup files.' }
             if ($files.artifacts | Where-Object { $_.name -eq 'Cethiah-Windows-x64-Setup' -and !$_.expired }) {
+              if (!$releases.Count -and ($files.artifacts | Where-Object { $_.name -eq 'Cethiah-Linux-x64-CLI' })) {
+                'linux=true' >> $env:GITHUB_OUTPUT
+              }
               $releases += $run
               Write-Host "Selected run $($run.id) at $($run.head_sha)"
             }
@@ -62,8 +65,17 @@ jobs:
           github-token: ${{ github.token }}
           run-id: ${{ steps.packages.outputs.current }}
           path: current
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        if: steps.packages.outputs.linux == 'true'
+        with:
+          name: Cethiah-Linux-x64-CLI
+          github-token: ${{ github.token }}
+          run-id: ${{ steps.packages.outputs.current }}
+          path: linux
       - name: Install, upgrade in place and remove the desktop
         shell: pwsh
+        env:
+          HAS_LINUX: ${{ steps.packages.outputs.linux }}
         run: |
           $ErrorActionPreference = 'Stop'
           $app = Join-Path $env:LOCALAPPDATA 'Programs/Cethiah'
@@ -94,6 +106,17 @@ jobs:
             if ((Get-Content -Raw -LiteralPath $agent).Trim() -ne 'Synthetic study preferences') { throw 'Profile changed during upgrade.' }
             Write-Host "$stage installed $version with digest $hash"
           }
+          $archive = Join-Path $app 'cethiah-linux-x64.tar.gz'
+          if ($env:HAS_LINUX -eq 'true') {
+            $expected = (Get-FileHash -LiteralPath 'linux/cethiah-linux-x64.tar.gz' -Algorithm SHA256).Hash.ToLowerInvariant()
+            $digest = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash
+            if ($digest -ne $expected) { throw 'Installed WSL archive differs from the Linux build.' }
+            $plugin = Get-Content -LiteralPath (Join-Path $app 'plugins/wsl/artifact.js') -Raw
+            if ($plugin.Trim() -cne "module.exports = { sha256: '$expected' };") { throw 'Installed WSL digest is incorrect.' }
+            Write-Host "Verified installed Linux CLI archive and WSL plugin digest $expected"
+          } elseif (Test-Path -LiteralPath $archive) {
+            throw 'Cannot verify installed WSL archive without a matching Linux build.'
+          }
           function Invoke-CethiahProfile {
             $result = & (Join-Path $app 'cethiah.cmd') profile @args | ConvertFrom-Json
             if ($LASTEXITCODE -or !$result.ok) { throw "Profile $($args[0]) failed. $($result.message)" }
@@ -120,5 +143,6 @@ jobs:
           $process = Start-Process -FilePath $uninstaller.FullName -ArgumentList $options -Wait -PassThru
           if ($process.ExitCode -or (Test-Path (Join-Path $app 'opencode-desktop.exe')) -or (Test-Path (Join-Path $app 'cethiah.cmd'))) { throw 'Incomplete uninstall.' }
           if ([Environment]::GetEnvironmentVariable('Path', 'User') -ne $original) { throw 'Terminal PATH not restored.' }
+          if (Test-Path -LiteralPath $archive) { throw 'Bundled Linux archive remained after uninstall.' }
           if ((Get-Content -Raw -LiteralPath $agent).Trim() -ne 'Synthetic study preferences') { throw 'Profile removed.' }
           'Verified installation, CLI startup, in-place upgrade, PATH restoration, removal and preserved profile.' >> $env:GITHUB_STEP_SUMMARY

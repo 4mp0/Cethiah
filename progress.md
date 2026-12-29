@@ -9,6 +9,7 @@
 - [x] Add desktop performance settings, incremental cleanup and Linux automatic mode.
 - [ ] Review live memory pressure, recovery and motion on the ThinkPad.
 - [x] [Windows Server 2025](https://github.com/4mp0/cethiah/actions/runs/52420928742/job/162156393653) verified an in-place upgrade between two 2.6.6 installers, CLI startup, PATH restoration, uninstall and preservation of user data.
+- [x] [Installed Windows CLI](https://github.com/4mp0/cethiah/actions/runs/52421514177/job/162158406257) exported a profile to a path containing spaces, identified an agent conflict, preserved the local edit on merge, replaced it on request and restored it on rollback.
 - [ ] Verify WSL setup and interactive desktop behavior on Windows.
 
 ## Live discovery
