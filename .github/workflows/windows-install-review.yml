@@ -158,16 +158,22 @@ jobs:
           $location = Join-Path $env:RUNNER_TEMP 'CethiahReview'
           wsl.exe --import CethiahReview $location $file --version 2
           if ($LASTEXITCODE) { throw 'WSL 2 import failed on the hosted runner.' }
+          wsl.exe -d CethiahReview --user root --exec useradd --create-home --shell /bin/bash review
+          if ($LASTEXITCODE) { throw 'Could not prepare the Ubuntu account.' }
           Set-Location (Join-Path $env:LOCALAPPDATA 'Programs/Cethiah')
           @'
-          const { execFileSync } = require("node:child_process")
+          const { execFileSync, spawn } = require("node:child_process")
+          const { setTimeout: wait } = require("node:timers/promises")
           const path = require("node:path")
           const fs = require("node:fs")
           const runtime = require("./plugins/wsl/runtime.js")
+          const service = require("./plugins/wsl/service.js")
           const artifact = require("./plugins/wsl/artifact.js")
           const version = fs.readFileSync("opencode-cli.version", "utf8").trim()
           const distro = "CethiahReview"
-          const wsl = args => execFileSync(path.join(process.env.SystemRoot, "System32", "wsl.exe"), args, {
+          const program = path.join(process.env.SystemRoot, "System32", "wsl.exe")
+          const account = args => args[0] === "-d" ? [...args.slice(0, 2), "--user", "review", ...args.slice(2)] : args
+          const wsl = args => execFileSync(program, account(args), {
             encoding: "utf8", timeout: 180000, stdio: ["ignore", "pipe", "inherit"]
           })
           const installed = runtime.parseInstalled(wsl(["--list", "--verbose"]))
@@ -176,13 +182,53 @@ jobs:
           if (!script) throw Error("Installed plugin could not locate its bundled CLI")
           console.log(wsl(runtime.inDistro(["bash", "-lc", script], distro)))
           const cli = runtime.firstLine(wsl(runtime.sh(runtime.DISCOVER_SCRIPT, distro)))
-          if (!cli) throw Error("Could not discover Cethiah")
+          if (cli !== "/home/review/.local/bin/cethiah") throw Error("CLI missing from the regular user's home")
           const output = wsl(runtime.sh(runtime.versionScript(runtime.quote(cli)), distro))
           if (runtime.parseVersion(output) !== version) throw Error("Wrong Linux CLI version")
           console.log("Discovered", cli, output.trim())
+          async function connect() {
+            const marker = crypto.randomUUID()
+            const collector = service.createRegistrationCollector(marker)
+            const watcher = spawn(program, account(runtime.inDistro(["bash", "-se"], distro)), {
+              stdio: ["pipe", "pipe", "inherit"], timeout: 90000
+            })
+            // Registration includes a short-lived credential. Never log the stream.
+            watcher.stdout.setEncoding("utf8").on("data", chunk => collector.push(chunk))
+            watcher.stdin.end(runtime.serviceSidecarScript(cli, marker, {}, "local"))
+            try {
+              const deadline = Date.now() + runtime.HEALTH_TIMEOUT * 1000
+              while (!collector.done && watcher.exitCode === null && Date.now() < deadline) await wait(50)
+              const reg = collector.registration
+              if (!reg) throw Error("WSL service registration unavailable")
+              const request = service.infoProbeRequest(reg.url, reg.password, runtime.SERVICE_PROBE_TIMEOUT)
+              const headers = {}
+              if (request.basicAuth) {
+                const auth = request.basicAuth
+                headers.Authorization = "Basic " + Buffer.from(auth.user + ":" + auth.password).toString("base64")
+              }
+              const signal = AbortSignal.timeout(request.timeout * 1000)
+              while (!signal.aborted) {
+                const response = await fetch(request.url, { headers, signal, redirect: "error" }).catch(() => null)
+                const json = response ? await response.json() : null
+                const answer = { ok: response?.ok, status: response?.status ?? 0, json }
+                if (service.isHealthyInfo(answer) && service.pidMatches(json, reg.pid)) {
+                  console.log("Windows reached the registered Ubuntu service and verified its PID")
+                  return
+                }
+                if (!service.isRetryableStatus(answer, reg.pid, true)) break
+                await wait(100)
+              }
+              throw Error("Windows could not verify the Ubuntu service")
+            } finally {
+              collector.clear()
+              watcher.kill()
+              wsl(runtime.inDistro([cli, "service", "stop"], distro))
+            }
+          }
+          connect().catch(error => { console.error(error.message); process.exitCode = 1 })
           '@ | node -
           if ($LASTEXITCODE) { throw 'WSL provisioning failed.' }
-          'Installed and started the bundled Linux CLI inside Ubuntu 24.04 on WSL 2.' >> $env:GITHUB_STEP_SUMMARY
+          'Installed as a regular Ubuntu 24.04 user on WSL 2 and verified the registered service from Windows.' >> $env:GITHUB_STEP_SUMMARY
       - name: Remove desktop and verify retained profile
         if: always() && steps.upgrade.outcome == 'success'
         shell: pwsh
