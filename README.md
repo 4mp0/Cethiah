@@ -85,6 +85,12 @@ The Cethiah companion lives in
 Its idle window is compact, activity captions are removed, and the window grows
 only while showing a reply. The companion stays on one display and has no roaming timer. Hyprland pins it across workspaces. The [16-pose sheet](docs/companion/cethiah-blonde.png) uses a blonde swept bun, red ribbon and warm brown complexion. The renderer uses 20 sequences of 60 distinct frames each, derived from the original 16 drawings and nine additional [expression keys](docs/companion/cethiah-expression-keys.png). See the [companion implementation plan](docs/companion/IMPLEMENTATION_PLAN.md).
 
+Search Settings for **Preview companion** to see a sample bubble for eight seconds. It works without sending a prompt. Click the character to dismiss it early.
+
+### Linux release cleanup
+
+Run `./script/prune-cethiah-releases.sh` from the checkout to list older builds and their sizes. Review the list before using `--apply`. The script keeps active, previous and running installations and skips releases with unrecognized top-level files. It never removes profile directories. Run it from the host after installation has finished.
+
 ### Settings → Performance
 
 Choose **Balanced** for full motion or **Saver** to pause idle motion, sample 12 frames per gesture and request an incremental cache cleanup. **Reclaim unused memory** runs cleanup on demand. Open tabs and drafts stay in place.

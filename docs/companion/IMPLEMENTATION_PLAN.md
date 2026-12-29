@@ -8,6 +8,10 @@ The [second reference sheet](cethiah-expression-keys.png) adds separately genera
 - [x] Bake the new keys into idle, blink and both speaking takes. Validate all manifest assets and 60 distinct frames per take.
 - [ ] Verify the new playback in the running native app after restart.
 
+## Local playback review
+
+In desktop settings, search for **Preview companion**. Use **Preview** with an empty session. The companion should show a local sample without contacting a model. Let it expire after eight seconds and repeat with a click to dismiss. Verify at 75%, 100% and 125%, then enable reduced motion and confirm that the text still appears while the sprite remains still. Change sessions mid-preview to check cancellation. Use real sessions separately for streaming and terminal reactions.
+
 ## Current art direction
 
 - [x] Retain the Kaguya-inspired swept bun, burgundy ribbon, collar and ruby eyes. Use fully blonde hair and a morena complexion.
@@ -179,7 +183,7 @@ Provide controls for enable/disable, autonomous behavior, animation intensity/qu
 - [x] Implement a manifest-driven lazy image loader and reusable sprite player with looping, one-shot playback, interruption, pause/resume, and disposal.
 - [x] Integrate frame playback with mood/activity pose selection and suspend playback while the companion window is closed.
 - [x] Accept up to 60 animation frames per state and play at 60 fps; focused tests cover a full 60-frame loop and reject 61-frame states.
-- [ ] Add reviewed multi-frame character artwork for idle, breathing, and expression transitions. The initial draft needs closer identity matching before integration.
+- [x] Integrate reviewed idle, breathing and expression frames using registered artwork and the offline mesh.
 - [ ] Validate pose playback, timed blink, reduced-motion stop, and breathing cadence in the native Linux window. Source checks and CI cover state logic, but this live visual/performance run is still required.
 - **Exit:** current state changes and timers are bounded and interruptible; full multi-frame animation remains blocked on artwork.
 

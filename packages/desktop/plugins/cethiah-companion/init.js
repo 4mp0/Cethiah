@@ -9,7 +9,11 @@ const { companionWindowsToPin } = require("./character/hyprland-workspace.js");
 const characterManifest = require("./character/manifest.json");
 
 const WINDOW_ID = "companion";
-const MAX_TEXT = 700;
+const SAMPLE = Object.freeze({
+    id: "local-companion-preview",
+    text: "This is how replies appear. Click the character to hide this preview.",
+    completed: true,
+});
 const REPLY_SECONDS = 8;
 const DEFAULT_BLINK_INTERVAL_SECONDS = 4.5;
 const COMPACT_BOUNDS = Object.freeze({ width: 132, height: 142 });
@@ -248,6 +252,9 @@ module.exports = plugin.defineWindow((ctx) => {
     // Don't expose a restored conversation when the desktop starts. Clicking
     // the character can reveal that reply, or dismiss a new one while it streams.
     let preview = { mode: "new", since: Date.now() };
+    // The native timeline version tracks transcript edits, busy state and
+    // reverts. Avoid reconstructing a long assistant turn on every sprite tick.
+    let cachedReply;
     let expiry = null;
     let renderedReplyVisible = false;
 
@@ -261,21 +268,35 @@ module.exports = plugin.defineWindow((ctx) => {
         const handle = task.delay(REPLY_SECONDS, () => {
             if (!expiry || expiry.handle !== handle) return;
             expiry = null;
+            const sample = preview.mode === "sample";
             preview = { mode: "new", since: Date.now() };
+            if (sample) {
+                syncCharacterPose();
+                scheduleBlink();
+                scheduleAutonomousIdle();
+            }
             syncWindowBounds();
             surface.Refresh();
         });
         expiry = { id, handle };
     }
     function latestReply() {
+        if (preview.mode === "sample") return SAMPLE;
+        if (cachedReply !== undefined) return cachedReply;
         const turns = Timeline.Turns();
         if (!Array.isArray(turns)) return null;
         const turn = turns[turns.length - 1];
-        return turn && turn.role === "assistant" && typeof turn.text === "string" && turn.text.trim() !== "" ? turn : null;
+        cachedReply = null;
+        if (turn?.role === "assistant" && typeof turn.text === "string") {
+            const text = turn.text.trim().replace(/^§\d{1,6}§(?:\s+|$)/, "").replace(/\s+/g, " ");
+            if (text) cachedReply = { ...turn, text };
+        }
+        return cachedReply;
     }
 
     function visible(turn) {
         if (!turn) return false;
+        if (turn === SAMPLE) return true;
         if (preview.mode === "show" && preview.id === turn.id) return true;
         return turn.timestamp >= preview.since;
     }
@@ -363,6 +384,7 @@ module.exports = plugin.defineWindow((ctx) => {
         frameless: true,
         transparent: true,
         onClose: () => {
+            cachedReply = undefined;
             cancelWorkspacePin();
             if (displayTask) task.cancel(displayTask);
             displayTask = null;
@@ -439,15 +461,12 @@ module.exports = plugin.defineWindow((ctx) => {
             const paper = shownReply && balloon && Images.State(balloon).status === "loaded" ? balloon : null;
             expireAfterReading(paper ? reply : null);
             if (paper) {
-                const text = reply.text.trim().replace(/^§\d{1,6}§(?:\s+|$)/, "");
-                const end = text.codePointAt(MAX_TEXT - 1) > 0xffff ? MAX_TEXT - 1 : MAX_TEXT;
-                const shown = text.length > MAX_TEXT ? `${text.slice(0, end)}…` : text;
                 const bubbleTop = Math.max(0, Math.floor((windowSize().height - REPLY_BOUNDS.height) / 2));
                 children.push(
                     ui.image({ key: `bubble-${reply.id}`, image: paper, w: 224, h: 132, pin: { left: 0, top: bubbleTop } }),
                     ui.col(
                         { key: `reply-${reply.id}`, pin: { left: 20, top: bubbleTop + 20 }, w: 166, h: 92, justify: "center", clip: true },
-                        [ui.text(shown, BODY)],
+                        [ui.text(reply.text, BODY)],
                     ),
                 );
             }
@@ -467,11 +486,20 @@ module.exports = plugin.defineWindow((ctx) => {
     });
 
     Timeline.Changed.Connect(() => {
+        cachedReply = undefined;
+        if (preview.mode === "sample") {
+            preview = { mode: "new", since: preview.since };
+            expireAfterReading(null);
+            syncCharacterPose();
+            scheduleBlink();
+            scheduleAutonomousIdle();
+        }
         syncWindowBounds();
         if (Windows.IsOpen(WINDOW_ID)) surface.Refresh();
     });
 
     function resolveCharacterPose() {
+        if (preview.mode === "sample") return "responding";
         if (isBlinking) return "blink";
         if (reactionMood) return reactionMood === "happy" ? "greeting" : reactionMood;
         const pose = visualForState(characterController.snapshot()).pose;
@@ -556,7 +584,7 @@ module.exports = plugin.defineWindow((ctx) => {
     function scheduleBlink(delaySeconds = getBlinkIntervalSeconds()) {
         cancelBlink();
         if (!Windows.IsOpen(WINDOW_ID) || motionReduced()) return;
-        if (saver) return;
+        if (saver || preview.mode === "sample") return;
         const generation = blinkGeneration;
         blinkTask = task.delay(delaySeconds * (0.85 + Math.random() * 0.3), () => {
             if (generation !== blinkGeneration) return;
@@ -575,7 +603,7 @@ module.exports = plugin.defineWindow((ctx) => {
 
     function scheduleAutonomousIdle() {
         cancelAutonomousIdle();
-        if (saver || !settings.Get().autonomousBehavior || motionReduced() || !Windows.IsOpen(WINDOW_ID)) return;
+        if (preview.mode === "sample" || saver || !settings.Get().autonomousBehavior || motionReduced() || !Windows.IsOpen(WINDOW_ID)) return;
         const generation = idleGeneration;
         const idleRevision = characterController.snapshot().revision;
         if (characterController.snapshot().activity !== "idle") return;
@@ -616,6 +644,7 @@ module.exports = plugin.defineWindow((ctx) => {
     });
 
     Sessions.RoutedChanged.Connect(() => {
+        cachedReply = undefined;
         cancelTerminal();
         expireAfterReading(null);
         preview = { mode: "new", since: Date.now() };
@@ -661,6 +690,31 @@ module.exports = plugin.defineWindow((ctx) => {
         cancelBlink();
         cancelAutonomousIdle();
         spritePlayer.dispose();
+    });
+
+    ctx.AddSetting({
+        id: "preview-reply",
+        title: "Preview companion",
+        description: "See a sample reply using the current size and motion settings.",
+        render: view => ui.settingsRow(
+            { id: "preview-reply", title: "Preview companion", description: "Show a sample bubble for eight seconds without sending a message." },
+            ui.button({
+                key: "preview-reply", text: "Preview",
+                onPress: view.Handler(() => {
+                    expireAfterReading(null);
+                    settleReaction();
+                    cancelBlink();
+                    cancelAutonomousIdle();
+                    preview = { mode: "sample", since: Date.now() };
+                    if (!Windows.IsOpen(WINDOW_ID)) toggle();
+                    else {
+                        syncWindowBounds();
+                        syncCharacterPose(true);
+                    }
+                    surface.Refresh();
+                }),
+            }),
+        ),
     });
 
     ctx.AddSetting({

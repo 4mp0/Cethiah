@@ -11,7 +11,10 @@ on:
       - 'install.sh'
       - 'packages/desktop/plugins/wsl/**'
       - 'script/windows/**'
-      - 'packages/desktop/plugins/cethiah-companion/character/manifest.json'
+      - 'packages/desktop/plugins/cethiah-*/**'
+      - 'packages/desktop/features/dictation/**'
+      - 'packages/desktop/crates/hex-client/**'
+      - 'packages/tui/src/profile*.ts'
 permissions:
   contents: read
 concurrency:

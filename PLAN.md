@@ -21,6 +21,12 @@ check off an item only after the change and its verification are complete.
 - [ ] Complete the private GitHub round trip with synthetic profiles. The current gh credential cannot create a private repository (HTTP 403).
 
 
+### Companion and disk usage
+
+- [x] Add a local eight-second sample reply under Preview companion. Cache the displayed turn until timeline or session changes.
+- [x] Inventory user-local releases and provide an opt-in cleanup command that keeps active, previous and running binaries.
+- [ ] Verify the preview, click dismissal, expiry and size return in a running desktop.
+
 ### General assistance and dictation
 
 - [x] Keep the composer compact. Add a task guide for study, research, technical work and code, with editable drafts and optional agent selection.
@@ -191,12 +197,12 @@ Cethiah repository.
   and migrations are implemented and tested.
 - [x] Route desktop help, bug reports and feedback to Cethiah. Bundle offline release notes and link the local installation guide in Settings.
 - [x] Filter absolute skill and instruction paths and common filesystem references in profile text.
-- [ ] Finish remaining translated release copy and publish Cethiah-specific release artifacts.
+- [x] Update Cethiah desktop release wording and publish Cethiah-specific private build artifacts.
+- [ ] Review translated copy with native speakers and verify the Windows setup with bundled WSL support.
 - [x] Retire the stale translated upstream README files; the new Cethiah root
   README no longer links to them.
 - [x] Audit the five workflows. PR comments and labels use the current repository context. Release notes use `GITHUB_REPOSITORY`. Health and checks have no upstream write step.
-- [ ] Publish a Cethiah-owned CLI artifact and wire WSL setup to that artifact
-  before re-enabling automatic installation.
+- [x] Publish the [private Linux x64 CLI](https://github.com/4mp0/cethiah/actions/runs/52419730844/artifacts/18102221613) and wire opt-in WSL installation to the verified same-run archive.
 
 ### P2 — sustainable desktop builds
 
@@ -223,8 +229,7 @@ The script enters the desktop workspace and reuses its target directory. The ins
 - [x] Push consolidated `dev` to `origin/dev` and verify the GitHub revision
   `30d3f3e002`.
   The local consolidation includes the repair branch specialist definitions.
-- [ ] Cethiah's own WSL CLI artifact remains a tracked dependency before
-  automatic install can return.
+- [x] [Linux packaging succeeded](https://github.com/4mp0/cethiah/actions/runs/52419730844/job/162152316664) for `9bba8b997e`. Verify explicit installation on a real WSL distribution before changing default behavior.
 - [ ] Do not force-push `dev`, merge a failed build, or claim a live Linux
   acceptance test that was not run.
 
