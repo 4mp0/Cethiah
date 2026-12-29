@@ -158,7 +158,7 @@ jobs:
           $location = Join-Path $env:RUNNER_TEMP 'CethiahReview'
           wsl.exe --import CethiahReview $location $file --version 2
           if ($LASTEXITCODE) { throw 'WSL 2 import failed on the hosted runner.' }
-          wsl.exe -d CethiahReview --user root --exec useradd --create-home --shell /bin/bash review
+          wsl.exe -d CethiahReview --user root --exec /usr/sbin/useradd --create-home --shell /bin/bash review
           if ($LASTEXITCODE) { throw 'Could not prepare the Ubuntu account.' }
           Set-Location (Join-Path $env:LOCALAPPDATA 'Programs/Cethiah')
           @'
