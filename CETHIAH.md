@@ -34,14 +34,14 @@ work. Use focused branches based on `origin/dev`, target pull requests at
 ## Windows x64 installation
 
 Sign in to GitHub with access to this private repository. Download the
-[December 29 Windows installer ZIP](https://github.com/4mp0/cethiah/actions/runs/52420505515/artifacts/18105047268)
+[December 29 Windows installer ZIP](https://github.com/4mp0/cethiah/actions/runs/52427794253/artifacts/18106494756)
 and extract it. Several builds report version 2.6.6. For this specific build
-(`04e0c511cb`), open PowerShell in the extracted folder and verify the
+(`e27733e142`), open PowerShell in the extracted folder and verify the
 executable before launching it.
 
 ```powershell
 $setup = '.\Cethiah-2.6.6-Windows-x64-Setup.exe'
-$expected = '36DCD0A7C8EE4A90841CA691B5591C7D010AC27013C668A9436CF6456F453D29'
+$expected = '36F4BFE69C35CB1ACFE583543C7AED25DB121CE9A77F45FDB063EBA05630866C'
 if ((Get-FileHash -LiteralPath $setup -Algorithm SHA256).Hash -eq $expected) {
     Start-Process -FilePath $setup -Wait
 } else {

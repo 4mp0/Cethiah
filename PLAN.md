@@ -11,6 +11,8 @@ check off an item only after the change and its verification are complete.
 
 ### Release evidence, December 29
 
+- [x] [Latest Windows installer](https://github.com/4mp0/cethiah/actions/runs/52427794253/artifacts/18106494756) at `e27733e142` passed the [upgrade and WSL review](https://github.com/4mp0/cethiah/actions/runs/52433725628/job/162199420319) from `04e0c511cb`. The runner verified the installed archive, restored synthetic settings and matched the Ubuntu service process ID from Windows. Use the [executable checksum](CETHIAH.md#windows-x64-installation) to identify this build.
+
 - [x] Rebuilt the Linux CLI and native app. Compared the installed binaries and plugins against the local build. The earlier live ThinkPad observation showed a pinned 132 × 142 companion on one 1366 × 768 display.
 - [x] Verified local export, preview, merge, replace, stale preview refusal and rollback on synthetic Linux profiles. Rollback rejected subsequent edits. Export mode was 0600.
 - [x] Verified exclusion of seeded provider keys, OAuth files, MCP environment and headers. Keep Markdown review in the workflow because ordinary prose can still contain private information.
@@ -21,7 +23,8 @@ check off an item only after the change and its verification are complete.
 - [x] [Installed Windows CLI](https://github.com/4mp0/cethiah/actions/runs/52421514177/job/162158406257) exported a profile to a path containing spaces, identified an agent conflict, preserved the local edit on merge, replaced it on request and restored it on rollback.
 - [x] [Windows x64 setup](https://github.com/4mp0/cethiah/actions/runs/52420505515/artifacts/18105047268) built at `04e0c511cb`. The [Windows Server 2025 review](https://github.com/4mp0/cethiah/actions/runs/52426282437/job/162174490432) upgraded from `212c8cac2f`, compared the installed Linux archive and plugin checksum with the same run's Linux build, verified CLI backup and rollback, then uninstalled and checked PATH and profile preservation.
 - [x] [WSL 2 provisioning](https://github.com/4mp0/cethiah/actions/runs/52426768589/job/162176118755) ran the installed plugin's actual install, discovery and version commands in a fresh Ubuntu 24.04 x64 distribution. The bundled archive passed checksum verification and `/root/.local/bin/cethiah` returned `cethiah v2.6.6`.
-- [ ] Review interactive Windows desktop launch, choosing Install Cethiah CLI in Settings and connecting to a WSL server as a regular Linux user.
+- [x] [Regular-user WSL 2 connection](https://github.com/4mp0/cethiah/actions/runs/52428787919/job/162182791612) installed and discovered the CLI under `/home/review`. Windows queried the registered Ubuntu service and matched the process ID returned by `/api/info`.
+- [ ] Review interactive Windows desktop launch and use Settings to install the CLI and select the WSL server.
 - [ ] Complete the private GitHub round trip with synthetic profiles. The current gh credential cannot create a private repository (HTTP 403).
 
 

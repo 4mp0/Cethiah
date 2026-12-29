@@ -13,7 +13,8 @@
 - [x] [Installed Windows CLI](https://github.com/4mp0/cethiah/actions/runs/52421514177/job/162158406257) exported a profile to a path containing spaces, identified an agent conflict, preserved the local edit on merge, replaced it on request and restored it on rollback.
 - [x] [Windows setup with the Linux CLI](https://github.com/4mp0/cethiah/actions/runs/52426282437/job/162174490432) passed upgrade, bundled archive and plugin checksum verification, settings recovery and removal. See the [installer guide](CETHIAH.md#windows-x64-installation).
 - [x] [Provisioned Ubuntu 24.04 on WSL 2](https://github.com/4mp0/cethiah/actions/runs/52426768589/job/162176118755) with the installed plugin's commands. Discovery and version checks passed as root.
-- [ ] Verify interactive desktop behavior and WSL server connection with a regular Linux account on Windows.
+- [x] [Connected Windows to the Ubuntu service](https://github.com/4mp0/cethiah/actions/runs/52428787919/job/162182791612) under a regular account and verified its process ID.
+- [ ] Verify the Windows desktop Settings flow for installing and selecting the WSL server.
 
 ## Live discovery
 
