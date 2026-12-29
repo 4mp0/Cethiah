@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Linux user installs only. Preview by default. Never traverse the profile.
 set -euo pipefail
-case ${1:-} in
-  ""|--apply) ;;
+case $#:${1:-} in
+  0:|1:--apply) ;;
   *) echo 'Usage: ./script/prune-cethiah-releases.sh [--apply]' >&2; exit 2 ;;
 esac
 [[ $(uname -s) == Linux && -d /proc/self ]] || exit 1
@@ -14,11 +14,13 @@ releases=$root/releases
 }
 releases=$(realpath -e -- "$releases")
 declare -A keep=()
+declare -A current=()
 for name in cli desktop; do
   [[ -L $root/$name ]] || continue
   active=$(realpath -e -- "$root/$name")
   [[ ${active%/*} == "$releases" ]] || exit 1
   keep["$active"]=1
+  current["$active"]=1
   for link in "$active"/previous-{desktop,cli}; do
     if [[ -L $link ]]; then keep["$(realpath -m -- "$link")"]=1; fi
   done
@@ -29,17 +31,22 @@ for proc in /proc/[0-9]*/exe; do
   exe=$(readlink -- "$proc" 2>/dev/null) || continue
   [[ $exe == "$releases"/* ]] || continue
   relative=${exe#"$releases"/}
-  keep["$releases/${relative%%/*}"]=1
+  running=$releases/${relative%%/*}
+  if [[ ! -v 'current[$running]' ]]; then
+    printf 'Keeping older build in use: %s (PID %s)\n' "$relative" "$(basename "${proc%/exe}")"
+  fi
+  keep["$running"]=1
 done
 count=0
+bytes=0
+shopt -s dotglob nullglob
 for build in "$releases"/*; do
   [[ -d $build && ! -L $build && -O $build && ! -v 'keep[$build]' ]] || continue
   [[ ${build##*/} =~ ^[0-9]+\.[0-9]+\.[0-9]+[[:alnum:]_.-]*\.[[:alnum:]]+$ ]] || continue
   [[ -f $build/opencode-cli.version && -x $build/opencode-cli && -x $build/launch ]] || continue
   # Ignore unrecognised directories and files, including local custom backups.
   known=true
-  for part in "$build"/* "$build"/.[!.]*; do
-    [[ -e $part || -L $part ]] || continue
+  for part in "$build"/*; do
     case ${part##*/} in
       launch|opencode-cli|opencode-cli.version|cethiah-desktop|cethiah.desktop|cethiah.svg|plugins|voice|hardware) ;;
       previous-*) if [[ ! -L $part ]]; then known=false; fi ;;
@@ -47,12 +54,16 @@ for build in "$releases"/*; do
     esac
   done
   [[ $known == true ]] || continue
-  du -sh -- "$build"
+  usage=$(du -sx -B1 -- "$build")
+  size=${usage%%[[:space:]]*}
+  bytes=$((bytes + size))
+  printf '%8s  %s\n' "$(numfmt --to=iec-i --suffix=B "$size")" "$build"
   if [[ ${1:-} == --apply ]]; then rm -rf --one-file-system -- "$build"; fi
   ((count+=1))
 done
+printf 'Eligible builds: %d. Estimated disk usage: %s\n' "$count" "$(numfmt --to=iec-i --suffix=B "$bytes")"
 if [[ ${1:-} == --apply ]]; then
   echo "Removed $count older releases."
 else
-  echo "Preview only. $count older releases eligible. Run with --apply to remove them."
+  echo "Preview only. Run with --apply to remove them."
 fi

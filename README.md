@@ -85,17 +85,19 @@ The Cethiah companion lives in
 Its idle window is compact, activity captions are removed, and the window grows
 only while showing a reply. The companion stays on one display and has no roaming timer. Hyprland pins it across workspaces. The [16-pose sheet](docs/companion/cethiah-blonde.png) uses a blonde swept bun, red ribbon and warm brown complexion. The renderer uses 20 sequences of 60 distinct frames each, derived from the original 16 drawings and nine additional [expression keys](docs/companion/cethiah-expression-keys.png). See the [companion implementation plan](docs/companion/IMPLEMENTATION_PLAN.md).
 
-Search Settings for **Preview companion** to see a sample bubble for eight seconds. It works without sending a prompt. Click the character to dismiss it early.
+Search Settings for **Preview companion** to see a sample bubble for eight seconds, or **Preview activity** to see listening, thinking, tool use and a reply. Both run locally. Click the character to dismiss the preview early.
 
 ### Linux release cleanup
 
-Run `./script/prune-cethiah-releases.sh` from the checkout to list older builds and their sizes. Review the list before using `--apply`. The script keeps active, previous and running installations and skips releases with unrecognized top-level files. It never removes profile directories. Run it from the host after installation has finished.
+Run `./script/prune-cethiah-releases.sh` from the checkout to list older builds and their estimated total disk usage. This is an estimate because hard links and shared storage can affect the space actually freed. Review the list before using `--apply`. The script keeps active, previous and running installations, identifies processes still using older builds and skips releases with unrecognized top-level files, including hidden files. It never removes profile directories. Run it from the host after installation has finished.
 
 ### Settings → Performance
 
 Choose **Balanced** for full motion or **Saver** to pause idle motion, sample 12 frames per gesture and request an incremental cache cleanup. **Reclaim unused memory** runs cleanup on demand. Open tabs and drafts stay in place.
 
-Linux defaults to **Automatic**. While Cethiah runs, it checks available system memory every 20 seconds. Saver starts below 16% of RAM (bounded to 512–1,536 MiB) and stays active until available memory exceeds 145% of that threshold. Quitting the app stops monitoring. There is no separate background service.
+Linux defaults to **Automatic**. While Cethiah runs, it checks available system memory every 20 seconds. Saver starts below 16% of RAM (bounded to 512–1,536 MiB) and stays active until available memory exceeds 145% of that threshold. Quitting the app stops memory monitoring. The shared CLI service can remain running independently.
+
+After a Linux upgrade, check the cleanup preview for an older running CLI. If the shared service still uses an earlier build, finish active sessions and background jobs before running `cethiah service restart`. This restarts the shared server and can interrupt clients.
 
 ## Settings backup
 

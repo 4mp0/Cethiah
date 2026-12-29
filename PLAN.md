@@ -11,6 +11,9 @@ check off an item only after the change and its verification are complete.
 
 ### Reliability follow-up
 
+- [x] Verified the installed Linux desktop and service use the same release after an idle restart. Both active session and job counts were zero before restart. The endpoint stayed unchanged and its health response matched the new process ID.
+- [x] Show older running binaries and total estimated usage in the Linux release preview. Verified a disposable directory with a double-dot hidden file was excluded. No installed release was deleted.
+
 - [x] Preserve edits and selection changes made before dictation delivers its first words. Keep signs and language suffixes in duplicate comparisons.
 - [x] Allow queued messages to interrupt celebrations, clear a failed tool pose on idle and stop terminal reaction timers while the companion is closed.
 - [x] Include nested Markdown and singular agent, command and skill directories in portable settings. Verified merge, replacement, rollback, secret exclusion and rejection of duplicate paths using synthetic profiles.
