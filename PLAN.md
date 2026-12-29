@@ -19,7 +19,8 @@ check off an item only after the change and its verification are complete.
 - [x] Package a private Linux x64 CLI and wire explicit WSL setup to the same build's checksum. Verified extraction and local installation in an isolated Linux home.
 - [x] [Windows Server 2025 installation review](https://github.com/4mp0/cethiah/actions/runs/52420928742/job/162156393653) verified both checksums, installed `d111878e23`, upgraded in place to `212c8cac2f`, launched both CLIs and removed the app. PATH was restored and a synthetic user agent survived upgrade and uninstall. Both packages use the same 2.6.6 version label.
 - [x] [Installed Windows CLI](https://github.com/4mp0/cethiah/actions/runs/52421514177/job/162158406257) exported a profile to a path containing spaces, identified an agent conflict, preserved the local edit on merge, replaced it on request and restored it on rollback.
-- [ ] Verify the newer WSL-enabled installer after packaging, then exercise WSL provisioning and interactive desktop launch on Windows.
+- [x] [Windows x64 setup](https://github.com/4mp0/cethiah/actions/runs/52420505515/artifacts/18105047268) built at `04e0c511cb`. The [Windows Server 2025 review](https://github.com/4mp0/cethiah/actions/runs/52426282437/job/162174490432) upgraded from `212c8cac2f`, compared the installed Linux archive and plugin checksum with the same run's Linux build, verified CLI backup and rollback, then uninstalled and checked PATH and profile preservation.
+- [ ] Exercise opt-in WSL provisioning in an initialized x64 distribution and interactive desktop launch on Windows.
 - [ ] Complete the private GitHub round trip with synthetic profiles. The current gh credential cannot create a private repository (HTTP 403).
 
 
@@ -191,7 +192,7 @@ Cethiah repository.
 - [x] Route desktop help, bug reports and feedback to Cethiah. Bundle offline release notes and link the local installation guide in Settings.
 - [x] Filter absolute skill and instruction paths and common filesystem references in profile text.
 - [x] Update Cethiah desktop release wording and publish Cethiah-specific private build artifacts.
-- [ ] Review translated copy with native speakers and verify the Windows setup with bundled WSL support.
+- [ ] Review translated copy with native speakers. Windows installer verification and live WSL provisioning are tracked separately under release evidence.
 - [x] Retire the stale translated upstream README files; the new Cethiah root
   README no longer links to them.
 - [x] Audit the five workflows. PR comments and labels use the current repository context. Release notes use `GITHUB_REPOSITORY`. Health and checks have no upstream write step.

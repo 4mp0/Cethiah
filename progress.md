@@ -10,7 +10,8 @@
 - [ ] Review live memory pressure, recovery and motion on the ThinkPad.
 - [x] [Windows Server 2025](https://github.com/4mp0/cethiah/actions/runs/52420928742/job/162156393653) verified an in-place upgrade between two 2.6.6 installers, CLI startup, PATH restoration, uninstall and preservation of user data.
 - [x] [Installed Windows CLI](https://github.com/4mp0/cethiah/actions/runs/52421514177/job/162158406257) exported a profile to a path containing spaces, identified an agent conflict, preserved the local edit on merge, replaced it on request and restored it on rollback.
-- [ ] Verify WSL setup and interactive desktop behavior on Windows.
+- [x] [Windows setup with the Linux CLI](https://github.com/4mp0/cethiah/actions/runs/52426282437/job/162174490432) passed upgrade, bundled archive and plugin checksum verification, settings recovery and removal. See the [installer guide](CETHIAH.md#windows-x64-installation).
+- [ ] Verify WSL provisioning and interactive desktop behavior on Windows.
 
 ## Live discovery
 
@@ -75,7 +76,7 @@
 - [x] Resize the companion in place and use the host-resolved CLI for desktop backup operations. Windows backup path entry accepts drive and UNC paths.
 - [x] Add desktop performance settings, incremental cleanup and Linux automatic mode.
 - [ ] Review live memory pressure, recovery and motion on the ThinkPad.
-- [ ] Verify Windows build, companion placement, and backup operations on a Windows machine.
+- [ ] Verify companion placement and backup operations through the Windows desktop UI. The Windows build and installed CLI checks are recorded above.
 - [x] Install the Linux desktop build and plugins. The rebuild took 3m 52s at nice level 12 with a peak child RSS of 2.80 GiB.
 
 ## Current integration
