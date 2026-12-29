@@ -2,7 +2,7 @@ import { createHash, randomUUID } from "node:crypto"
 import { lstatSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs"
 import { homedir } from "node:os"
 import { dirname, isAbsolute, join, parse, resolve, sep } from "node:path"
-import { snapshot, validate, merge } from "./profile-bundle"
+import { allowed, snapshot, validate, merge, ProfileConflict } from "./profile-bundle"
 import { download, revision, upload } from "./profile-github"
 
 const limit = 900 * 1024
@@ -27,6 +27,26 @@ function read(path: string, max = limit) {
   if (!entry.isFile() || entry.size > max || entry.nlink !== 1)
     throw new Problem("Expected a regular, unlinked file within the size limit.")
   return readFileSync(path, "utf8")
+}
+
+function destination(root: string, path: string) {
+  const slash = path.indexOf("/")
+  if (slash === -1) return path
+  const dir = path.slice(0, slash)
+  const alias = dir.endsWith("s") ? dir.slice(0, -1) : dir + "s"
+  const other = alias + path.slice(slash)
+  function exists(relative: string) {
+    const file = join(root, relative)
+    check(file)
+    return !!lstatSync(file, { throwIfNoEntry: false })
+  }
+  // Keep skill references beside their manifest even for newly added files.
+  const end = dir.startsWith("skill") ? path.indexOf("/", slash + 1) : -1
+  const suffix = end === -1 ? path.slice(slash) : path.slice(slash, end)
+  if (!exists(alias + suffix)) return path
+  if (exists(dir + suffix)) throw new Problem(`Consolidate ${dir + suffix} and ${alias + suffix} before importing.`)
+  if (!allowed(other)) throw new Problem("Destination path is too long.")
+  return other
 }
 
 function write(path: string, data: string | null) {
@@ -79,8 +99,7 @@ function rollback(root: string, journal: string, action: string, token: string) 
     const path = entry.path
     if (
       typeof path !== "string" ||
-      !/^(?:(?:opencode|cli)\.jsonc?|(?:agents?|commands?|skills?)\/[\w./-]+\.md)$/.test(path) ||
-      path.split("/").includes("..") ||
+      !allowed(path) ||
       !(entry.before === null || typeof entry.before === "string")
     )
       throw new Problem("Invalid restore path.")
@@ -184,9 +203,10 @@ export async function run(args: string[]): Promise<Result> {
       delete files[jsonc]
       files[dest] = content
     }
-    const existing = Object.keys(files).map((path) => {
+    const existing = Object.entries(files).map(([sourcePath, incoming]) => {
+      const path = destination(root, sourcePath)
       const before = read(join(root, path))
-      return { path, before, incoming: files[path] }
+      return { path, before, incoming }
     })
     const preview = confirm(
       action,
@@ -220,7 +240,7 @@ export async function run(args: string[]): Promise<Result> {
     return {
       ok: false,
       message:
-        error instanceof Problem
+        error instanceof Problem || error instanceof ProfileConflict
           ? error.message
           : "Operation refused. Check backup format and permissions. For GitHub check gh auth login and private repository access.",
     }

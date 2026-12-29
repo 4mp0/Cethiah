@@ -23,7 +23,7 @@ The profile is one versioned `cethiah-profile.json` file at the repository root.
 ## What is included
 
 - Safe global `opencode.json` and `cli.json` settings, including model and agent choices, UI preferences, custom agents, command definitions, plugin package references, skill search paths, and web search selection.
-- Custom agent and command Markdown files, plus skill Markdown files and references under `skills/<name>/`.
+- Markdown in `agent/`, `command/` and `skill/` and their plural equivalents, including nested agent groups and skill references. The preview uses the destination's existing file or skill folder when its spelling differs. For example, an incoming `agent/team/tutor.md` conflicts with a local `agents/team/tutor.md`. If a backup contains both spellings of one file, consolidate them before transferring.
 - MCP server names and safe launch details. Imported MCP servers are disabled until you review and enable them locally.
 - Plugin package names only. Arbitrary plugin options are omitted.
 

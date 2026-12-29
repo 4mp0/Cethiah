@@ -3,10 +3,13 @@ import { join, win32 } from "node:path"
 import { applyEdits, getNodeValue, modify, parseTree, type Node, type ParseError } from "jsonc-parser"
 
 const configs = ["opencode.json", "opencode.jsonc", "cli.json", "cli.jsonc"]
+const directories = ["agents", "commands", "skills", "agent", "command", "skill"]
 const maximum = 512 * 1024
 const total = 8 * 1024 * 1024
 const reserved = /^(?:__proto__|prototype|constructor)$/i
 const identifier = /^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,99}$/
+
+export class ProfileConflict extends Error {}
 
 function invalid(): never {
   throw new Error("Unsafe or unsupported profile content")
@@ -41,14 +44,13 @@ function name(key: string) {
   return identifier.test(key) && !reserved.test(key) && safe(key)
 }
 
-function allowed(path: string) {
+export function allowed(path: string) {
   if (configs.includes(path)) return true
   const parts = path.split("/")
   if (path.length > 240 || !path.endsWith(".md") || !parts.every(name)) return false
   if (reserved.test(parts[parts.length - 1].slice(0, -3))) return false
   if (parts.some((part) => /^(?:con|prn|aux|nul|com\d|lpt\d)(?:\.|$)|\.$/i.test(part))) return false
-  if (parts[0] === "skills") return parts.length >= 3 && path.endsWith(".md")
-  return parts.length === 2 && (parts[0] === "agents" || parts[0] === "commands")
+  return parts.length >= 2 && directories.includes(parts[0])
 }
 
 function parse(text: string) {
@@ -298,10 +300,20 @@ export function validate(files: unknown): Record<string, string> {
   if (!record(files) || Object.keys(files).length > 512) invalid()
   const output: Record<string, string> = {}
   const seen = new Set<string>()
+  const folders = new Set<string>()
   let bytes = 0
   for (const [path, content] of Object.entries(files)) {
-    if (!allowed(path) || seen.has(path.toLowerCase()) || typeof content !== "string") invalid()
-    seen.add(path.toLowerCase())
+    if (!allowed(path) || typeof content !== "string") invalid()
+    // Singular and plural directories feed the same configuration namespace.
+    const key = path.toLowerCase().replace(/^(agent|command|skill)s\//, "$1/")
+    if (seen.has(key) || folders.has(key))
+      throw new ProfileConflict(`Duplicate profile path: ${path}. Check singular and plural folders and letter case.`)
+    for (let i = key.indexOf("/"); i !== -1; i = key.indexOf("/", i + 1)) {
+      const folder = key.slice(0, i)
+      if (seen.has(folder)) throw new ProfileConflict(`A file blocks the profile folder for ${path}.`)
+      folders.add(folder)
+    }
+    seen.add(key)
     output[path] = portable(path, content, true)
     bytes += Math.max(Buffer.byteLength(content), Buffer.byteLength(output[path]))
     if (bytes > total) invalid()
@@ -317,7 +329,13 @@ export function snapshot(root: string): { files: Record<string, string>; skipped
   if (!info.isDirectory()) invalid()
   let bytes = 0
   let count = 0
+  let scanned = 0
   function visit(path: string) {
+    if (++scanned > 8192) invalid()
+    if (path.length > 240) {
+      skipped.push(path)
+      return
+    }
     const file = join(root, path)
     const stat = lstatSync(file, { throwIfNoEntry: false })
     if (!stat) return
@@ -325,9 +343,7 @@ export function snapshot(root: string): { files: Record<string, string>; skipped
       skipped.push(path)
       return
     }
-    const parts = path.split("/")
     if (stat.isDirectory() && !configs.includes(path)) {
-      if (parts.length > 1 && parts[0] !== "skills") return
       for (const entry of readdirSync(file).sort()) {
         if (name(entry)) visit(`${path}/${entry}`)
       }
@@ -347,7 +363,7 @@ export function snapshot(root: string): { files: Record<string, string>; skipped
     bytes += Buffer.byteLength(files[path])
     if (++count > 512 || bytes > total) invalid()
   }
-  for (const path of [...configs, "agents", "commands", "skills"]) visit(path)
+  for (const path of [...configs, ...directories]) visit(path)
   return { files: validate(files), skipped }
 }
 
