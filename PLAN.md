@@ -47,6 +47,8 @@ check off an item only after the change and its verification are complete.
 
 ### Companion and disk usage
 
+- [x] Stop idle playback and blinking while resting. Hide streaming replies by turn ID even when the server clock is ahead. See the [native review steps](docs/companion/IMPLEMENTATION_PLAN.md#idle-and-dismissal-follow-up-december-29).
+
 - [x] Add a local eight-second sample reply under Preview companion. Cache the displayed turn until timeline or session changes.
 - [x] Inventory user-local releases and provide an opt-in cleanup command that keeps active, previous and running binaries.
 - [ ] Verify the preview, click dismissal, expiry and size return in a running desktop.

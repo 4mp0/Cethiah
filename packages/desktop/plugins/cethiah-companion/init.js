@@ -20,7 +20,7 @@ const COMPACT_BOUNDS = Object.freeze({ width: 132, height: 142 });
 const REPLY_BOUNDS = Object.freeze({ width: 306, height: 164 });
 const RESIZE_RETRY_DELAYS = Object.freeze([0.12, 0.28, 0.55]);
 const POSE_FALLBACKS = Object.freeze({
-    concerned: "curious", affectionate: "happy", responding: "idle",
+    concerned: "curious", affectionate: "happy", responding: "idle", resting: "idle",
     listening: "curious", greeting: "happy", thinking: "curious", working: "curious", celebrating: "happy",
 });
 
@@ -219,6 +219,11 @@ module.exports = plugin.defineWindow((ctx) => {
     const characterController = createController();
     const reactionController = createController();
 
+    function wakeRestingCharacter() {
+        if (characterController.snapshot().activity !== "resting") return false;
+        return characterController.set({ activity: "idle", mood: "neutral" });
+    }
+
     const performance = ctx.GetService("Contracts").Use("cethiah-performance");
     let saver = performance.State() === "active" && performance.Get().mode === "saver";
     const alternate = new Set();
@@ -266,6 +271,7 @@ module.exports = plugin.defineWindow((ctx) => {
     }
 
     function showPreview(poses) {
+        wakeRestingCharacter();
         cancelPreview();
         expireAfterReading(null);
         settleReaction();
@@ -305,7 +311,7 @@ module.exports = plugin.defineWindow((ctx) => {
             if (!expiry || expiry.handle !== handle) return;
             expiry = null;
             const sample = preview.mode === "sample";
-            preview = { mode: "new", since: Date.now() };
+            preview = { mode: "hide", id, since: Date.now() };
             if (sample) {
                 syncCharacterPose();
                 scheduleBlink();
@@ -333,7 +339,9 @@ module.exports = plugin.defineWindow((ctx) => {
     function visible(turn) {
         if (!turn) return false;
         if (turn === SAMPLE) return true;
-        if (preview.mode === "show" && preview.id === turn.id) return true;
+        // A remote server's clock may be ahead of the desktop. A dismissal
+        // applies to the entire turn, including text that is still streaming.
+        if (preview.id === turn.id) return preview.mode === "show";
         return turn.timestamp >= preview.since;
     }
 
@@ -399,6 +407,7 @@ module.exports = plugin.defineWindow((ctx) => {
             Windows.Close(WINDOW_ID);
             return;
         }
+        wakeRestingCharacter();
         const size = windowSize();
         currentBounds = destination(size.width, size.height);
         Windows.Open(WINDOW_ID, currentBounds);
@@ -465,12 +474,13 @@ module.exports = plugin.defineWindow((ctx) => {
                 const props = { w: 124 * characterScale, h: 140 * characterScale, pin: { right: 0, bottom: 0 } };
                 props.label = preview.mode === "sample" ? "Dismiss preview" : reply ? (shownReply ? "Hide reply" : "Show latest reply") : "Interact with Cethiah";
                 props.onPress = () => {
+                    wakeRestingCharacter();
+                    cancelAutonomousIdle();
                     if (cancelPreview()) {
                         syncWindowBounds();
                     } else if (reply) {
-                        preview = shownReply
-                            ? { mode: "new", since: Date.now() }
-                            : { mode: "show", id: reply.id, since: Date.now() };
+                        expireAfterReading(null);
+                        preview = { mode: shownReply ? "hide" : "show", id: reply.id, since: Date.now() };
                         syncWindowBounds();
                     }
                     cancelBlink();
@@ -542,7 +552,10 @@ module.exports = plugin.defineWindow((ctx) => {
         if (preview.mode === "sample") return preview.pose;
         if (isBlinking) return "blink";
         if (reactionMood) return reactionMood === "happy" ? "greeting" : reactionMood;
-        const pose = visualForState(characterController.snapshot()).pose;
+        const state = characterController.snapshot();
+        // Rest uses the open-eyed idle artwork but must stop the running idle clip.
+        if (state.activity === "resting") return "resting";
+        const pose = visualForState(state).pose;
         return pose === "neutral" ? "idle" : pose;
     }
 
@@ -560,7 +573,7 @@ module.exports = plugin.defineWindow((ctx) => {
         activePose = null;
         if (!Windows.IsOpen(WINDOW_ID)) return;
         activePose = pose;
-        const still = motionReduced() || (saver && (pose === "idle" || pose === "sleepy"));
+        const still = pose === "resting" || motionReduced() || (saver && (pose === "idle" || pose === "sleepy"));
         const variant = characterManifest.states[pose + "Alt"] && !still && !saver;
         const clip = variant && alternate.has(pose) ? pose + "Alt" : pose;
         const sequence = loadSequence(clip, still) || loadSequence(POSE_FALLBACKS[pose], still) || loadSequence("idle", still);
@@ -624,7 +637,7 @@ module.exports = plugin.defineWindow((ctx) => {
     function scheduleBlink(delaySeconds = getBlinkIntervalSeconds()) {
         cancelBlink();
         if (!Windows.IsOpen(WINDOW_ID) || motionReduced()) return;
-        if (saver || preview.mode === "sample") return;
+        if (saver || preview.mode === "sample" || characterController.snapshot().activity !== "idle") return;
         const generation = blinkGeneration;
         blinkTask = task.delay(delaySeconds * (0.85 + Math.random() * 0.3), () => {
             if (generation !== blinkGeneration) return;
@@ -633,8 +646,7 @@ module.exports = plugin.defineWindow((ctx) => {
             const current = characterController.snapshot();
             // Blink keys share the neutral silhouette. Avoid cutting away from
             // gestures or an error reaction just to show the idle blink.
-            if (reactionMood || (current.activity !== "idle" && current.activity !== "resting")) return;
-            if (current.activity === "idle" && current.mood !== "neutral") return;
+            if (reactionMood || current.activity !== "idle" || current.mood !== "neutral") return;
             isBlinking = true;
             syncCharacterPose();
             surface.Refresh();
@@ -656,6 +668,7 @@ module.exports = plugin.defineWindow((ctx) => {
                 !Windows.IsOpen(WINDOW_ID) ||
                 current.revision !== idleRevision ||
                 current.activity !== "idle") return;
+            cancelBlink();
             characterController.set({ mood: "neutral", activity: "resting" });
             syncCharacterPose();
             surface.Refresh();
@@ -682,9 +695,11 @@ module.exports = plugin.defineWindow((ctx) => {
         blinkTask = null;
         isBlinking = false;
         syncCharacterPose();
-        if (event.type === "session.idle") scheduleAutonomousIdle();
         const current = characterController.snapshot();
-        if (current.activity === "idle" || current.activity === "resting") scheduleBlink(getBlinkIntervalSeconds());
+        if (current.activity === "idle") {
+            scheduleAutonomousIdle();
+            scheduleBlink();
+        }
         if (changed) surface.Refresh();
     });
 
@@ -868,26 +883,30 @@ module.exports = plugin.defineWindow((ctx) => {
         ),
     });
 
+    function setAutonomousIdle(enabled) {
+        settings.Set({ ...settings.Get(), autonomousBehavior: enabled });
+        if (enabled) scheduleAutonomousIdle();
+        else {
+            cancelAutonomousIdle();
+            if (wakeRestingCharacter()) {
+                syncCharacterPose();
+                scheduleBlink();
+            }
+        }
+        surface.Refresh();
+    }
+
     ctx.AddSetting({
         id: "autonomous-behavior",
         title: "Autonomous idle behavior",
         description: "Let Cethiah rest after 90 seconds of session inactivity.",
         render: (view) => ui.settingsRow(
-            { id: "autonomous-behavior", title: "Autonomous idle behavior", description: "Allow a quiet resting state after 90 seconds without session activity." },
+            { id: "autonomous-behavior", title: "Autonomous idle behavior", description: "Pause idle animation after 90 seconds. Click Cethiah or start a task to wake her." },
             ui.switch({
                 key: "cethiah-autonomous-behavior",
                 label: "Autonomous idle behavior",
                 checked: !!settings.Get().autonomousBehavior,
-                onChange: view.Handler((event) => {
-                    const current = settings.Get();
-                    const enabled = event.checked === true;
-                    settings.Set({ ...current, autonomousBehavior: enabled });
-                    if (enabled) scheduleAutonomousIdle();
-                    else {
-                        cancelAutonomousIdle();
-                    }
-                    surface.Refresh();
-                }),
+                onChange: view.Handler(event => setAutonomousIdle(event.checked === true)),
             }),
         ),
     });
@@ -900,13 +919,7 @@ module.exports = plugin.defineWindow((ctx) => {
         group: "Cethiah",
         section: "general",
         run: () => {
-            const enabled = !settings.Get().autonomousBehavior;
-            settings.Set({ ...settings.Get(), autonomousBehavior: enabled });
-            if (enabled) scheduleAutonomousIdle();
-            else {
-                cancelAutonomousIdle();
-            }
-            surface.Refresh();
+            setAutonomousIdle(!settings.Get().autonomousBehavior);
             return null;
         },
     });

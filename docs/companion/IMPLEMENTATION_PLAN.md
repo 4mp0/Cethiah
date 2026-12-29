@@ -1,5 +1,12 @@
 # Cethiah Companion v2 — Character and Implementation Plan
 
+## Idle and dismissal follow-up, December 29
+
+- [x] Hold a single eyes-open idle frame after 90 seconds of inactivity. Cancel the blink timer and pending frame preparation. Wake on click, preview, a new task, reopening the window or turning off autonomous idle.
+- [x] Track hidden and expired replies by turn ID. A server clock ahead of the desktop can no longer make the same dismissed reply reappear while it streams.
+- [x] Check the controller, sprite clock, bounds, Hyprland selection and asset manifest. These checks cover individual components.
+- [ ] In the installed desktop, leave the companion idle for 90 seconds in Balanced mode, click to wake it, and confirm motion resumes. Dismiss a streaming reply, wait for more tokens, then click to reveal it. Switch sessions before expiry and verify the previous timer cannot hide a new reply.
+
 ## Expression update, December 29
 
 The [second reference sheet](cethiah-expression-keys.png) adds separately generated eyelids, mouth shapes and a side glance. Nine upright keys are registered to one portrait. The remaining seven are reference material because the head angles or expressions differ. The mesh supplies in-between motion. The 1,200 frames are not individually drawn.
