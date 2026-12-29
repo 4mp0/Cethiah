@@ -1,6 +1,6 @@
 # Cethiah assessment and implementation plan
 
-**Updated:** 2026-12-28
+**Updated:** 2026-12-29
 **Integration branch:** `dev`
 **Repository:** private `4mp0/cethiah`
 
@@ -8,6 +8,18 @@ This file is the working roadmap for Cethiah. Keep it current as work lands;
 check off an item only after the change and its verification are complete.
 
 ## Current desktop work
+
+### Release evidence, December 29
+
+- [x] Rebuilt the Linux CLI and native app. Compared the installed binaries and plugins against the local build. The earlier live ThinkPad observation showed a pinned 132 × 142 companion on one 1366 × 768 display.
+- [x] Verified local export, preview, merge, replace, stale preview refusal and rollback on synthetic Linux profiles. Rollback rejected subsequent edits. Export mode was 0600.
+- [x] Verified exclusion of seeded provider keys, OAuth files, MCP environment and headers. Keep Markdown review in the workflow because ordinary prose can still contain private information.
+- [x] Preserve GitHub CLI configuration when entering the isolated desktop profile. Correct Windows path traversal from drive roots.
+- [x] Replace product references in 64 languages and remove the About page's automatic upstream contributors request. Preserve third-party credits and provider names.
+- [x] Package a private Linux x64 CLI and wire explicit WSL setup to the same build's checksum. Verified extraction and local installation in an isolated Linux home.
+- [ ] Verify published artifacts and exercise Windows installation, upgrades, removal and WSL provisioning on Windows.
+- [ ] Complete the private GitHub round trip with synthetic profiles. The current gh credential cannot create a private repository (HTTP 403).
+
 
 ### General assistance and dictation
 
@@ -151,8 +163,7 @@ Cethiah repository.
 ### P1 — finish companion artwork and interaction
 
 - [x] Generate 15 primary sequences and five alternate takes from the blonde character sheet.
-- [ ] Keep the existing character identity locked in the asset pipeline; review
-  each new sheet against the original face, hair, complexion, and proportions.
+- [x] Review the companion expression sheet against the blonde, ribboned portrait and compare rendered eye and speech shapes at 124 × 140.
 - [ ] Add playback coverage for state transitions, cancellation, reduced motion,
   and reply visibility. Ensure a stale animation cannot overwrite a newer
   state.

@@ -26,9 +26,9 @@ struct Pose {
   int key;
   double breath, tilt, turn, nod;
 };
-static Picture texture[16], screen;
-static const Pose poses[] = {{"idle", 0, 3, 0.014, 0.040, 0.018},
-                             {"blink", 0, 1.2, 0.009, 0.012, 0.038},
+static Picture texture[25], screen;
+static const Pose poses[] = {{"idle", 16, 3, 0.014, 0.040, 0.018},
+                             {"blink", 16, 1.2, 0.009, 0.012, 0.038},
                              {"greeting", 4, 4, 0.055, 0.070, 0.034},
                              {"happy", 7, 4, 0.065, 0.055, 0.042},
                              {"annoyed", 12, 2, 0.020, 0.096, 0.028},
@@ -40,7 +40,7 @@ static const Pose poses[] = {{"idle", 0, 3, 0.014, 0.040, 0.018},
                              {"celebrating", 15, 6, 0.047, 0.046, 0.042},
                              {"affectionate", 6, 3, 0.032, 0.045, 0.035},
                              {"shy", 1, 2, 0.040, 0.065, 0.055},
-                             {"responding", 3, 3, 0.032, 0.055, 0.049},
+                             {"responding", 16, 3, 0.032, 0.055, 0.049},
                              {"listening", 10, 3, 0.045, 0.074, 0.052}};
 double smooth(double a, double b, double x) {
   double v = clamp((x - a) / (b - a), 0., 1.);
@@ -54,7 +54,7 @@ string number(int n) { return (n < 10 ? "0" : "") + to_string(n); }
 struct Acting {
   double rise = 0, roll = 0, turn = 0, nod = 0, wrist = 0, hand = 0, look = 0,
          up = 0, lip = 0, lag = 0;
-  int lid = 0;
+  int lid = 0, mouth = 0;
 };
 Acting direction(const Pose &p, double f) {
   const auto &n = p.name;
@@ -69,14 +69,17 @@ Acting direction(const Pose &p, double f) {
   m.turn = .006 * sin(t);
   m.lag = .5 * sin(t);
   if (n == "blink") {
-    m.lid = f >= 21 && f <= 32 ? (f >= 24 && f <= 28 ? 2 : 1) : 0;
+    if (f >= 20 && f <= 33) {
+      int distance = min(int(f) - 20, 33 - int(f));
+      m.lid = distance < 2 ? 1 : distance < 4 ? 2 : 3;
+    }
     m.nod = -.024 * beat(16, 27, 28, 46);
   } else if (n == "idle") {
     m.look = 2.4 * beat(22, 25, 33, 37);
     m.turn += .041 * beat(23, 32, 35, 51);
     m.roll -= .014 * beat(25, 35, 38, 58);
   } else if (n == "idleAlt") {
-    m.look = -2 * beat(7, 10, 17, 19);
+    if (f >= 8 && f <= 18) m.lid = 8;
     m.up = 1.4 * beat(8, 10, 18, 21);
     m.roll += .018 * beat(10, 20, 24, 39);
     m.turn -= .034 * beat(9, 16, 18, 31);
@@ -132,6 +135,12 @@ Acting direction(const Pose &p, double f) {
                 : beat(2, 5, 6, 10) + .47 * beat(10, 13, 14, 18) +
                       .82 * beat(19, 23, 24, 28) + beat(33, 38, 39, 44) +
                       .56 * beat(45, 48, 50, 54);
+    // Hold distinct drawn mouth shapes between the closed and open beats.
+    if (m.lip > .18) {
+      bool rounded = alt ? f < 10 || f > 35 : f > 17 && f < 30;
+      bool smile = alt ? f > 21 && f < 31 : f > 10 && f < 18;
+      m.mouth = smile ? 7 : rounded ? 6 : m.lip > .64 ? 5 : 4;
+    }
     m.nod = alt ? .03 * beat(4, 13, 17, 32) - .063 * beat(36, 42, 43, 55)
                 : -.056 * beat(0, 7, 9, 21) + .034 * beat(26, 39, 41, 56);
     m.roll += (alt ? -.04 : .043) * beat(6, 19, 23, 49);
@@ -188,12 +197,6 @@ Vertex project(const Pose &p, int u, int v, const Acting &m) {
     X += wrist * (dx * (cos(angle) - 1) - dy * sin(angle));
     Y += wrist * (dx * sin(angle) + dy * (cos(angle) - 1));
   }
-  if (p.key == 3) {
-    // The mouth closes around the lip line between syllables.
-    double closed = 1 - m.lip;
-    Y -= .76 * closed * (v - 140) * smooth(19, 7, abs(v - 140)) *
-         smooth(17, 8, abs(u - 120));
-  }
   return {X + 124, Y + 163, double(u), double(v)};
 }
 
@@ -214,18 +217,15 @@ void triangle(Vertex a, Vertex b, Vertex c, int key, const Acting &m) {
       double v = a.v + s * (b.v - a.v) + r * (c.v - a.v);
       // Swap eye cels only, without replacing the body or doubling the outline.
       int cel = key;
-      if (key == 0 && m.lid && v > 98 && v < 122 && u > 85 && u < 161) {
-        cel = m.lid;
-        if (cel == 2)
-          v += 11;
-        if (cel == 1)
-          v += 3;
-      }
+      if (key == 16 && m.lid && v > 101 && v < 129 && u > 81 && u < 166)
+        cel += m.lid;
+      if (key == 16 && m.mouth && v > 139 && v < 161 && u > 110 && u < 138)
+        cel += m.mouth;
       if (key == 12 && m.lid && v > 104 && v < 127 && u > 72 && u < 150)
         cel = 13;
       // Paired eye saccades lead a change in head direction. Preserve the
       // eyelid edge.
-      const int eyes[16][4] = {{101, 110, 144, 110},
+      const int eyes[17][4] = {{101, 110, 144, 110},
                                {100, 114, 142, 113},
                                {},
                                {94, 113, 136, 106},
@@ -240,7 +240,8 @@ void triangle(Vertex a, Vertex b, Vertex c, int key, const Acting &m) {
                                {92, 119, 134, 119},
                                {},
                                {96, 114, 139, 110},
-                               {}};
+                               {},
+                               {101, 115, 146, 115}};
       if (cel == key && (m.look || m.up) && eyes[key][0]) {
         auto eye = eyes[key];
         int k = u < (eye[0] + eye[2]) * .5 ? 0 : 2;
@@ -268,7 +269,7 @@ int main(int argc, char **argv) {
   if (argc != 2)
     return 2;
   auto root = fs::path(argv[1]) / "sprites";
-  for (int i = 0; i < 16; i++) {
+  for (int i = 0; i < 25; i++) {
     ifstream file(root / "keys" / (number(i) + ".webp"), ios::binary);
     vector<unsigned char> data((istreambuf_iterator<char>(file)), {});
     int w, h;

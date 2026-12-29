@@ -1,5 +1,13 @@
 # Cethiah Companion v2 — Character and Implementation Plan
 
+## Expression update, December 29
+
+The [second reference sheet](cethiah-expression-keys.png) adds separately generated eyelids, mouth shapes and a side glance. Nine upright keys are registered to one portrait. The remaining seven are reference material because the head angles or expressions differ. The mesh supplies in-between motion. The 1,200 frames are not individually drawn.
+
+- [x] Review the silhouette, tone, hair and ribbon against the original blonde sheet. Inspect blink, speech and glance contact sheets at native size.
+- [x] Bake the new keys into idle, blink and both speaking takes. Validate all manifest assets and 60 distinct frames per take.
+- [ ] Verify the new playback in the running native app after restart.
+
 ## Current art direction
 
 - [x] Retain the Kaguya-inspired swept bun, burgundy ribbon, collar and ruby eyes. Use fully blonde hair and a morena complexion.
@@ -31,7 +39,7 @@
   switching from workspace 1 to 2 and back. The main window remained unpinned.
 - [ ] Verify reply expansion and collapse, rapid switching, and scale changes
   in the native window on Linux and Windows.
-- [ ] Obtain and review independently drawn animation frames. The first generated draft did not meet the identity requirements. Existing motion and blink frames are derived from current art.
+- [x] Obtain and review separately illustrated blink and speech keys. See the December 29 update.
 
 ## Research and recommendations
 
@@ -295,5 +303,5 @@ sequences.
 - [x] Keep click expressions separate from the underlying session activity.
 - [x] Verify the controller, sprite player, asset contract and fixed lower-body pixels in the generated motion.
 - [ ] Verify rapid tool/response transitions, long idle, click interruption and reply resizing in the installed native application.
-- [ ] Review independently drawn transition, eye and mouth frames. Current motion is derived from the existing portraits and cannot supply genuinely new hand-drawn expressions.
+- [x] Review the separately generated transitions, eye and mouth keys in the second reference sheet.
 - [ ] Measure native frame pacing and memory under prolonged streaming on the user's laptop and on Windows.

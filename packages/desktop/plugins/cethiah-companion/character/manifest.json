@@ -22,7 +22,7 @@
       ],
       "fallback": "omit-character",
       "noUnapprovedIdentityDrift": true,
-      "assetProvenance": "Original Cethiah companion redesign based on the supplied expression strip. Source atlas in docs/companion."
+      "assetProvenance": "Original Cethiah companion redesign based on the supplied expression strip. Portrait and expression atlases in docs/companion."
     }
   },
   "renderer": {

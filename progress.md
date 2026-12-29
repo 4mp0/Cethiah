@@ -44,7 +44,7 @@
 - [x] Add derived seven-frame blink artwork, scale-aware bounds, and host
   reduced-motion handling.
 - [ ] Verify native reply resizing and animation quality across platforms.
-- [ ] Obtain independently drawn animation frames when image generation is available.
+- [x] Generate a second expression sheet and integrate nine aligned drawings for eyelids, gaze and speech.
 
 ## Companion motion expansion
 

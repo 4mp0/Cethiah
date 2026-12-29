@@ -21,6 +21,15 @@ const keys = anchors.map((x, index) => {
 })
 execFileSync("magick", ["montage", ...keys.map(file => dir + file), "-background", "none", "-geometry", "+0+0", "-tile", "4x4", "-quality", "95", dir + "sprites/expressions.webp"])
 
+// Register the new eyelids, eye direction and mouth shapes to the same
+// collar. Only the first nine cels share an upright, forward-facing head.
+const expressions = fileURLToPath(new URL("../docs/companion/cethiah-expression-keys.png", import.meta.url))
+for (const [i, x] of [159, 472, 786, 1100, 159, 473, 787, 1100, 159].entries()) {
+    const y = [5, 318, 631][Math.floor(i / 4)]
+    const key = dir + "sprites/keys/" + (16 + i) + ".webp"
+    execFileSync("magick", [expressions, "-crop", "280x304+" + (x - 140) + "+" + y, "+repage", "-resize", "248x280!", "-quality", "96", key])
+}
+
 // Bake the mesh offline. No compiler, atlas transforms or motion synthesis at runtime.
 const compiler = process.env.CXX || "c++"
 const build = mkdtempSync(join(tmpdir(), "cethiah-motion-"))
@@ -31,7 +40,7 @@ unlinkSync(binary)
 rmdirSync(build)
 manifest.character.visualBrief.hair = { base: "blonde", accent: "golden", balance: "Fully blonde with a swept bun, side locks and burgundy ribbon" }
 manifest.character.visualBrief.complexion = "Warm brown morena Filipina"
-manifest.character.assetPolicy.assetProvenance = "Original Cethiah companion redesign based on the supplied expression strip. Source atlas in docs/companion."
+manifest.character.assetPolicy.assetProvenance = "Original Cethiah companion redesign based on the supplied expression strip. Portrait and expression atlases in docs/companion."
 const rates = {
     idle: 15, blink: 60, greeting: 36, happy: 36, annoyed: 36, curious: 36, sleepy: 20,
     thinking: 20, working: 24, concerned: 24, celebrating: 36, affectionate: 36, shy: 36,
