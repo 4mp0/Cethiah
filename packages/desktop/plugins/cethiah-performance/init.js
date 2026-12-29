@@ -45,8 +45,11 @@ module.exports = plugin.defineWindow(ctx => {
                     note("Saver pauses idle animation, uses fewer frames for gestures and releases unused caches when it starts."),
                 ];
                 if (preference.Get() === "auto") {
-                    rows.push(note(current?.unavailable ? "Memory readings unavailable. Retrying in 20 seconds."
-                        : current?.available != null ? current.available + " MiB available on this device. Saver starts below " + current.threshold + " MiB and returns to Balanced after memory recovers."
+                    const transition = mode === "saver"
+                        ? "Balanced resumes above " + current?.recovery + " MiB."
+                        : "Saver starts below " + current?.threshold + " MiB.";
+                    rows.push(note(current?.unavailable ? "Memory reading unavailable. Keeping the current mode and retrying in 20 seconds."
+                        : current?.available != null ? current.available + " MiB available on this device. " + transition
                         : "Reading available memory…"));
                 }
                 rows.push(ui.divider({ key: "divider" }));

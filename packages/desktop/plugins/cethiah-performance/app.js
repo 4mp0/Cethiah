@@ -1,4 +1,5 @@
 const plugin = require("@opencode/plugin");
+const reading = require("./memory");
 
 // A single app owner samples memory, regardless of how many windows are open.
 // Use MemAvailable (including reclaimable cache), not MemFree.
@@ -19,26 +20,16 @@ module.exports = plugin.defineApp(ctx => {
     }
 
     async function sample(token) {
-        let available;
-        let total;
+        let text = "";
         try {
             const result = await Process.RunAsync({ program: "/usr/bin/cat", args: ["/proc/meminfo"], timeout: 3 });
-            if (result.ok) {
-                available = Number(/^MemAvailable:\s+(\d+) kB/m.exec(result.stdout)?.[1]);
-                total = Number(/^MemTotal:\s+(\d+) kB/m.exec(result.stdout)?.[1]);
-            }
+            if (result.ok) text = result.stdout;
         } catch {
             // A sandboxed desktop may not permit reading procfs.
         }
         if (generation !== token) return;
-        if (total > 0 && available >= 0 && available <= total) {
-            const mib = available / 1024;
-            const low = Math.min(1536, Math.max(512, total / 1024 * 0.16));
-            const mode = mib < low ? "saver" : mib > low * 1.45 ? "balanced" : state.mode;
-            publish({ preference: "auto", mode, available: Math.round(mib), threshold: Math.round(low) });
-        } else {
-            publish({ preference: "auto", mode: "balanced", unavailable: true });
-        }
+        const next = reading(text, state.mode);
+        if (!next.unavailable || !state.unavailable) publish(next);
         timer = task.delay(20, () => sample(token));
     }
 
