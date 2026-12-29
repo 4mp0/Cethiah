@@ -1,3 +1,4 @@
 {
-  "error.busy": "{{distro}} 正在執行其他工作。請在完成後再試一次。"
+  "error.busy": "{{distro}} 正在執行其他工作。請在完成後再試一次。",
+  "server.updateWarning": "更換 {{distro}} 中的 CLI 會停止 Cethiah 服務，可能會中斷正在處理的請求。請等工作完成後再更新。"
 }

@@ -1,0 +1,3 @@
+{
+  "server.updateWarning": "Zamenjava CLI v distribuciji {{distro}} bo ustavila storitev Cethiah in lahko prekine obdelavo trenutnih zahtev. Pred posodobitvijo počakajte, da se delo konča."
+}

@@ -1,0 +1,3 @@
+{
+  "server.updateWarning": "CLI asendamine distributsioonis {{distro}} peatab Cethiahi teenuse ja võib katkestada pooleliolevad päringud. Enne uuendamist oota, kuni töö on lõppenud."
+}

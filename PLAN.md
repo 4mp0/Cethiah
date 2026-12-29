@@ -14,7 +14,9 @@ check off an item only after the change and its verification are complete.
 - [x] Stop Linux capture at its memory ceiling and transcribe the bounded audio into a draft. Treat an immediate stop before recording starts as no speech.
 - [ ] Verify a long take at the ceiling and immediate stop on a live microphone.
 - [x] Offer explicit updates for managed WSL launchers with confirmation before stopping the service. Keep custom launchers protected.
-- [ ] Verify WSL replacement across two releases on Windows, including the new confirmation dialog and custom launcher handling.
+- [x] The [expanded Windows review](https://github.com/4mp0/cethiah/actions/runs/52520270439/job/162487656250) installed the WSL packages from `7a4c86ee66` and `ac5e09c4af` in sequence. Both executable comparisons, user profile retention, custom launcher protection and the Windows connection to Ubuntu passed.
+- [x] Provide the WSL interruption warning in 64 catalogs including English. Verified the distribution placeholder in each catalog. Machine translations are in the fallback catalogs pending native review.
+- [ ] Verify the managed update confirmation and cancellation in Windows Settings.
 
 - [x] Verified the installed Linux desktop and service use the same release after an idle restart. Both active session and job counts were zero before restart. The endpoint stayed unchanged and its health response matched the new process ID.
 - [x] Show older running binaries and total estimated usage in the Linux release preview. Verified a disposable directory with a double-dot hidden file was excluded. No installed release was deleted.
@@ -63,6 +65,7 @@ check off an item only after the change and its verification are complete.
 
 - [x] Add Balanced and Saver modes with manual cache cleanup. On Linux, monitor available RAM only while the app runs.
 - [x] Alternate five looping poses and finish blinks on the playback clock.
+- [x] Keep Saver active during missed readings and show its recovery threshold. With the ThinkPad's memory total, simulated readings of 900 MiB, unavailable and 1300 MiB held Saver. A 1700 MiB reading restored Balanced.
 - [ ] Verify live Linux pressure and recovery, full app exit and the Windows manual controls.
 
 ### Coding workbench

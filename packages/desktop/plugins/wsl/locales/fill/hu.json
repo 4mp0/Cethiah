@@ -1,0 +1,3 @@
+{
+  "server.updateWarning": "A CLI cseréje a(z) {{distro}} disztribúcióban leállítja a Cethiah szolgáltatást, és megszakíthatja a folyamatban lévő kérések feldolgozását. Frissítés előtt várja meg a feladatok befejezését."
+}

@@ -1,0 +1,3 @@
+{
+  "server.updateWarning": "Si substitueixes la CLI a {{distro}}, s’aturarà el servei de Cethiah i es podrien interrompre les peticions en curs. Espera que s’acabi la feina abans d’actualitzar."
+}

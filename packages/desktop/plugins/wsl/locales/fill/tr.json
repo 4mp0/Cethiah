@@ -1,0 +1,3 @@
+{
+  "server.updateWarning": "{{distro}} dağıtımında CLI değiştirildiğinde Cethiah hizmeti durur ve işlenmekte olan istekler kesintiye uğrayabilir. Güncellemeden önce işlerinizin tamamlanmasını bekleyin."
+}

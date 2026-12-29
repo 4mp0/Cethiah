@@ -1,0 +1,3 @@
+{
+  "server.updateWarning": "Ef skipt er um CLI í {{distro}} stöðvast Cethiah-þjónustan og vinnsla beiðna getur rofnað. Bíddu þar til vinnu er lokið áður en þú uppfærir."
+}

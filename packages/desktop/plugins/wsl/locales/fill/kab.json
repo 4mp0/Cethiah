@@ -52,5 +52,6 @@
   "common.moreOptions": "Tixtiṛiyin-nniḍen",
   "onboarding.updateOpencode": "Leqqem Cethiah",
   "error.updateVersion": "Ifukk uleqqem n Cethiah maca {{distro}} mazal tettak-d {{installed}}; lqem yetturaǧun d {{expected}}",
-  "error.noVersion": "ulac lqem"
+  "error.noVersion": "ulac lqem",
+  "server.updateWarning": "Asemmiḍen n CLI deg {{distro}} ad iseḥbes ameẓlu n Cethiah, yerna yezmer ad iseḥbes tuttriwin i yetteddun. Rǧu alamma tfukḍ amahil-ik send uleqqem."
 }

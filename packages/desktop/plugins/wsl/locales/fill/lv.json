@@ -1,0 +1,3 @@
+{
+  "server.updateWarning": "Aizstājot CLI distribūcijā {{distro}}, tiks apturēts Cethiah pakalpojums un var tikt pārtraukta pašreizējo pieprasījumu apstrāde. Pirms atjaunināšanas pagaidiet, līdz darbs ir pabeigts."
+}
