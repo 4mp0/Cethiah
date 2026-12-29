@@ -17,7 +17,8 @@ check off an item only after the change and its verification are complete.
 - [x] Preserve GitHub CLI configuration when entering the isolated desktop profile. Correct Windows path traversal from drive roots.
 - [x] Replace product references in 64 languages and remove the About page's automatic upstream contributors request. Preserve third-party credits and provider names.
 - [x] Package a private Linux x64 CLI and wire explicit WSL setup to the same build's checksum. Verified extraction and local installation in an isolated Linux home.
-- [ ] Verify published artifacts and exercise Windows installation, upgrades, removal and WSL provisioning on Windows.
+- [x] [Windows Server 2025 installation review](https://github.com/4mp0/cethiah/actions/runs/52420928742/job/162156393653) verified both checksums, installed `d111878e23`, upgraded in place to `212c8cac2f`, launched both CLIs and removed the app. PATH was restored and a synthetic user agent survived upgrade and uninstall. Both packages use the same 2.6.6 version label.
+- [ ] Verify the newer WSL-enabled installer after packaging, then exercise WSL provisioning and interactive desktop launch on Windows.
 - [ ] Complete the private GitHub round trip with synthetic profiles. The current gh credential cannot create a private repository (HTTP 403).
 
 
@@ -33,6 +34,7 @@ check off an item only after the change and its verification are complete.
 - [x] Include Study and Technical Guide in Linux and Windows packaging. Preserve existing custom prompts.
 - [x] Gate Linux previews and final audio on speech, batch short phrases and clear unedited previews on empty results.
 - [ ] Measure first-word latency, stop-to-draft time and accuracy with quiet speech, fan noise, keyboard clicks and background conversation on real devices.
+- [x] Confirm server discovery on Linux with the installed CLI. Orchestrator, Study and Technical Guide are primary agents. Researcher is a subagent. The live location exposed 20 skills and six search providers.
 - [ ] Review agent switching, mixed technical vocabulary and source-backed research on both desktops.
 
 ### Performance and companion playback
@@ -100,24 +102,13 @@ Cethiah repository.
   and installed; Settings → Backup & sync is available. Six focused profile
   tests passed in CI. A missing `jsonc-parser` TUI dependency was fixed in
   `5137192`.
-- **Companion:** the direct integration branch adds compact and reply-sized windows,
-  single-display placement, a window bounds API, and a six-cell atlas. The latest
-  native Linux build is installed. The idle window is 132×142 with no activity
-  text; a live Hyprland capture confirms the original black hair with blonde
-  highlights is visible.
-  The 300×164 reply state still needs a live reply acceptance run; the window
-  is confirmed pinned across Hyprland workspaces. Atlas cells remain static
-  poses, while the renderer now accepts up to 60 frames at 60 fps.
+- **Companion** uses 20 sequences of 60 frames derived from the blonde portrait and expression sheets. On the ThinkPad the idle window was pinned at 132 × 142. At 100% character size the reply target is 306 × 164. Preview and live reply resizing still need a compositor review.
 - **Skills and agents:** the integrated branch includes the Cethiah specialist
   agent definitions. The active profile has the orchestrator and researcher,
   user skills and plugins, and disabled MCP definitions. Verify discovery in
   the installed app after profile changes.
-- **Web search:** automatic provider fallback is implemented. A live query
-  with an available provider is still needed to confirm end-to-end behavior.
-- **WSL:** the direct integration branch removes the helper's fetch of
-  OpenCode's installer. Automatic WSL CLI installation is disabled
-  until Cethiah has a distributable CLI artifact; manual setup is explained in
-  the English WSL UI.
+- **Web search** returned ten results via TinyFish for the public query `ice cream history Smithsonian` on the installed Cethiah server. This confirms an end-to-end default search. It does not establish that a particular billing failure occurred during that request.
+- **WSL** installation is opt-in. The private Windows workflow packages a same-run Linux x64 CLI and verifies its digest before staging. See [WSL setup](CETHIAH.md#linux-x64-cli-and-wsl). Live distribution provisioning is still open.
 
 ## What you are trying to implement
 
@@ -150,7 +141,7 @@ Cethiah repository.
   run #51683217928; the native binary was installed and launched.
 - [ ] Finish Linux acceptance for reply expansion/shrink, click interaction,
   state changes, monitor bounds, and session transitions. The compact
-  132×142 idle window, original black hair with blonde highlights, and
+  132×142 idle window, earlier character artwork, and
   cross-workspace pinning were verified live; a visible reply is still needed
   to verify expansion/shrink.
 - [x] PR #24 and the other standalone feature PRs were closed at the user's
@@ -186,8 +177,8 @@ Cethiah repository.
   and rollback. Focused profile tests passed in CI.
 - [ ] Verify installed GUI preview, conflict messaging, and a private GitHub
   round trip using a disposable profile.
-- [ ] Exercise export, preview, import, conflict handling, rollback, and
-  GitHub optimistic concurrency with a disposable private repo.
+- [x] Use the installed Linux CLI with disposable source and destination profiles. Verified export and import previews, refusal to overwrite, merge and replacement behavior, stale preview refusal, rollback conflict refusal and restoration of prior files.
+- [ ] Verify GitHub optimistic concurrency using a disposable private repository.
 - [x] Inspect the installed CLI’s synthetic export for provider auth, OAuth files, MCP environment values, headers, plugin options and absolute paths. All seeded private values were absent. Relative paths remained. This covers the exercised fields, not arbitrary free-form Markdown.
 - [x] Review plugin references and custom Markdown. Transfer package references only. Flag Markdown for local review in the preview.
 

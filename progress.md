@@ -8,14 +8,20 @@
 - [x] Add per-user Windows x64 setup packaging, optional shortcuts and CLI PATH integration.
 - [x] Add desktop performance settings, incremental cleanup and Linux automatic mode.
 - [ ] Review live memory pressure, recovery and motion on the ThinkPad.
-- [ ] Verify Windows installation, upgrading and removal on a Windows PC.
+- [x] [Windows Server 2025](https://github.com/4mp0/cethiah/actions/runs/52420928742/job/162156393653) verified an in-place upgrade between two 2.6.6 installers, CLI startup, PATH restoration, uninstall and preservation of user data.
+- [ ] Verify WSL setup and interactive desktop behavior on Windows.
+
+## Live discovery
+
+- [x] The installed server listed 20 skills, six web search providers, three requested primary agent choices and the Researcher subagent. Default web search returned ten results via TinyFish.
 
 ## Desktop help and portable settings
 
 - [x] Point native menus and feedback actions to the private Cethiah project.
 - [x] Bundle offline highlights, add `/whatsnew` and show local installation guidance on builds without an updater.
 - [x] Exclude absolute instruction and skill paths and common filesystem references in portable text fields.
-- [ ] Confirm the installed backup preview and restore on a disposable profile.
+- [x] Confirm the installed CLI backup preview and restore on a disposable profile. Both merge and replace restored the original JSONC and agent, and removed the newly imported skill.
+- [ ] Confirm the same preview and restore through the installed Settings UI.
 
 ### Coding workbench
 
