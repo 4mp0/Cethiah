@@ -55,7 +55,7 @@ function createController(initial = {}) {
       const inboxID = event.data.inboxID;
       if (typeof inboxID !== "string" || pendingUserInboxIds.has(inboxID) || finishedUserInboxIds.has(inboxID)) return false;
       pendingUserInboxIds.add(inboxID);
-      const activity = state.activity === "idle" || state.activity === "resting" ? "listening" : state.activity;
+      const activity = ["idle", "resting", "celebrating"].includes(state.activity) ? "listening" : state.activity;
       return set({ mood: "curious", activity });
     }
 
@@ -76,7 +76,7 @@ function createController(initial = {}) {
     // Late token and tool results must not replace an active response.
     if (event.type === "session.step.first-token" && ["responding", "working", "celebrating"].includes(state.activity)) return false;
     if (["session.tool.success", "session.tool.failed"].includes(event.type) && state.activity !== "working") return false;
-    if (event.type === "session.idle" && (state.activity === "celebrating" || state.mood === "concerned") && pendingUserInboxIds.size === 0) return false;
+    if (event.type === "session.idle" && terminal() && pendingUserInboxIds.size === 0) return false;
     const transition = EVENT_TRANSITIONS[event.type];
     if (!transition) return false;
     const patch = {};
@@ -84,9 +84,20 @@ function createController(initial = {}) {
     if (event.type === "session.tool.success" && state.mood === "concerned") patch.mood = "curious";
     if (event.type === "session.idle") patch.mood = "neutral";
     if (transition.activity) patch.activity = transition.activity;
-    if (transition.activity === "idle" && pendingUserInboxIds.size > 0) patch.activity = "listening";
+    if (transition.activity === "idle" && pendingUserInboxIds.size > 0) {
+      patch.activity = "listening";
+      patch.mood = "curious";
+    }
     const changed = set(patch);
     return changed;
+  }
+  function terminal() {
+    return state.activity === "celebrating" || (state.activity === "idle" && state.mood === "concerned");
+  }
+  function finishTerminal() {
+    if (!terminal()) return false;
+    if (pendingUserInboxIds.size > 0) return set({ mood: "curious", activity: "listening" });
+    return set({ mood: "neutral", activity: "idle" });
   }
   function reset() {
     pendingUserInboxIds.clear();
@@ -99,7 +110,7 @@ function createController(initial = {}) {
     clickReactionIndex = (clickReactionIndex + 1) % CLICK_REACTIONS.length;
     return set({ mood: CLICK_REACTIONS[clickReactionIndex] });
   }
-  return Object.freeze({ snapshot, set, applyServerEvent, interact, reset });
+  return Object.freeze({ snapshot, set, applyServerEvent, finishTerminal, interact, reset });
 }
 
 function visualForState(state) {

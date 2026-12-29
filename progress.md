@@ -158,9 +158,10 @@ and phase exit criteria are in [docs/stabilization/README.md](docs/stabilization
 
 ## Cethiah Companion v2
 
-**Current state:** the latest Linux desktop build and CLI/TUI build are installed. The companion idle window is 132×142 with no status text; a visible reply targets 300×164, but live expansion/shrink still needs a reply transition to verify. The live Hyprland window is pinned across workspaces. Runtime poses use the original character art, with predominantly black hair and blonde highlights. The renderer and validator now accept up to 60 frames per state at 60 fps; reviewed multi-frame artwork and the remaining live session acceptance are still open.
+At 100% scale the companion requests 132 × 142 when compact and 306 × 164 while showing a reply. Earlier Hyprland observation confirmed workspace pinning. Review expansion, collapse and animation in the current desktop using [Preview activity](docs/companion/IMPLEMENTATION_PLAN.md#local-playback-review).
 
-- Character identity is locked to an original Cethiah inspired by Kaguya Shinomiya: morena/tan Filipina complexion, predominantly black hair with visible restrained blonde highlights, crimson eyes, and the red-accented dark uniform. The asset validator enforces the identity brief, safe paths, required idle frame, and referenced-file existence.
+- The current portrait has blonde hair, a burgundy ribbon and a morena complexion. The renderer plays 20 sequences of 60 frames. Earlier art and size notes below describe previous releases.
+- Preview expiry no longer depends on the bubble image decoding. Closing the companion cancels its reaction timer. A tool failure can return to idle, and a pending request takes priority over an old celebration.
 - The manifest-driven sprite player supports looping and one-shot sequences, interruption, pause/resume, reset, disposal, and stale-callback rejection. Its pure regression suite covers timing, looping, interruption, cancellation races, empty/single-frame sequences, invalid FPS, and scheduler validation.
 - The plugin lazily loads manifest frames, reuses image handles, derives poses from independent mood/activity state, and suspends playback while the window is closed. Session events are filtered to the routed session and route changes reset state.
 - Persistent settings cover autonomous sleepy-idle behavior, reduced motion, character size, blink interval, and animation intensity. The obsolete status caption command has been removed; there is no “Thinking” label in the companion window.

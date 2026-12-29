@@ -177,9 +177,7 @@ module.exports = plugin.defineWindow((ctx) => {
                 return;
             }
             terminalTask = null;
-            const current = characterController.snapshot();
-            if (current.activity !== "celebrating" && !(current.activity === "idle" && current.mood === "concerned")) return;
-            characterController.set({ mood: "neutral", activity: "idle" });
+            if (!characterController.finishTerminal() || !Windows.IsOpen(WINDOW_ID)) return;
             syncCharacterPose();
             surface.Refresh();
             scheduleBlink(1.5);
@@ -423,6 +421,8 @@ module.exports = plugin.defineWindow((ctx) => {
         transparent: true,
         onClose: () => {
             cancelPreview();
+            cancelTerminal();
+            characterController.finishTerminal();
             cachedReply = undefined;
             cancelWorkspacePin();
             if (displayTask) task.cancel(displayTask);
@@ -500,7 +500,8 @@ module.exports = plugin.defineWindow((ctx) => {
                 children.push(ui.frame(props, [renderCharacterFrame(character, props.w, props.h)]));
             }
             const paper = shownReply && balloon && Images.State(balloon).status === "loaded" ? balloon : null;
-            expireAfterReading(paper ? reply : null);
+            // A missing bubble image must not leave a preview or expanded window stuck.
+            expireAfterReading(shownReply ? reply : null);
             if (paper) {
                 const bubbleTop = Math.max(0, Math.floor((windowSize().height - REPLY_BOUNDS.height) / 2));
                 children.push(
@@ -667,6 +668,10 @@ module.exports = plugin.defineWindow((ctx) => {
         const session = Sessions.Routed();
         if (!session || !event || !event.data || event.data.sessionID !== session.id || event.serverId !== session.serverId) return;
         const changed = characterController.applyServerEvent(event);
+        if (!Windows.IsOpen(WINDOW_ID)) {
+            characterController.finishTerminal();
+            return;
+        }
         if (changed && cancelPreview()) syncWindowBounds();
         if (changed) cancelTerminal();
         if (event.type === "session.execution.succeeded" || event.type === "session.execution.failed") settleTerminal();
@@ -866,7 +871,7 @@ module.exports = plugin.defineWindow((ctx) => {
     ctx.AddSetting({
         id: "autonomous-behavior",
         title: "Autonomous idle behavior",
-        description: "Let Cethiah become sleepy after 90 seconds of session inactivity.",
+        description: "Let Cethiah rest after 90 seconds of session inactivity.",
         render: (view) => ui.settingsRow(
             { id: "autonomous-behavior", title: "Autonomous idle behavior", description: "Allow a quiet resting state after 90 seconds without session activity." },
             ui.switch({
@@ -890,7 +895,7 @@ module.exports = plugin.defineWindow((ctx) => {
     ctx.AddCommand({
         id: "toggle-autonomous",
         title: "Toggle Cethiah idle behavior",
-        description: "Allow Cethiah to enter a sleepy resting pose after 90 seconds of session inactivity",
+        description: "Let Cethiah rest after 90 seconds of session inactivity",
         keywords: "companion autonomous idle sleepy",
         group: "Cethiah",
         section: "general",
