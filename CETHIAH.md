@@ -34,14 +34,14 @@ work. Use focused branches based on `origin/dev`, target pull requests at
 ## Windows x64 installation
 
 Sign in to GitHub with access to this private repository. Download the
-[December 29 Windows installer ZIP](https://github.com/4mp0/cethiah/actions/runs/52427794253/artifacts/18106494756)
+[December 29 Windows installer ZIP](https://github.com/4mp0/cethiah/actions/runs/52473975849/artifacts/18128542769)
 and extract it. Several builds report version 2.6.6. For this specific build
-(`e27733e142`), open PowerShell in the extracted folder and verify the
+(`ac5e09c4af`), open PowerShell in the extracted folder and verify the
 executable before launching it.
 
 ```powershell
 $setup = '.\Cethiah-2.6.6-Windows-x64-Setup.exe'
-$expected = '36F4BFE69C35CB1ACFE583543C7AED25DB121CE9A77F45FDB063EBA05630866C'
+$expected = '5F1D5F98A96D02476456DC47D496D400340310D1F59DB2B389BDA6EA37C5F33D'
 if ((Get-FileHash -LiteralPath $setup -Algorithm SHA256).Hash -eq $expected) {
     Start-Process -FilePath $setup -Wait
 } else {
@@ -64,6 +64,8 @@ and match the installer digest to the corresponding
 The [private setup workflow](https://github.com/4mp0/cethiah/actions/workflows/windows-setup.yml) builds the Linux CLI from the same commit as the Windows installer. Its **Cethiah-Linux-x64-CLI** artifact contains the archive and SHA-256 checksum. Only use artifacts from a trusted run on `dev`.
 
 On Windows x64, use the workflow’s setup executable. Open **Settings → Servers → Add WSL server**, select an initialized x64 WSL 2 distro, then choose **Install Cethiah CLI**. The plugin copies the bundled archive into a private temporary directory and checks it against the digest recorded by the Linux build before extracting anything. Selecting a distro alone never installs the CLI. The distro needs Windows drive mounts, Bash, curl, GNU tar, gzip and coreutils.
+
+In builds that offer **Update Cethiah CLI**, open **Settings → Servers** and use that button beside the configured distribution after a Windows upgrade. Finish active prompts first. Confirmation stops the distribution's Cethiah service and installs the bundled CLI, even if the version number is unchanged. Custom launchers are left alone.
 
 For a separate Linux install or a Windows build without the bundled archive, extract the Actions artifact ZIP. In that directory inside Linux, run
 

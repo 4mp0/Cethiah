@@ -202,9 +202,11 @@ function mainView(env, v, m) {
         variant: pb.variant === "contrast" ? "contrast" : "neutral",
         loading: pb.loading,
         disabled: !pb.loading && pb.disabled,
-        onPress: () => {
+        onPress: async () => {
+            if (pb.update && !(await env.confirmUpdate(m.selected))) return;
             const now = c.model();
             const button = now.primary;
+            if (now.selected !== m.selected || button.update !== pb.update || button.action !== pb.action) return;
             c.dispatch({
                 type: "primary.requested",
                 distro: now.selected,

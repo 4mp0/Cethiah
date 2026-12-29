@@ -102,6 +102,12 @@ jobs:
             if ($stage -eq 'previous') {
               New-Item -ItemType Directory -Force -Path (Split-Path $agent) | Out-Null
               Set-Content -LiteralPath $agent -Value 'Synthetic study preferences'
+              if ($env:HAS_LINUX -eq 'true') {
+                $prior = New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP 'Previous Cethiah')
+                foreach ($item in 'cethiah-linux-x64.tar.gz','opencode-cli.version','plugins/wsl/artifact.js') {
+                  Copy-Item -LiteralPath (Join-Path $app $item) -Destination $prior.FullName
+                }
+              }
             }
             if ((Get-Content -Raw -LiteralPath $agent).Trim() -ne 'Synthetic study preferences') { throw 'Profile changed during upgrade.' }
             Write-Host "$stage installed $version with digest $hash"
@@ -141,7 +147,7 @@ jobs:
           Write-Host 'Installed CLI exported, merged, replaced and restored synthetic settings.'
           "original=$original" >> $env:GITHUB_OUTPUT
         id: upgrade
-      - name: Provision the bundled CLI inside a disposable Ubuntu distribution
+      - name: Install and upgrade the bundled CLI inside disposable Ubuntu
         if: steps.packages.outputs.linux == 'true'
         shell: pwsh
         timeout-minutes: 12
@@ -168,7 +174,6 @@ jobs:
           const fs = require("node:fs")
           const runtime = require("./plugins/wsl/runtime.js")
           const service = require("./plugins/wsl/service.js")
-          const artifact = require("./plugins/wsl/artifact.js")
           const version = fs.readFileSync("opencode-cli.version", "utf8").trim()
           const distro = "CethiahReview"
           const program = path.join(process.env.SystemRoot, "System32", "wsl.exe")
@@ -178,9 +183,42 @@ jobs:
           })
           const installed = runtime.parseInstalled(wsl(["--list", "--verbose"]))
           if (!installed.some(item => item.name === distro && item.version === 2)) throw Error("WSL 2 unavailable")
+          const bash = script => wsl(runtime.inDistro(["bash", "-lc", script], distro))
+          function install(folder, artifact) {
+            const target = fs.readFileSync(path.join(folder, "opencode-cli.version"), "utf8").trim()
+            const script = runtime.installScript(target, path.join(folder, "opencode-cli.exe"), artifact.sha256)
+            if (!script) throw Error("Installed plugin could not locate its bundled CLI")
+            console.log(bash(script))
+            // Repeated releases can share a version. Compare the installed executable byte for byte.
+            const archive = runtime.quote(path.join(folder, "cethiah-linux-x64.tar.gz").replaceAll("\\", "/"))
+            return bash(`set -euo pipefail
+          root="$HOME/.local/share/cethiah"
+          tar -xOzf "$(wslpath -u ${archive})" packages/cli/dist/cli-linux-x64/bin/opencode | cmp - "$root/cli/opencode-cli"
+          readlink -f "$root/cli"`).trim()
+          }
+          const prior = path.join(process.env.RUNNER_TEMP, "Previous Cethiah")
+          const previous = install(prior, require(path.join(prior, "artifact.js")))
+          // Manual reviews can still select installers that predate the Settings update control.
+          if (runtime.INSPECT_SCRIPT && !bash(runtime.INSPECT_SCRIPT).trim().endsWith("\nmanaged")) {
+            throw Error("Settings did not recognize the previous managed CLI")
+          }
+          const study = "$HOME/.local/share/cethiah/config/opencode/agents/study.md"
+          bash(`echo 'Synthetic Ubuntu preferences' > "${study}"`)
+          const artifact = require("./plugins/wsl/artifact.js")
+          const current = install(process.cwd(), artifact)
+          if (!previous || !current || current === previous) throw Error("WSL release did not change")
+          if (bash(`cat "${study}"`).trim() !== "Synthetic Ubuntu preferences") throw Error("WSL profile changed")
           const script = runtime.installScript(version, path.resolve("opencode-cli.exe"), artifact.sha256)
-          if (!script) throw Error("Installed plugin could not locate its bundled CLI")
-          console.log(wsl(runtime.inDistro(["bash", "-lc", script], distro)))
+          bash(`set -eu
+          export HOME="$(mktemp -d)"
+          mkdir -p "$HOME/.local/bin"
+          launcher="$HOME/.local/bin/cethiah"
+          echo custom > "$launcher"
+          ${runtime.INSPECT_SCRIPT ? `[[ $(bash -c ${runtime.quote(runtime.INSPECT_SCRIPT)} | tail -1) == custom ]]` : ""}
+          if bash -c ${runtime.quote(script)} 2>"$HOME/failure"; then exit 1; fi
+          grep -F "A custom Cethiah launcher exists" "$HOME/failure"
+          [[ ! -L "$launcher" && $(cat "$launcher") == custom ]]`)
+          console.log("Verified both WSL binaries, managed upgrade, retained profile and custom launcher protection")
           const cli = runtime.firstLine(wsl(runtime.sh(runtime.DISCOVER_SCRIPT, distro)))
           if (cli !== "/home/review/.local/bin/cethiah") throw Error("CLI missing from the regular user's home")
           const output = wsl(runtime.sh(runtime.versionScript(runtime.quote(cli)), distro))
@@ -228,7 +266,7 @@ jobs:
           connect().catch(error => { console.error(error.message); process.exitCode = 1 })
           '@ | node -
           if ($LASTEXITCODE) { throw 'WSL provisioning failed.' }
-          'Installed as a regular Ubuntu 24.04 user on WSL 2 and verified the registered service from Windows.' >> $env:GITHUB_STEP_SUMMARY
+          'Installed and upgraded both WSL 2 packages as a regular Ubuntu user. Verified binary contents, profile retention, custom launcher protection and the registered service from Windows.' >> $env:GITHUB_STEP_SUMMARY
       - name: Remove desktop and verify retained profile
         if: always() && steps.upgrade.outcome == 'success'
         shell: pwsh

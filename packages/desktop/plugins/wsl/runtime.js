@@ -76,6 +76,18 @@ runtime.DISCOVER_SCRIPT = [
     "",
 ].join("\n");
 
+// Also recognize a broken managed link so Settings can repair it. Only the
+// exact launcher published by install.sh is eligible for replacement.
+const managedTarget = '"${XDG_DATA_HOME:-$HOME/.local/share}/cethiah/cli/launch"';
+runtime.INSPECT_SCRIPT = [
+    'launcher="$HOME/.local/bin/cethiah"',
+    'if [ -n "${HOME:-}" ] && { [ -e "$launcher" ] || [ -L "$launcher" ]; }; then',
+    '  printf "%s\\n" "$launcher"',
+    `  if [ "$(readlink "$launcher" 2>/dev/null)" = ${managedTarget} ]; then echo managed; else echo custom; fi`,
+    "fi",
+    "",
+].join("\n");
+
 // Match the isolated config directory and local service channel in install.sh.
 runtime.serviceConfigScript = function serviceConfigScript(packaged, marker) {
     const lines = [
@@ -172,7 +184,7 @@ runtime.installScript = function installScript(version, program, digest) {
         "tar -xzf cli.tar.gz --no-same-owner",
         'launcher="$HOME/.local/bin/cethiah"',
         'if [[ -e "$launcher" || -L "$launcher" ]]; then',
-        '  [[ $(readlink "$launcher") == "${XDG_DATA_HOME:-$HOME/.local/share}/cethiah/cli/launch" ]] || { echo "A custom Cethiah launcher exists. Install manually." >&2; exit 1; }',
+        `  [[ $(readlink "$launcher") == ${managedTarget} ]] || { echo "A custom Cethiah launcher exists. Install manually." >&2; exit 1; }`,
         '  "$launcher" service stop </dev/null >/dev/null 2>&1 || true',
         "fi",
         "bash ./install.sh --cli-only",

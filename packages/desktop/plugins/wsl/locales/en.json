@@ -3,6 +3,7 @@
   "server.label": "WSL",
   "server.menu.label": "WSL server",
   "server.retryStart": "Retry start",
+  "server.updateWarning": "Replacing the CLI in {{distro}} stops its Cethiah service and can interrupt active prompts. Wait until your work finishes before updating.",
   "server.updating": "Updating…",
   "onboarding.restartRequired": "Windows needs a restart to finish installing WSL.",
   "onboarding.distroNotInstalled": "{{distro}} is not installed yet.",

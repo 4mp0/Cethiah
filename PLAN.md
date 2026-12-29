@@ -11,17 +11,22 @@ check off an item only after the change and its verification are complete.
 
 ### Reliability follow-up
 
+- [x] Stop Linux capture at its memory ceiling and transcribe the bounded audio into a draft. Treat an immediate stop before recording starts as no speech.
+- [ ] Verify a long take at the ceiling and immediate stop on a live microphone.
+- [x] Offer explicit updates for managed WSL launchers with confirmation before stopping the service. Keep custom launchers protected.
+- [ ] Verify WSL replacement across two releases on Windows, including the new confirmation dialog and custom launcher handling.
+
 - [x] Verified the installed Linux desktop and service use the same release after an idle restart. Both active session and job counts were zero before restart. The endpoint stayed unchanged and its health response matched the new process ID.
 - [x] Show older running binaries and total estimated usage in the Linux release preview. Verified a disposable directory with a double-dot hidden file was excluded. No installed release was deleted.
 
 - [x] Preserve edits and selection changes made before dictation delivers its first words. Keep signs and language suffixes in duplicate comparisons.
 - [x] Allow queued messages to interrupt celebrations, clear a failed tool pose on idle and stop terminal reaction timers while the companion is closed.
 - [x] Include nested Markdown and singular agent, command and skill directories in portable settings. Verified merge, replacement, rollback, secret exclusion and rejection of duplicate paths using synthetic profiles.
-- [ ] Compare Windows build times after a dependency cache hit. The first run creates the cache. Linux-only offline speech edits no longer trigger a Windows setup rebuild.
+- [x] Windows Rust compilation took [35m 15s on the first build](https://github.com/4mp0/cethiah/actions/runs/52472552623/job/162331544382) and [12m 27s after a cache hit](https://github.com/4mp0/cethiah/actions/runs/52473975849/job/162351872575). Cache restoration took another 76 seconds. These timings exclude packaging and queue time. Linux-only offline speech edits no longer trigger a Windows setup rebuild.
 
 ### Release evidence, December 29
 
-- [x] [Latest Windows installer](https://github.com/4mp0/cethiah/actions/runs/52427794253/artifacts/18106494756) at `e27733e142` passed the [upgrade and WSL review](https://github.com/4mp0/cethiah/actions/runs/52433725628/job/162199420319) from `04e0c511cb`. The runner verified the installed archive, restored synthetic settings and matched the Ubuntu service process ID from Windows. Use the [executable checksum](CETHIAH.md#windows-x64-installation) to identify this build.
+- [x] [Latest Windows installer](https://github.com/4mp0/cethiah/actions/runs/52473975849/artifacts/18128542769) at `ac5e09c4af` passed the [upgrade and WSL review](https://github.com/4mp0/cethiah/actions/runs/52483107660/job/162362361441) from `7a4c86ee66`. The runner verified the installed archive, restored synthetic settings and matched the Ubuntu service process ID from Windows. Use the [executable checksum](CETHIAH.md#windows-x64-installation) to identify this build.
 
 - [x] Rebuilt the Linux CLI and native app. Compared the installed binaries and plugins against the local build. The earlier live ThinkPad observation showed a pinned 132 × 142 companion on one 1366 × 768 display.
 - [x] Verified local export, preview, merge, replace, stale preview refusal and rollback on synthetic Linux profiles. Rollback rejected subsequent edits. Export mode was 0600.

@@ -250,7 +250,7 @@ module.exports = plugin.defineApp((ctx) => {
 
     // Locate the distro's installed Cethiah launcher and read its version.
     async function inspectCli(distro) {
-        const [out, err] = await wsl(runtime.sh(runtime.DISCOVER_SCRIPT, distro), runtime.TIMEOUT);
+        const [out, err] = await wsl(runtime.sh(runtime.INSPECT_SCRIPT, distro), runtime.TIMEOUT);
         if (!out) {
             return [null, err];
         }
@@ -258,15 +258,17 @@ module.exports = plugin.defineApp((ctx) => {
             return [null, runtime.failed(out, I18n.T("error.executeDistro"))];
         }
         const path = runtime.firstLine(out.stdout);
+        const bundled = !!runtime.installScript(Server.Version() || "", App.CliCommand()?.program, artifact.sha256);
         if (!path) {
-            return [{ distro, error: I18n.T("error.opencodeMissing") }, null];
+            return [{ distro, action: bundled ? "install" : null, error: I18n.T("error.opencodeMissing") }, null];
         }
+        const action = bundled && out.stdout.trim().split(/[\r\n]+/)[1] === "managed" ? "update" : null;
         const [v] = await wsl(runtime.sh(runtime.versionScript(runtime.quote(path)), distro), runtime.TIMEOUT);
         const version = v && v.ok ? runtime.parseVersion(v.stdout) : null;
         if (!version) {
-            return [{ distro, resolvedPath: path, error: I18n.T("error.opencodeCannotRun") }, null];
+            return [{ distro, action, resolvedPath: path, error: I18n.T("error.opencodeCannotRun") }, null];
         }
-        return [{ distro, resolvedPath: path, version }, null];
+        return [{ distro, action, resolvedPath: path, version }, null];
     }
 
     async function hostJob(attempt, job, resetProbes) {

@@ -54,6 +54,13 @@ module.exports = plugin.defineWindow((ctx) => {
         Dialog,
         Menu,
         menuTrigger: true,
+        confirmUpdate: (distro) => Dialog.ConfirmAsync({
+            title: I18n.T("onboarding.updateOpencode"),
+            body: I18n.T("server.updateWarning", { distro }),
+            confirmLabel: I18n.T("onboarding.updateOpencode"),
+            cancelLabel: I18n.T("common.cancel"),
+            destructive: true,
+        }),
         api,
         search,
         changed: () => {

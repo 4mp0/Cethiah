@@ -130,7 +130,7 @@ function status(state, name, probingAddable) {
         return { label: { key: "onboarding.distroStatus.opencodeMissing" }, tone: "warning" };
     }
     if (check.error) {
-        return { label: { key: "onboarding.installOpencode" }, tone: "warning" };
+        return { label: { key: check.action ? "onboarding.updateOpencode" : "error.opencodeCannotRun" }, tone: "warning" };
     }
     return { label: { key: "onboarding.distroStatus.ready" }, tone: "success" };
 }
@@ -164,10 +164,12 @@ function primary(state, selected, check, busy, installingOpencode, adding, probi
     }
     const opencodeReady = check != null && check.resolvedPath != null && check.error == null;
     if (!opencodeReady) {
+        const update = check.action === "update";
         return {
             variant: "neutral",
-            label: installing ? { key: "onboarding.updatingOpencode" } : { key: "onboarding.installOpencode" },
-            disabled: busy,
+            label: { key: installing ? "onboarding.updatingOpencode" : update ? "onboarding.updateOpencode" : "onboarding.installOpencode" },
+            update,
+            disabled: busy || !check.action,
             action: "install-opencode",
             loading: installing,
             width: 129,
@@ -375,12 +377,7 @@ model.plan = function plan(state, view, busy, selected, addable) {
 model.row = function row(state, distro) {
     const job = state && hasOwn(state.distroJobs, distro) ? state.distroJobs[distro] : null;
     const check = state && hasOwn(state.opencodeChecks, distro) ? state.opencodeChecks[distro] : null;
-    let action = null;
-    if (check) {
-        if (!check.resolvedPath) {
-            action = "onboarding.installOpencode";
-        }
-    }
+    const action = check && check.action === "update" ? "onboarding.updateOpencode" : "onboarding.installOpencode";
     let runtime = null;
     let error = null;
     for (const s of state ? state.servers : []) {
@@ -395,7 +392,9 @@ model.row = function row(state, distro) {
     const free = job == null || job === "starting";
     return {
         version: check ? check.version ?? null : null,
-        button: action ? { label: job === "updating" ? "server.updating" : action, disabled: !free } : null,
+        button: check && check.action
+            ? { label: job === "updating" ? "server.updating" : action, disabled: !free, update: check.action === "update" }
+            : null,
         retry: job == null && (runtime === "failed" || runtime === "stopped"),
         removable: free,
         runtime,

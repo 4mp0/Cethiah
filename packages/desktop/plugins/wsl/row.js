@@ -69,7 +69,10 @@ row.render = function render(env, v, props) {
                     variant: "neutral",
                     size: "small",
                     disabled: r.button.disabled,
-                    onPress: () => {
+                    onPress: async () => {
+                        if (r.button.update && !(await env.confirmUpdate(distro))) return;
+                        const current = model.row(env.api()?.state, distro).button;
+                        if (!current || current.disabled || current.update !== r.button.update) return;
                         env.run("installOpencode", distro);
                     },
                 })
