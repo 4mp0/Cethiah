@@ -1,0 +1,102 @@
+name: Cethiah Windows installation review
+on:
+  workflow_dispatch:
+  push:
+    branches: [dev]
+    paths: ['.github/workflows/windows-install-review.yml']
+  workflow_run:
+    workflows: ['Cethiah Windows setup']
+    types: [completed]
+    branches: [dev]
+
+permissions:
+  actions: read
+
+jobs:
+  installation:
+    if: >-
+      github.repository == '4mp0/cethiah' &&
+      ((github.event_name != 'workflow_run' && github.ref == 'refs/heads/dev') ||
+       (github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.head_repository.full_name == github.repository &&
+        github.event.workflow_run.event == 'push'))
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - name: Locate two successful private dev packages
+        id: packages
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TRIGGER_RUN: ${{ github.event.workflow_run.id }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $repo = $env:GITHUB_REPOSITORY
+          $api = "repos/$repo/actions"
+          $runs = gh api "$api/workflows/windows-setup.yml/runs?branch=dev&event=push&status=success&per_page=25" | ConvertFrom-Json
+          if ($LASTEXITCODE) { throw 'Could not list setup runs.' }
+          $releases = @()
+          foreach ($run in $runs.workflow_runs) {
+            if ($run.head_repository.full_name -ne $repo -or $run.head_branch -ne 'dev' -or $run.event -ne 'push') { continue }
+            if ($env:TRIGGER_RUN -and !$releases.Count -and $run.id -ne [long]$env:TRIGGER_RUN) { continue }
+            $files = gh api "$api/runs/$($run.id)/artifacts" | ConvertFrom-Json
+            if ($LASTEXITCODE) { throw 'Could not list setup files.' }
+            if ($files.artifacts | Where-Object { $_.name -eq 'Cethiah-Windows-x64-Setup' -and !$_.expired }) {
+              $releases += $run
+              Write-Host "Selected run $($run.id) at $($run.head_sha)"
+            }
+            if ($releases.Count -eq 2) { break }
+          }
+          if ($releases.Count -ne 2) { throw 'Two published desktop builds are required.' }
+          "previous=$($releases[1].id)" >> $env:GITHUB_OUTPUT
+          "current=$($releases[0].id)" >> $env:GITHUB_OUTPUT
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: Cethiah-Windows-x64-Setup
+          github-token: ${{ github.token }}
+          run-id: ${{ steps.packages.outputs.previous }}
+          path: previous
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: Cethiah-Windows-x64-Setup
+          github-token: ${{ github.token }}
+          run-id: ${{ steps.packages.outputs.current }}
+          path: current
+      - name: Install, upgrade in place and remove the desktop
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $app = Join-Path $env:LOCALAPPDATA 'Programs/Cethiah'
+          $profileDir = Join-Path $env:LOCALAPPDATA 'Cethiah/profile'
+          $agent = Join-Path $profileDir 'config/opencode/agents/study.md'
+          $original = [Environment]::GetEnvironmentVariable('Path', 'User')
+          if ((Test-Path $app) -or (Test-Path $profileDir)) { throw 'Expected an empty hosted runner.' }
+          $options = @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART')
+          foreach ($stage in 'previous','current') {
+            $exe = @(Get-ChildItem -LiteralPath $stage -Filter '*-Setup.exe' -File)
+            if ($exe.Count -ne 1) { throw 'Expected one setup executable.' }
+            $file = $exe[0].FullName
+            $hash = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash
+            if ($hash -ne (Get-Content -Raw -LiteralPath "$file.sha256").Trim()) { throw 'Installer digest mismatch.' }
+            $process = Start-Process -FilePath $file -ArgumentList ($options + '/TASKS=clipath') -Wait -PassThru
+            if ($process.ExitCode) { throw "Setup exited $($process.ExitCode)." }
+            foreach ($item in 'cethiah.cmd','cethiah-desktop.cmd','opencode-desktop.exe','opencode-cli.exe','plugins/cethiah-companion/character/manifest.json') {
+              if (!(Test-Path -LiteralPath (Join-Path $app $item) -PathType Leaf)) { throw "Missing $item." }
+            }
+            $entries = [Environment]::GetEnvironmentVariable('Path', 'User') -split ';'
+            if (@($entries | Where-Object { $_ -eq $app }).Count -ne 1) { throw 'Expected one terminal PATH entry.' }
+            $version = & (Join-Path $app 'cethiah.cmd') --version
+            if ($LASTEXITCODE -or "$version" -notmatch 'cethiah v') { throw 'Installed CLI could not start.' }
+            if ($stage -eq 'previous') {
+              New-Item -ItemType Directory -Force -Path (Split-Path $agent) | Out-Null
+              Set-Content -LiteralPath $agent -Value 'Synthetic study preferences'
+            }
+            if ((Get-Content -Raw -LiteralPath $agent).Trim() -ne 'Synthetic study preferences') { throw 'Profile changed during upgrade.' }
+            Write-Host "$stage installed $version with digest $hash"
+          }
+          $uninstaller = Get-ChildItem -LiteralPath $app -Filter 'unins*.exe' -File | Select-Object -First 1
+          $process = Start-Process -FilePath $uninstaller.FullName -ArgumentList $options -Wait -PassThru
+          if ($process.ExitCode -or (Test-Path (Join-Path $app 'opencode-desktop.exe')) -or (Test-Path (Join-Path $app 'cethiah.cmd'))) { throw 'Incomplete uninstall.' }
+          if ([Environment]::GetEnvironmentVariable('Path', 'User') -ne $original) { throw 'Terminal PATH not restored.' }
+          if ((Get-Content -Raw -LiteralPath $agent).Trim() -ne 'Synthetic study preferences') { throw 'Profile removed.' }
+          'Verified installation, CLI startup, in-place upgrade, PATH restoration, removal and preserved profile.' >> $env:GITHUB_STEP_SUMMARY
