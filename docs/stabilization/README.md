@@ -157,7 +157,7 @@ merged wholesale. Relevant fixes will be reviewed and ported deliberately.
 
 ## Live dictation in the composer
 
-The desktop now inserts interim recognition directly into the owning editor.
+The desktop records the draft and selection when dictation starts. Changing either before the first recognized word protects the draft from replacement and automatic submission. Otherwise, interim recognition goes directly into the owning editor.
 Later hypotheses replace the provisional range, and the final transcript
 reconciles that range. Escape restores the original selection when the draft
 has not been edited. If the user edits the draft during dictation, subsequent
@@ -172,7 +172,7 @@ ends. Offline dictation remains a draft for review.
 
 A local decoder can produce repeated text within one result. The speech worker
 collapses consecutive runs of three or more matching words or phrases up to
-twelve words long, ignoring case and surrounding punctuation. This can shorten
+twelve words long, ignoring ASCII case and trailing sentence punctuation. It preserves technical distinctions such as `C`, `C++`, `C#`, `-1` and `+1`. This can shorten
 intentional repetitions. A failed preview after a pause advances the preview
 cursor so later speech can appear. The final pass retains the original audio.
 

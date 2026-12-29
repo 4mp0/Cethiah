@@ -5,10 +5,21 @@ use crate::machine::{Delivery, Phase};
 use crate::{DictationHost, DictationTarget, Problem};
 
 pub(super) enum LiveDraft {
+    Pending { range: (usize, usize), expected: String },
     /// The exact document is retained to avoid overwriting edits made while dictating.
     Active { start: usize, end: usize, original: String, prefix: String, suffix: String, expected: String },
     /// The user edited the document. Leave their changes untouched until the take ends.
     Edited,
+}
+
+// The first hypothesis can arrive seconds after the microphone was pressed.
+pub(super) fn capture(host: &mut dyn DictationHost) {
+    let Some(target) = host.dictation().target().cloned() else { return };
+    let live = match host.dictation_editor(&target) {
+        Some(editor) => LiveDraft::Pending { range: editor.range(), expected: editor.text.clone() },
+        None => LiveDraft::Edited,
+    };
+    host.dictation_mut().live = Some(live);
 }
 
 pub(super) fn sync_live(host: &mut dyn DictationHost) {
@@ -30,11 +41,15 @@ pub(super) fn sync_live(host: &mut dyn DictationHost) {
     host.dictation_mut().live = Some(live);
 }
 
-/// Start at the current selection. Subsequent hypotheses amend the same undo
+/// Start at the original selection. Subsequent hypotheses amend the same undo
 /// step, preserving the caret and all text outside the dictated range.
 fn update(editor: &mut TextEdit, live: Option<LiveDraft>, words: &str) -> LiveDraft {
-    let Some(live) = live else {
-        let (start, end) = editor.range();
+    let Some(live) = live else { return LiveDraft::Edited };
+    if let LiveDraft::Pending { range, expected } = live {
+        if editor.text != expected || editor.range() != range {
+            return LiveDraft::Edited;
+        }
+        let (start, end) = range;
         let original = editor.text[start..end].to_owned();
         let (prefix, suffix) = spacing(editor, start, end);
         insert(editor, words);
@@ -109,13 +124,7 @@ pub(super) fn deliver(host: &mut dyn DictationHost, tx: &mut Tx) -> bool {
             host.dictation_mut().live = live;
             return false;
         };
-        match live {
-            Some(live) => matches!(update(editor, Some(live), text), LiveDraft::Edited),
-            None => {
-                insert(editor, text);
-                false
-            }
-        }
+        matches!(update(editor, live, text), LiveDraft::Edited)
     };
     tx.animated();
     tx.follow_edge();

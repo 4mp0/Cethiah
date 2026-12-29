@@ -373,7 +373,9 @@ fn press(host: &mut dyn DictationHost, tx: &Tx, hold: Option<HoldKey>) -> bool {
     }
     let target = if hold.is_some() { host.dictation_key_target(tx) } else { host.dictation_target() };
     let Some(target) = target.map(DictationTarget::into_owned) else { return false };
-    run(host, Event::Start { now, hold, target: Box::new(target) })
+    let started = run(host, Event::Start { now, hold, target: Box::new(target) });
+    if started { delivery::capture(host); }
+    started
 }
 
 pub fn start(host: &mut dyn DictationHost, tx: &Tx) {

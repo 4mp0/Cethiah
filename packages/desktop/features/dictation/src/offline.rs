@@ -529,9 +529,10 @@ fn append_transcript(stable: &mut String, words: &str) {
 }
 
 fn same_word(left: &str, right: &str) -> bool {
-    let punctuation = |ch: char| !ch.is_alphanumeric();
-    let left = left.trim_matches(punctuation);
-    !left.is_empty() && left.eq_ignore_ascii_case(right.trim_matches(punctuation))
+    // Keep signs and language suffixes distinct (e.g. -1, +1, C++, C#).
+    let punctuation = ['.', ',', '!', '?', ';', ':'];
+    let left = left.trim_end_matches(punctuation);
+    left.chars().any(char::is_alphanumeric) && left.eq_ignore_ascii_case(right.trim_end_matches(punctuation))
 }
 
 fn without_overlap<'a>(stable: &str, words: &'a str) -> &'a str {
