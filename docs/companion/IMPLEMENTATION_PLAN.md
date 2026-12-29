@@ -10,6 +10,16 @@ The [second reference sheet](cethiah-expression-keys.png) adds separately genera
 
 ## Local playback review
 
+Use **Settings → Preview activity → Play** for a local walkthrough. Listening, thinking and working each last 1.6 seconds. The sample reply then uses the same eight-second timer as Preview companion. Repeat Play, click the character, close the window or switch sessions during an early pose. The previous preview must never reappear. Repeat with reduced motion to check still poses. Neither preview sends a prompt.
+
+| Character scale | Compact window | With reply |
+| --- | --- | --- |
+| 75% | 101 × 107 | 274 × 144 |
+| 100% | 132 × 142 | 306 × 164 |
+| 125% | 163 × 177 | 338 × 199 |
+
+These are requested logical sizes before display constraints. The older 300-pixel reply width below describes previous builds.
+
 In desktop settings, search for **Preview companion**. Use **Preview** with an empty session. The companion should show a local sample without contacting a model. Let it expire after eight seconds and repeat with a click to dismiss. Verify at 75%, 100% and 125%, then enable reduced motion and confirm that the text still appears while the sprite remains still. Change sessions mid-preview to check cancellation. Use real sessions separately for streaming and terminal reactions.
 
 ## Current art direction

@@ -256,6 +256,44 @@ module.exports = plugin.defineWindow((ctx) => {
     // reverts. Avoid reconstructing a long assistant turn on every sprite tick.
     let cachedReply;
     let expiry = null;
+    let previewTask = null;
+
+    function cancelPreview() {
+        if (preview.mode !== "sample") return false;
+        if (previewTask) task.cancel(previewTask);
+        previewTask = null;
+        preview = { mode: "new", since: preview.since };
+        expireAfterReading(null);
+        return true;
+    }
+
+    function showPreview(poses) {
+        cancelPreview();
+        expireAfterReading(null);
+        settleReaction();
+        cancelBlink();
+        cancelAutonomousIdle();
+        const sample = { mode: "sample", since: Date.now(), pose: poses[0] };
+        preview = sample;
+        function advance(index) {
+            if (preview !== sample) return;
+            previewTask = null;
+            sample.pose = poses[index];
+            if (!Windows.IsOpen(WINDOW_ID)) {
+                if (index !== 0) return;
+                toggle();
+            } else {
+                syncWindowBounds();
+                syncCharacterPose(true);
+            }
+            surface.Refresh();
+            if (index + 1 < poses.length) {
+                previewTask = task.delay(1.6, () => advance(index + 1));
+            }
+        }
+        advance(0);
+    }
+
     let renderedReplyVisible = false;
 
     function expireAfterReading(reply) {
@@ -281,7 +319,7 @@ module.exports = plugin.defineWindow((ctx) => {
         expiry = { id, handle };
     }
     function latestReply() {
-        if (preview.mode === "sample") return SAMPLE;
+        if (preview.mode === "sample") return preview.pose === "responding" ? SAMPLE : null;
         if (cachedReply !== undefined) return cachedReply;
         const turns = Timeline.Turns();
         if (!Array.isArray(turns)) return null;
@@ -384,6 +422,7 @@ module.exports = plugin.defineWindow((ctx) => {
         frameless: true,
         transparent: true,
         onClose: () => {
+            cancelPreview();
             cachedReply = undefined;
             cancelWorkspacePin();
             if (displayTask) task.cancel(displayTask);
@@ -424,9 +463,11 @@ module.exports = plugin.defineWindow((ctx) => {
             if (character) {
                 const characterScale = settings.Get().characterScale || 1;
                 const props = { w: 124 * characterScale, h: 140 * characterScale, pin: { right: 0, bottom: 0 } };
-                props.label = reply ? (shownReply ? "Hide reply" : "Show latest reply") : "Interact with Cethiah";
+                props.label = preview.mode === "sample" ? "Dismiss preview" : reply ? (shownReply ? "Hide reply" : "Show latest reply") : "Interact with Cethiah";
                 props.onPress = () => {
-                    if (reply) {
+                    if (cancelPreview()) {
+                        syncWindowBounds();
+                    } else if (reply) {
                         preview = shownReply
                             ? { mode: "new", since: Date.now() }
                             : { mode: "show", id: reply.id, since: Date.now() };
@@ -487,9 +528,7 @@ module.exports = plugin.defineWindow((ctx) => {
 
     Timeline.Changed.Connect(() => {
         cachedReply = undefined;
-        if (preview.mode === "sample") {
-            preview = { mode: "new", since: preview.since };
-            expireAfterReading(null);
+        if (cancelPreview()) {
             syncCharacterPose();
             scheduleBlink();
             scheduleAutonomousIdle();
@@ -499,7 +538,7 @@ module.exports = plugin.defineWindow((ctx) => {
     });
 
     function resolveCharacterPose() {
-        if (preview.mode === "sample") return "responding";
+        if (preview.mode === "sample") return preview.pose;
         if (isBlinking) return "blink";
         if (reactionMood) return reactionMood === "happy" ? "greeting" : reactionMood;
         const pose = visualForState(characterController.snapshot()).pose;
@@ -628,6 +667,7 @@ module.exports = plugin.defineWindow((ctx) => {
         const session = Sessions.Routed();
         if (!session || !event || !event.data || event.data.sessionID !== session.id || event.serverId !== session.serverId) return;
         const changed = characterController.applyServerEvent(event);
+        if (changed && cancelPreview()) syncWindowBounds();
         if (changed) cancelTerminal();
         if (event.type === "session.execution.succeeded" || event.type === "session.execution.failed") settleTerminal();
         if (!changed && event.type !== "session.idle") return;
@@ -645,6 +685,7 @@ module.exports = plugin.defineWindow((ctx) => {
 
     Sessions.RoutedChanged.Connect(() => {
         cachedReply = undefined;
+        cancelPreview();
         cancelTerminal();
         expireAfterReading(null);
         preview = { mode: "new", since: Date.now() };
@@ -686,6 +727,14 @@ module.exports = plugin.defineWindow((ctx) => {
         applyMotionPreference();
     });
     ctx.Disposing.Connect(() => {
+        cancelPreview();
+        expireAfterReading(null);
+        cancelTerminal();
+        settleReaction();
+        cancelWorkspacePin();
+        cancelResizeRetries();
+        if (displayTask) task.cancel(displayTask);
+        if (scaleResizeTask) task.cancel(scaleResizeTask);
         cancelSequencePreparation();
         cancelBlink();
         cancelAutonomousIdle();
@@ -700,19 +749,20 @@ module.exports = plugin.defineWindow((ctx) => {
             { id: "preview-reply", title: "Preview companion", description: "Show a sample bubble for eight seconds without sending a message." },
             ui.button({
                 key: "preview-reply", text: "Preview",
-                onPress: view.Handler(() => {
-                    expireAfterReading(null);
-                    settleReaction();
-                    cancelBlink();
-                    cancelAutonomousIdle();
-                    preview = { mode: "sample", since: Date.now() };
-                    if (!Windows.IsOpen(WINDOW_ID)) toggle();
-                    else {
-                        syncWindowBounds();
-                        syncCharacterPose(true);
-                    }
-                    surface.Refresh();
-                }),
+                onPress: view.Handler(() => showPreview(["responding"])),
+            }),
+        ),
+    });
+
+    ctx.AddSetting({
+        id: "preview-activity",
+        title: "Preview activity",
+        description: "See how the companion reacts during a task.",
+        render: view => ui.settingsRow(
+            { id: "preview-activity", title: "Preview activity", description: "Show listening, thinking, tool use and a sample reply. Click the character to stop." },
+            ui.button({
+                key: "preview-activity", text: "Play",
+                onPress: view.Handler(() => showPreview(["listening", "thinking", "working", "responding"])),
             }),
         ),
     });

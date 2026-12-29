@@ -170,9 +170,8 @@ Cethiah repository.
 
 - [x] Generate 15 primary sequences and five alternate takes from the blonde character sheet.
 - [x] Review the companion expression sheet against the blonde, ribboned portrait and compare rendered eye and speech shapes at 124 × 140.
-- [ ] Add playback coverage for state transitions, cancellation, reduced motion,
-  and reply visibility. Ensure a stale animation cannot overwrite a newer
-  state.
+- [x] Add a local activity preview for listening, thinking, tool use and reply visibility with interruption and reduced-motion support.
+- [ ] Verify [native playback](docs/companion/IMPLEMENTATION_PLAN.md#local-playback-review) under rapid cancellation and reduced motion, including whether older poses can replace a newer state.
 - [x] Remove random destinations. Account for display work areas and use Hyprland monitor scale, rotation and reserved edges for placement.
 - [ ] User review on multiple displays, including unplugging the selected display.
 - [x] Build and install the Linux desktop with updated plugins, Whisper models and the existing local CLI.
