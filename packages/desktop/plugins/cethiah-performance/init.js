@@ -43,16 +43,22 @@ module.exports = plugin.defineWindow(ctx => {
                             if (modes.some(item => item.id === event.value)) preference.Set(event.value);
                         },
                     }),
-                    ui.text(mode === "saver" ? "Saver active" : "Balanced active", { weight: "medium" }),
+                    ui.text(current?.stalled ? "Saver active · High memory pressure"
+                        : mode === "saver" ? "Saver active" : "Balanced active", { weight: "medium" }),
                     note("Saver pauses idle animation, uses fewer frames for gestures and releases unused caches when it starts."),
                 ];
                 if (preference.Get() === "auto") {
-                    const transition = mode === "saver"
-                        ? "Balanced resumes above " + current?.recovery + " MiB."
-                        : "Saver starts below " + current?.threshold + " MiB.";
-                    rows.push(note(current?.unavailable ? "Memory reading unavailable. Keeping the current mode and retrying in 20 seconds."
-                        : current?.available != null ? current.available + " MiB available on this device. " + transition
-                        : "Reading available memory…"));
+                    if (current?.available != null) {
+                        const pressure = current.pressure != null;
+                        const stalls = pressure ? " · " + current.pressure.toFixed(2) + "% memory stalls over 10 seconds" : "";
+                        const transition = mode === "saver"
+                            ? "Balanced resumes above " + current.recovery + " MiB" + (pressure ? " when stalls fall to 0.5% or less." : ".")
+                            : "Saver starts below " + current.threshold + " MiB" + (pressure ? " or when stalls reach 2%." : ".");
+                        rows.push(note(current.available + " MiB available" + stalls), note(transition));
+                    } else {
+                        rows.push(note(current?.unavailable ? "Memory reading unavailable. Keeping the current mode and retrying in 10 seconds."
+                            : "Reading available memory…"));
+                    }
                 }
                 rows.push(ui.divider({ key: "divider" }));
                 rows.push(note("Clean up unused Cethiah caches without closing tabs or discarding drafts. This affects only the running app."));

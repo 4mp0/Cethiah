@@ -33,6 +33,9 @@ available, run these commands at the repository root.
 The installer uses local binaries and registers the Cethiah desktop entry.
 Restart Cethiah after installation. For desktop-only edits, use
 `./script/build-cethiah.sh --desktop-only` if the matching CLI already exists.
+On Linux machines reporting up to 8 GiB of RAM, the script lowers CPU and disk
+priority for the build when `nice` and `ionice` are available. This gives
+other work priority. It does not impose a hard memory limit.
 
 Open a session and press **Ctrl + Alt + B** to browse beside your conversation.
 The Linux desktop build compiles its browser engine with one Cargo job and
@@ -66,7 +69,7 @@ Download **Cethiah-Windows-x64-Setup** from a successful [Windows setup workflow
 
 To package from source on Windows x64, install Inno Setup 6.3 or newer alongside the build prerequisites below. Run `pwsh -File script/windows/package.ps1`. The setup executable and checksum go into `artifacts/setup`.
 
-Windows desktop builds from this checkout also compile the matching Chromium engine. The first build downloads stock CEF and requires Visual Studio C++ Build Tools with `editbin.exe`. The installer includes the browser runtime. Launch through the Cethiah shortcut or `cethiah-desktop.cmd` so the app finds that runtime. CLI-only builds skip the browser.
+Windows desktop builds from this checkout also compile the matching Chromium engine. Use Developer PowerShell with Visual Studio C++ Build Tools, CMake, Ninja, `editbin.exe` and Windows `tar.exe`. The first build downloads stock CEF. The installer includes the browser runtime. Launch through the Cethiah shortcut or `cethiah-desktop.cmd` so the app finds that runtime. The browser needs Windows support for Unix domain sockets. The [socket library](https://docs.rs/crate/uds_windows/1.2.1) targets Windows 10 1809 or later. CLI-only builds skip the browser.
 
 ## Development
 
@@ -120,7 +123,9 @@ Run `./script/prune-cethiah-releases.sh` from the checkout to list older builds 
 
 Choose **Balanced** for full motion or **Saver** to pause idle motion, sample 12 frames per gesture and request an incremental cache cleanup. **Reclaim unused memory** runs cleanup on demand. Open tabs and drafts stay in place.
 
-Linux defaults to **Automatic**. While Cethiah runs, it checks available system memory every 20 seconds. Saver starts below 16% of RAM (bounded to 512–1,536 MiB) and stays active until available memory exceeds 145% of that threshold. Quitting the app stops memory monitoring. The shared CLI service can remain running independently.
+Linux defaults to **Automatic**. Cethiah checks available RAM every 10 seconds while the desktop is open. Saver starts below 16% of RAM (bounded to 512–1,536 MiB). On systems with Linux pressure reporting, Saver also starts when memory stalls occupy at least 2% of the last 10 seconds. This can happen while the system still has reclaimable memory.
+
+Balanced resumes when available RAM exceeds 145% of the entry threshold and reported stalls fall to 0.5% or less. On kernels without pressure reporting, only available RAM controls the switch. Quitting the desktop stops monitoring. The shared CLI service can remain running independently.
 
 After a Linux upgrade, check the cleanup preview for an older running CLI. If the shared service still uses an earlier build, finish active sessions and background jobs before running `cethiah service restart`. This restarts the shared server and can interrupt clients.
 

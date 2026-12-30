@@ -514,7 +514,7 @@ impl PluginDormancyHost for App {
         PluginSlot {
             id: p.manifest.id.as_str(), tier: p.tier, life: plugin_life(&p.life),
             has_app_half_manifest: p.manifest.app.is_some(),
-            supports_dormancy: sources::supports_dormancy(p.tier),
+            supports_dormancy: sources::supports_dormancy(&p.manifest.id, p.tier),
         }
     }
 

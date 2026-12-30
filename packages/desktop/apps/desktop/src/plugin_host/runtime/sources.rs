@@ -409,13 +409,11 @@ pub fn signals(id: &str) -> &'static [&'static str] {
     }
 }
 
-/// What a built-in's record (`dormant`) is keyed by: the hash of the files this build carries for
-/// it, or (a debug build, which runs them from the repository) of the files as read. None for a
-/// plugin that isn't built in: those start as they always have.
-/// Whether `tier` participates in cached zero-wake `DormantStore` snapshots (`Tier::Dev` stays live).
+/// The performance monitor samples while Settings is closed. Its window
+/// listener must also stay live to reclaim each window's caches on Saver entry.
 #[inline]
-pub fn supports_dormancy(tier: Tier) -> bool {
-    tier == Tier::Bundled
+pub fn supports_dormancy(id: &str, tier: Tier) -> bool {
+    tier == Tier::Bundled && id != "cethiah-performance"
 }
 
 fn cached_dir_hash(files: &std::sync::Arc<[(String, String)]>) -> String {
@@ -436,8 +434,9 @@ fn cached_dir_hash(files: &std::sync::Arc<[(String, String)]>) -> String {
     })
 }
 
+/// Only plugins that can sleep may start from a cached contribution record.
 pub fn files_hash(id: &str, origin: &Origin, tier: Tier) -> Option<String> {
-    if !supports_dormancy(tier) {
+    if !supports_dormancy(id, tier) {
         return None;
     }
     let base = match origin {
