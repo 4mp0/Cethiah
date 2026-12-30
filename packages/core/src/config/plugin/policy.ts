@@ -52,7 +52,13 @@ export const Plugin = define({
         ManagedPolicy.integrationResource(integrationID, current.accounts.get(integrationID)),
       ) === "deny"
     const runSync = Effect.runSyncWith(yield* Effect.context())
+    // Keep the upstream catalog available to adapters that copy model metadata,
+    // then omit direct Anthropic sign-in and inference from Cethiah.
+    yield* ctx.integration.transform((integrations) => {
+      integrations.remove("anthropic")
+    })
     yield* ctx.provider.transform((providers) => {
+      providers.remove("anthropic")
       const statements = policies()
       // A provider a well-known origin defines belongs to that origin; others to their own integration.
       const suppliers = ConfigIntegration.suppliers(loaded.entries)

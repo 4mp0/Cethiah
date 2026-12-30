@@ -2,7 +2,7 @@
 //!
 //! Shown instead of the full model dialog when the user has no paid provider connected: lists
 //! available free models (if any) above a card grid of popular providers (OpenCode, OpenAI,
-//! Anthropic, Google, GitHub Copilot) and a link to view all providers in the Connect dialog.
+//! Google, GitHub Copilot) and a link to view all providers in the Connect dialog.
 
 use opencode_i18n::t;
 use opencode_kit::model::Model;
@@ -24,10 +24,9 @@ const TITLE: TextStyle = TextStyle::new(15.0, 530.0).lh(16.0).tracking(-0.13);
 
 /// Featured provider order (`unpaid.tsx:19`): OpenCode, then top providers. Go connects through
 /// the OpenCode connection, so it is not featured (`#65466`).
-const FEATURED: [(&str, &str); 5] = [
+const FEATURED: [(&str, &str); 4] = [
     ("opencode", "OpenCode"),
     ("openai", "OpenAI"),
-    ("anthropic", "Anthropic"),
     ("google", "Google"),
     ("github-copilot", "GitHub Copilot"),
 ];
