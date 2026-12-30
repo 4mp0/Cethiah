@@ -13,6 +13,14 @@ if ($arch -notin @('x64', 'arm64')) { throw "Unsupported process architecture $a
 if (-not $Output) { $Output = Join-Path $root "artifacts/cethiah-windows-$arch-$([DateTime]::UtcNow.ToString('yyyyMMdd-HHmmss'))" }
 $Output = [IO.Path]::GetFullPath($Output)
 if (Test-Path -LiteralPath $Output) { throw 'Choose a new output directory.' }
+if (-not $CliOnly) {
+    $missing = @('cmake.exe','ninja.exe','tar.exe') | Where-Object {
+        !(Get-Command $_ -CommandType Application -ErrorAction SilentlyContinue)
+    }
+    if ($missing) {
+        throw "Missing browser build tools: $($missing -join ', '). Enable C++ CMake tools in Visual Studio and open Developer PowerShell."
+    }
+}
 $started = Get-Date
 $saved = @{}
 foreach ($name in @('OPENCODE_CHANNEL', 'OPENCODE_VERSION', 'OPENCODE_RUNE_BUILD_CHANNEL', 'OPENCODE_RUNE_BUNDLE_ID', 'OPENCODE_RUNE_WINDOW_TITLE', 'OPENCODE_RUNE_URL_SCHEME', 'CARGO_INCREMENTAL')) {
