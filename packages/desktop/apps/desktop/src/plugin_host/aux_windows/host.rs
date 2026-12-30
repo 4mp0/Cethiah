@@ -562,6 +562,12 @@ pub(super) fn spawn_os_window(params: SpawnParams) -> (WindowHandle, AppHandle<A
             drag_regions: true,
         });
     }
+    // Map floating overlays at their requested size before a tiling compositor
+    // can split the workspace. Rune releases the limits after the first paint
+    // so a companion reply can still expand the same window.
+    if frameless && transparent && always_on_top {
+        rune_app = rune_app.float_on_open().open_inactive();
+    }
     let rune_app = rune_app.on_focus(on_aux_focus).on_close(on_aux_close).on_ime(on_aux_ime);
     let app_handle = rune_app.handle();
     let mut spec = WindowSpec::from_app(format!("plugin-aux-{mailbox_key}"), rune_app)

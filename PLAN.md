@@ -13,6 +13,8 @@ check off an item only after the change and its verification are complete.
 
 - [x] Remove direct Anthropic sign-in, the featured card and direct provider models. With synthetic keys, the Linux CLI returned zero direct Anthropic entries at startup and after plugin activation. Keep Claude Agent and other providers independent.
 - [x] Installed the Linux browser with CEF 158.0.7 and engine revision 71. Opened a loopback page with Ctrl + Alt + B in the installed desktop's isolated sample workspace. The local server returned HTTP 200. Chromium rendered the page and ran its JavaScript with the Linux sandbox enabled. Verified software rendering and the default Vulkan path.
+- [x] Separate the browser and companion shortcuts. Route Settings searches to the Companion page with visibility, previews, size, motion and idle controls. Display size as a percentage.
+- [ ] Build the updated Windows installer on a Windows host. The new packaging path stages the sandboxed browser engine, stock CEF, locales and license. Check first launch from the installed shortcut and load a local page with Ctrl + Alt + B.
 - [x] Fit the selected model and three alternatives at 1100 × 760. Compact exact multiples of 1,000 and 1,000,000. Skip Office registration on builds without that service.
 
 - [x] Append Task guide and Hardware prompts after existing draft text. Separate unsent draft tabs in the same folder.
@@ -64,7 +66,8 @@ check off an item only after the change and its verification are complete.
 
 - [x] Add a local eight-second sample reply under Preview companion. Cache the displayed turn until timeline or session changes.
 - [x] Inventory user-local releases and provide an opt-in cleanup command that keeps active, previous and running binaries.
-- [ ] Verify the preview, click dismissal, expiry and size return in a running desktop.
+- [x] On Hyprland, open the installed companion from Settings, show a local reply, wait for expiry and hide it with the switch. At 100% the window grew from 132 × 142 to 306 × 164 and returned to 132 × 142. The main window stayed at 671 × 716.
+- [ ] Dismiss the preview by clicking the character. Check streaming replies separately.
 
 ### General assistance and dictation
 
@@ -146,7 +149,7 @@ Cethiah repository.
   and installed; Settings → Backup & sync is available. Six focused profile
   tests passed in CI. A missing `jsonc-parser` TUI dependency was fixed in
   `5137192`.
-- **Companion** uses 20 sequences of 60 frames derived from the blonde portrait and expression sheets. On the ThinkPad the idle window was pinned at 132 × 142. At 100% character size the reply target is 306 × 164. Preview and live reply resizing still need a compositor review.
+- **Companion** uses 20 sequences of 60 frames derived from the blonde portrait and expression sheets. The installed local preview expanded and collapsed while pinned on Hyprland. Live streaming and multi-monitor review remain open.
 - **Skills and agents:** the integrated branch includes the Cethiah specialist
   agent definitions. The active profile has the orchestrator and researcher,
   user skills and plugins, and disabled MCP definitions. Verify discovery in
@@ -183,11 +186,9 @@ Cethiah repository.
   knobs`, and `rune-runtime.opt-level=0`. Linux build succeeded in 28m 32s.
 - [x] Desktop architecture guardrails and Rust build checks passed on GitHub
   run #51683217928; the native binary was installed and launched.
-- [ ] Finish Linux acceptance for reply expansion/shrink, click interaction,
-  state changes, monitor bounds, and session transitions. The compact
-  132×142 idle window, earlier character artwork, and
-  cross-workspace pinning were verified live; a visible reply is still needed
-  to verify expansion/shrink.
+- [ ] Finish Linux acceptance for character clicks, live session transitions,
+  streamed text, animation quality and multi-monitor placement. The local
+  preview and cross-workspace pinning have been checked separately.
 - [x] PR #24 and the other standalone feature PRs were closed at the user's
   request; their code is integrated on `dev`.
 - [x] Install workspace dependencies, build the Linux CLI/TUI, and verify the
@@ -220,8 +221,8 @@ Cethiah repository.
 
 - [x] Implement local import/export and GitHub profile transfer with preview
   and rollback. Focused profile tests passed in CI.
-- [ ] Verify installed GUI preview, conflict messaging, and a private GitHub
-  round trip using a disposable profile.
+- [x] Review installed GUI preview and conflict messaging with disposable profiles. The local import and rollback results are recorded above.
+- [ ] Verify a private GitHub round trip using a disposable profile.
 - [x] Use the installed Linux CLI with disposable source and destination profiles. Verified export and import previews, refusal to overwrite, merge and replacement behavior, stale preview refusal, rollback conflict refusal and restoration of prior files.
 - [ ] Verify GitHub optimistic concurrency using a disposable private repository.
 - [x] Inspect the installed CLI’s synthetic export for provider auth, OAuth files, MCP environment values, headers, plugin options and absolute paths. All seeded private values were absent. Relative paths remained. This covers the exercised fields, not arbitrary free-form Markdown.

@@ -87,7 +87,9 @@ module.exports = plugin.defineWindow((ctx) => {
         cancelWorkspacePin();
         if (App.Platform !== "linux") return;
         const generation = workspacePinGeneration;
-        const delays = [0.2, 0.5, 1, 1.5];
+        // Hyprland centers a resized surface on its old bounds. Correct the
+        // anchor immediately, then check again after the new frame maps.
+        const delays = [0, 0.12, 0.5, 1, 1.5];
         const attempt = (index) => task.delay(delays[index], async () => {
             if (generation !== workspacePinGeneration || !Windows.IsOpen(WINDOW_ID)) return;
             // Wayland clients cannot pin themselves. On Hyprland, ask the
@@ -137,20 +139,31 @@ module.exports = plugin.defineWindow((ctx) => {
                                 workX: screen.x + left, workY: screen.y + top, workWidth, workHeight,
                             }]);
                         }
-                        let placed = true;
-                        for (const [action, actual, x, y] of [
+                        const changes = [
                             ["resize", client.size, bounds.width, bounds.height],
                             ["move", client.at, bounds.x, bounds.y],
-                        ]) {
-                            if (actual && actual[0] === x && actual[1] === y) continue;
-                            if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+                        ].filter(([, actual, x, y]) => !actual || actual[0] !== x || actual[1] !== y);
+                        if (changes.some(([, , x, y]) => !Number.isFinite(x) || !Number.isFinite(y))) return;
+                        // Send both changes in one compositor request, so a growing
+                        // balloon never has to wait at the old right-hand edge.
+                        if (changes.length === 2 && index === 0 && window.pinned) {
+                            const batch = changes.map(([action, , x, y]) =>
+                                'dispatch hl.dsp.window.' + action + '({ window = "' + target +
+                                '", x = ' + Math.round(x) + ', y = ' + Math.round(y) + ', relative = false })'
+                            ).join("; ");
+                            await Process.RunAsync({ program: "hyprctl", args: ["--batch", batch], timeout: 2 });
+                            if (generation === workspacePinGeneration) attempt(1);
+                            return;
+                        }
+                        let placed = true;
+                        for (const [action, , x, y] of changes) {
                             const coords = Math.round(x) + " " + Math.round(y);
                             const ok = await dispatch(action, "x = " + Math.round(x) + ", y = " + Math.round(y) +
                                 ", relative = false", action + "windowpixel", "exact " + coords + ",");
                             placed = placed && ok;
                         }
                         const pinned = window.pinned || await dispatch("pin", 'action = "enable"', "pin", "");
-                        if (placed && pinned) return;
+                        if (placed && pinned && index > 0) return;
                     }
                 }
             } catch {
@@ -387,7 +400,9 @@ module.exports = plugin.defineWindow((ctx) => {
             next.width === currentBounds.width && next.height === currentBounds.height) return;
         currentBounds = next;
         pinToWorkspaces();
-        Windows.SetBounds(WINDOW_ID, currentBounds.x, currentBounds.y, currentBounds.width, currentBounds.height);
+        // Let a known Hyprland compositor place the surface first. Native
+        // clients otherwise grow around the old center, briefly clipping text.
+        if (!hyprMonitor) Windows.SetBounds(WINDOW_ID, currentBounds.x, currentBounds.y, currentBounds.width, currentBounds.height);
         cancelResizeRetries();
         const target = { ...currentBounds };
         const generation = resizeGeneration;
@@ -399,7 +414,7 @@ module.exports = plugin.defineWindow((ctx) => {
             if (index + 1 >= RESIZE_RETRY_DELAYS.length) return;
             resizeRetry = task.delay(RESIZE_RETRY_DELAYS[index + 1], () => retry(index + 1));
         };
-        resizeRetry = task.delay(RESIZE_RETRY_DELAYS[0], () => retry(0));
+        resizeRetry = task.delay(hyprMonitor ? 0.55 : RESIZE_RETRY_DELAYS[0], () => retry(0));
     }
 
     function toggle() {
@@ -761,128 +776,6 @@ module.exports = plugin.defineWindow((ctx) => {
         spritePlayer.dispose();
     });
 
-    ctx.AddSetting({
-        id: "preview-reply",
-        title: "Preview companion",
-        description: "See a sample reply using the current size and motion settings.",
-        render: view => ui.settingsRow(
-            { id: "preview-reply", title: "Preview companion", description: "Show a sample bubble for eight seconds without sending a message." },
-            ui.button({
-                key: "preview-reply", text: "Preview",
-                onPress: view.Handler(() => showPreview(["responding"])),
-            }),
-        ),
-    });
-
-    ctx.AddSetting({
-        id: "preview-activity",
-        title: "Preview activity",
-        description: "See how the companion reacts during a task.",
-        render: view => ui.settingsRow(
-            { id: "preview-activity", title: "Preview activity", description: "Show listening, thinking, tool use and a sample reply. Click the character to stop." },
-            ui.button({
-                key: "preview-activity", text: "Play",
-                onPress: view.Handler(() => showPreview(["listening", "thinking", "working", "responding"])),
-            }),
-        ),
-    });
-
-    ctx.AddSetting({
-        id: "reduced-motion",
-        title: "Reduce motion",
-        description: "System and app reduced-motion preferences are always respected.",
-        render: (view) => ui.settingsRow(
-            { id: "reduced-motion", title: "Reduce motion", description: "Stop character animation. System and app preferences also apply." },
-            ui.switch({
-                key: "cethiah-reduced-motion",
-                label: "Reduce motion",
-                checked: motionReduced(),
-                onChange: view.Handler((event) => {
-                    const current = settings.Get();
-                    const enabled = event.checked === true;
-                    settings.Set({ ...current, reducedMotion: enabled });
-                    applyMotionPreference();
-                }),
-            }),
-        ),
-    });
-
-    ctx.AddSetting({
-        id: "character-scale",
-        title: "Character size",
-        description: "Adjust Cethiah's on-screen size and fit the companion window to her.",
-        render: (view) => ui.settingsRow(
-            { id: "character-scale", title: "Character size", description: "Scale the character from 75% to 125%." },
-            ui.slider({
-                value: settings.Get().characterScale || 1,
-                min: 0.75,
-                max: 1.25,
-                step: 0.05,
-                showValue: true,
-                onChange: view.Handler((event) => {
-                    if (!event || !Number.isFinite(event.numberValue)) return;
-                    const characterScale = Math.round(Math.max(0.75, Math.min(1.25, event.numberValue)) * 20) / 20;
-                    settings.Set({ ...settings.Get(), characterScale });
-                    // Apply the final slider value once, avoiding repeated window
-                    // bounds updates while dragging on Linux compositors.
-                    if (scaleResizeTask) task.cancel(scaleResizeTask);
-                    scaleResizeTask = task.delay(0.3, () => {
-                        scaleResizeTask = null;
-                        syncWindowBounds();
-                        surface.Refresh();
-                    });
-                    surface.Refresh();
-                }),
-            }),
-        ),
-    });
-
-    ctx.AddSetting({
-        id: "animation-intensity",
-        title: "Animation intensity",
-        description: "Adjust the playback speed of Cethiah's expressions and gestures.",
-        render: (view) => ui.settingsRow(
-            { id: "animation-intensity", title: "Animation intensity", description: "Adjust animation speed from subtle to lively." },
-            ui.slider({
-                value: settings.Get().animationIntensity || 1,
-                min: 0.5,
-                max: 1.5,
-                step: 0.1,
-                showValue: true,
-                onChange: view.Handler((event) => {
-                    if (!event || !Number.isFinite(event.numberValue)) return;
-                    const animationIntensity = Math.round(Math.max(0.5, Math.min(1.5, event.numberValue)) * 10) / 10;
-                    settings.Set({ ...settings.Get(), animationIntensity });
-                    syncCharacterPose(true);
-                    surface.Refresh();
-                }),
-            }),
-        ),
-    });
-
-    ctx.AddSetting({
-        id: "blink-interval",
-        title: "Blink frequency",
-        description: "Adjust how often Cethiah blinks while idle.",
-        render: (view) => ui.settingsRow(
-            { id: "blink-interval", title: "Blink frequency", description: "Set the idle blink interval from 2.5 to 8 seconds." },
-            ui.slider({
-                value: getBlinkIntervalSeconds(),
-                min: 2.5,
-                max: 8,
-                step: 0.5,
-                showValue: true,
-                onChange: view.Handler((event) => {
-                    if (!event || !Number.isFinite(event.numberValue)) return;
-                    const blinkIntervalSeconds = Math.round(Math.max(2.5, Math.min(8, event.numberValue)) * 2) / 2;
-                    settings.Set({ ...settings.Get(), blinkIntervalSeconds });
-                    if (Windows.IsOpen(WINDOW_ID) && !isBlinking) scheduleBlink(1);
-                    surface.Refresh();
-                }),
-            }),
-        ),
-    });
-
     function setAutonomousIdle(enabled) {
         settings.Set({ ...settings.Get(), autonomousBehavior: enabled });
         if (enabled) scheduleAutonomousIdle();
@@ -896,19 +789,146 @@ module.exports = plugin.defineWindow((ctx) => {
         surface.Refresh();
     }
 
-    ctx.AddSetting({
-        id: "autonomous-behavior",
-        title: "Autonomous idle behavior",
-        description: "Let Cethiah rest after 90 seconds of session inactivity.",
-        render: (view) => ui.settingsRow(
-            { id: "autonomous-behavior", title: "Autonomous idle behavior", description: "Pause idle animation after 90 seconds. Click Cethiah or start a task to wake her." },
-            ui.switch({
+    const controls = [
+        {
+            id: "visibility", title: "Show companion",
+            description: "Keep Cethiah above other windows. Use /companion to show or hide her.",
+            control: view => ui.switch({
+                key: "cethiah-visibility", label: "Show companion", checked: Windows.IsOpen(WINDOW_ID),
+                onChange: view.Handler(event => {
+                    if (event.checked !== Windows.IsOpen(WINDOW_ID)) toggle();
+                }),
+            }),
+        },
+        {
+            id: "preview-reply", title: "Preview companion",
+            description: "Show a sample reply for eight seconds. Click the character to dismiss it.",
+            control: view => ui.button({
+                key: "preview-reply", text: "Preview",
+                onPress: view.Handler(() => showPreview(["responding"])),
+            }),
+        },
+        {
+            id: "preview-activity", title: "Preview activity",
+            description: "Play listening, thinking, working and replying without sending a prompt.",
+            control: view => ui.button({
+                key: "preview-activity", text: "Play",
+                onPress: view.Handler(() => showPreview(["listening", "thinking", "working", "responding"])),
+            }),
+        },
+        {
+            id: "character-scale", title: "Character size",
+            description: "Scale Cethiah and her window from 75% to 125%.",
+            control: view => ui.slider({
+                key: "character-scale", label: "Size (%)", w: 196,
+                value: Math.round(settings.Get().characterScale * 100),
+                min: 75,
+                max: 125,
+                step: 5,
+                showValue: true,
+                onChange: view.Handler((event) => {
+                    if (!event || !Number.isFinite(event.numberValue)) return;
+                    const characterScale = Math.round(Math.max(75, Math.min(125, event.numberValue)) / 5) / 20;
+                    settings.Set({ ...settings.Get(), characterScale });
+                    // Apply the final slider value once, avoiding repeated window
+                    // bounds updates while dragging on Linux compositors.
+                    if (scaleResizeTask) task.cancel(scaleResizeTask);
+                    scaleResizeTask = task.delay(0.3, () => {
+                        scaleResizeTask = null;
+                        syncWindowBounds();
+                        surface.Refresh();
+                    });
+                    surface.Refresh();
+                }),
+            }),
+        },
+        {
+            id: "reduced-motion", title: "Reduce motion",
+            description: "Keep expressions still. System and app preferences also apply.",
+            control: view => ui.switch({
+                key: "cethiah-reduced-motion",
+                label: "Reduce motion",
+                checked: settings.Get().reducedMotion,
+                onChange: view.Handler((event) => {
+                    const current = settings.Get();
+                    const enabled = event.checked === true;
+                    settings.Set({ ...current, reducedMotion: enabled });
+                    applyMotionPreference();
+                }),
+            }),
+        },
+        {
+            id: "animation-intensity", title: "Animation speed",
+            description: "Choose a slower or faster pace for gestures.",
+            control: view => ui.slider({
+                key: "animation-intensity", label: "Speed", w: 196,
+                value: settings.Get().animationIntensity || 1,
+                min: 0.5,
+                max: 1.5,
+                step: 0.1,
+                showValue: true,
+                onChange: view.Handler((event) => {
+                    if (!event || !Number.isFinite(event.numberValue)) return;
+                    const animationIntensity = Math.round(Math.max(0.5, Math.min(1.5, event.numberValue)) * 10) / 10;
+                    settings.Set({ ...settings.Get(), animationIntensity });
+                    syncCharacterPose(true);
+                    surface.Refresh();
+                }),
+            }),
+        },
+        {
+            id: "blink-interval", title: "Blink interval",
+            description: "Seconds between blinks while idle.",
+            control: view => ui.slider({
+                key: "blink-interval", label: "Seconds", w: 196,
+                value: getBlinkIntervalSeconds(),
+                min: 2.5,
+                max: 8,
+                step: 0.5,
+                showValue: true,
+                onChange: view.Handler((event) => {
+                    if (!event || !Number.isFinite(event.numberValue)) return;
+                    const blinkIntervalSeconds = Math.round(Math.max(2.5, Math.min(8, event.numberValue)) * 2) / 2;
+                    settings.Set({ ...settings.Get(), blinkIntervalSeconds });
+                    if (Windows.IsOpen(WINDOW_ID) && !isBlinking) scheduleBlink(1);
+                    surface.Refresh();
+                }),
+            }),
+        },
+        {
+            id: "autonomous-behavior", title: "Rest when idle",
+            description: "Pause after 90 seconds. Click Cethiah or start a task to wake her.",
+            control: view => ui.switch({
                 key: "cethiah-autonomous-behavior",
-                label: "Autonomous idle behavior",
+                label: "Rest when idle",
                 checked: !!settings.Get().autonomousBehavior,
                 onChange: view.Handler(event => setAutonomousIdle(event.checked === true)),
             }),
-        ),
+        },
+    ];
+    ctx.AddSettingsPage({
+        id: "companion", icon: "speech-bubble", title: "Companion",
+        description: "Choose how Cethiah appears and reacts to the active session.",
+        entries: controls.map(item => ({
+            id: item.id, title: item.title, description: item.description, keywords: "Cethiah companion",
+        })),
+        render(view) {
+            const stamp = [settings.Version(), Windows.IsOpen(WINDOW_ID), motionReduced(), saver].join("|");
+            return view.Memo("companion", stamp, () => {
+                const rows = controls.map(item => ui.settingsRow({
+                    id: item.id, title: item.title, description: item.description,
+                }, item.control(view)));
+                const sections = [ui.settingsList({ key: "display" }, rows.slice(0, 4))];
+                if (motionReduced() || saver) {
+                    sections.push(ui.text(motionReduced()
+                        ? "Reduced motion is active. Animation preferences are saved for when motion resumes."
+                        : "Saver is active. Idle animations are paused to conserve memory.",
+                    { size: 13, color: "text-muted", wrap: true }));
+                }
+                sections.push(ui.settingsList({ key: "motion" }, rows.slice(4)));
+                return ui.col({ w: "full", gap: 16 }, sections);
+            });
+        },
     });
 
     ctx.AddCommand({
@@ -927,11 +947,11 @@ module.exports = plugin.defineWindow((ctx) => {
     ctx.AddCommand({
         id: "toggle",
         title: "Cethiah Companion",
-        description: "Show or hide the floating reply bubble for the active session",
+        description: "Show or hide Cethiah and the active session’s reply bubble",
         keywords: "floating bubble voice companion",
         group: "Cethiah",
         section: "general",
-        bind: "mod+alt+b",
+        bind: "mod+alt+c",
         featured: true,
         slash: { name: "companion" },
         run: () => {

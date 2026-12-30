@@ -66,6 +66,8 @@ Download **Cethiah-Windows-x64-Setup** from a successful [Windows setup workflow
 
 To package from source on Windows x64, install Inno Setup 6.3 or newer alongside the build prerequisites below. Run `pwsh -File script/windows/package.ps1`. The setup executable and checksum go into `artifacts/setup`.
 
+Windows desktop builds from this checkout also compile the matching Chromium engine. The first build downloads stock CEF and requires Visual Studio C++ Build Tools with `editbin.exe`. The installer includes the browser runtime. Launch through the Cethiah shortcut or `cethiah-desktop.cmd` so the app finds that runtime. CLI-only builds skip the browser.
+
 ## Development
 
 Use Bun 1.4.4 and Rust stable. Install the JavaScript workspace from the root:
@@ -106,7 +108,9 @@ The Cethiah companion lives in
 Its idle window is compact, activity captions are removed, and the window grows
 only while showing a reply. The companion stays on one display and has no roaming timer. Hyprland pins it across workspaces. The [16-pose sheet](docs/companion/cethiah-blonde.png) uses a blonde swept bun, red ribbon and warm brown complexion. The renderer uses 20 sequences of 60 distinct frames each, derived from the original 16 drawings and nine additional [expression keys](docs/companion/cethiah-expression-keys.png). See the [companion implementation plan](docs/companion/IMPLEMENTATION_PLAN.md).
 
-Search Settings for **Preview companion** to see a sample bubble for eight seconds, or **Preview activity** to see listening, thinking, tool use and a reply. Both run locally. Click the character to dismiss the preview early.
+Toggle the companion with **Ctrl + Alt + C** on Linux and Windows, **Command + Option + C** on macOS, or `/companion`. The browser keeps **Ctrl + Alt + B** on Linux and Windows.
+
+Open **Settings → Companion** to change visibility, character size, motion, blink timing and idle behavior. Choose **Preview companion** to see a sample bubble for eight seconds, or **Preview activity** to see listening, thinking, tool use and a reply. Both run locally. Click the character to dismiss the preview early.
 
 ### Linux release cleanup
 
