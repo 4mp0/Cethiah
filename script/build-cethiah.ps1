@@ -45,7 +45,7 @@ try {
             $env:CARGO_INCREMENTAL = '0'
             Push-Location 'packages/desktop'
             try {
-                & cargo build --locked -j $Jobs --profile dev-fast --no-default-features --features embed-plugins,knobs -p opencode-desktop --config 'profile.dev-fast.package.rune-runtime.opt-level=0'
+                & cargo build --locked -j $Jobs --profile dev-fast --no-default-features --features 'embed-plugins,knobs' -p opencode-desktop --config 'profile.dev-fast.package.rune-runtime.opt-level=0'
                 if ($LASTEXITCODE -ne 0) { throw 'Desktop build failed.' }
             } finally { Pop-Location }
         }
@@ -61,6 +61,10 @@ try {
         if (-not $CliOnly) {
             Copy-Item -LiteralPath $desktop -Destination (Join-Path $Output 'opencode-desktop.exe')
             Copy-Item -LiteralPath 'packages/desktop/plugins' -Destination (Join-Path $Output 'plugins') -Recurse
+            Push-Location 'packages/desktop'
+            try {
+                & (Join-Path $root 'script/windows/browser.ps1') -Arch $arch -Destination (Join-Path $Output 'browser')
+            } finally { Pop-Location }
         }
         Copy-Item -LiteralPath 'script/cethiah-agents' -Destination (Join-Path $Output 'agents') -Recurse
         $environment = @'
@@ -85,7 +89,14 @@ for %%F in (study.md technical-guide.md) do (
         Set-Content -LiteralPath (Join-Path $Output 'cethiah-env.cmd') -Value $environment -Encoding Ascii
         Set-Content -LiteralPath (Join-Path $Output 'cethiah.cmd') -Value '@echo off', 'call "%~dp0cethiah-env.cmd"', '"%~dp0opencode-cli.exe" %*' -Encoding Ascii
         if (-not $CliOnly) {
-            Set-Content -LiteralPath (Join-Path $Output 'cethiah-desktop.cmd') -Value '@echo off', 'call "%~dp0cethiah-env.cmd"', 'set "CETHIAH_PLUGINS_DIR=%~dp0plugins"', 'start "" "%~dp0opencode-desktop.exe" %*' -Encoding Ascii
+            Set-Content -LiteralPath (Join-Path $Output 'cethiah-desktop.cmd') -Value @(
+                '@echo off'
+                'call "%~dp0cethiah-env.cmd"'
+                'set "CETHIAH_PLUGINS_DIR=%~dp0plugins"'
+                'set "OPENCODE_BROWSER_ENGINE_BIN=%~dp0browser\opencode-browser-engine.exe"'
+                'set "OPENCODE_BROWSER_PROFILE=%XDG_STATE_HOME%\browser-profile"'
+                'start "" "%~dp0opencode-desktop.exe" %*'
+            ) -Encoding Ascii
         }
         Write-Host "Portable build staged at $Output"
     } finally { Pop-Location }
