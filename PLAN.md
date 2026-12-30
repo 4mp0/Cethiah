@@ -11,11 +11,16 @@ check off an item only after the change and its verification are complete.
 
 ### Local desktop follow-up
 
+- [x] Remove direct Anthropic sign-in, the featured card and direct provider models. With synthetic keys, the Linux CLI returned zero direct Anthropic entries at startup and after plugin activation. Keep Claude Agent and other providers independent.
+- [x] Installed the Linux browser with CEF 158.0.7 and engine revision 71. Opened a loopback page with Ctrl + Alt + B in the installed desktop's isolated sample workspace. The local server returned HTTP 200. Chromium rendered the page and ran its JavaScript with the Linux sandbox enabled. Verified software rendering and the default Vulkan path.
+- [x] Fit the selected model and three alternatives at 1100 × 760. Compact exact multiples of 1,000 and 1,000,000. Skip Office registration on builds without that service.
+
 - [x] Append Task guide and Hardware prompts after existing draft text. Separate unsent draft tabs in the same folder.
 - [x] Preserve manual hardware targets across rescans and show detected project mismatches.
 - [x] Page through model alternatives, combine search terms and show name-based suggestions for study, research and technical work.
 - [x] Group backup previews with conflicts first and eight paths per page. Actions retain the full preview scope.
-- [ ] Review selected Unicode text, two unsent tabs, a hardware rescan and a multi-page backup in the running desktop.
+- [x] In the Linux sample workspace, append a Study prompt to selected Unicode text and switch between two unsent drafts in one folder. In isolated Settings, page through 12 conflicts, import two new files, replace the conflicts and restore the previous versions.
+- [ ] Verify Hardware rescan with a connected board.
 
 ### Reliability follow-up
 
@@ -64,7 +69,8 @@ check off an item only after the change and its verification are complete.
 ### General assistance and dictation
 
 - [x] Add Fast and Accurate final decoding to Linux Performance settings. Verified saved modes and custom-model precedence in an isolated profile. The [single-clip comparison](docs/stabilization/README.md#live-dictation-in-the-composer) records the speed and word errors separately.
-- [ ] Verify the mode selector in the running desktop after reopening it. Compare real microphone takes in both modes.
+- [x] Switch from Accurate to Fast and reopen the desktop in an isolated Linux profile. The saved Fast selection remained visible.
+- [ ] Compare real microphone takes in both modes.
 
 - [x] Keep the composer compact. Add a task guide for study, research, technical work and code, with editable drafts and optional agent selection.
 - [x] Include Study and Technical Guide in Linux and Windows packaging. Preserve existing custom prompts.

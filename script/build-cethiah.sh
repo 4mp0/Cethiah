@@ -18,16 +18,18 @@ build_stage() {
 }
 cd -- "$(dirname -- "$0")/.."
 [[ $(uname -sm) == "Linux x86_64" ]] || { echo "Linux x86_64 required" >&2; exit 1; }
-if ! command -v bun >/dev/null; then
-  export PATH="$HOME/.local/share/cethiah/tools/1.4.4:$PATH"
-fi
-[[ $(bun --version) == 1.4.4 ]] || { echo "Bun 1.4.4 required" >&2; exit 1; }
-command -v rg >/dev/null || { echo "Install ripgrep first" >&2; exit 1; }
 case "${1:-all}" in
-  all|--cli-only|--desktop-only) ;;
-  *) echo 'Usage: ./script/build-cethiah.sh [--cli-only|--desktop-only]' >&2; exit 2 ;;
+  all|--cli-only|--desktop-only|--browser-only) ;;
+  *) echo 'Usage: ./script/build-cethiah.sh [--cli-only|--desktop-only|--browser-only]' >&2; exit 2 ;;
 esac
-if [[ ${1:-} != --desktop-only ]]; then
+if [[ ${1:-} != --browser-only ]]; then
+  if ! command -v bun >/dev/null; then
+    export PATH="$HOME/.local/share/cethiah/tools/1.4.4:$PATH"
+  fi
+  [[ $(bun --version) == 1.4.4 ]] || { echo "Bun 1.4.4 required" >&2; exit 1; }
+  command -v rg >/dev/null || { echo "Install ripgrep first" >&2; exit 1; }
+fi
+if [[ ${1:-all} == all || ${1:-} == --cli-only ]]; then
   build_stage 'CLI preflight'
   ./script/cethiah-preflight.sh
   build_stage 'Workspace dependencies'
@@ -39,8 +41,12 @@ if [[ ${1:-} != --desktop-only ]]; then
   (cd packages/cli && OPENCODE_CHANNEL=local OPENCODE_VERSION="$version" bun run build --single --skip-web-ui --skip-install --skip-ripgrep)
 fi
 if [[ ${1:-} != --cli-only ]]; then
-  build_stage 'Desktop compilation (one Cargo job)'
   cd packages/desktop
+  build_stage 'Linux browser engine (one Cargo job)'
+  CEF_PATH="$PWD/target/cethiah-cef" cargo build --manifest-path apps/browser-engine/Cargo.toml \
+    --target-dir target/browser-engine --release --locked --bins --jobs 1
+  [[ ${1:-} != --browser-only ]] || exit 0
+  build_stage 'Desktop compilation (one Cargo job)'
   export OPENCODE_RUNE_BUILD_CHANNEL=local OPENCODE_RUNE_BUNDLE_ID=ai.cethiah.desktop
   export OPENCODE_RUNE_WINDOW_TITLE=Cethiah OPENCODE_RUNE_URL_SCHEME=cethiah
   export CARGO_INCREMENTAL=0

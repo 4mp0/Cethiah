@@ -22,8 +22,8 @@ For an existing checkout, save local work first and run `git pull --ff-only orig
 on `dev`. If Git reports divergence, preserve the local commits and reconcile them
 before building.
 
-On Linux x86-64 with Bun 1.4.4, Rust stable and ripgrep available, run these
-commands at the repository root.
+On Linux x86-64 with Bun 1.4.4, Rust stable, ripgrep, binutils and bsdtar
+available, run these commands at the repository root.
 
 ```sh
 ./script/build-cethiah.sh
@@ -33,6 +33,18 @@ commands at the repository root.
 The installer uses local binaries and registers the Cethiah desktop entry.
 Restart Cethiah after installation. For desktop-only edits, use
 `./script/build-cethiah.sh --desktop-only` if the matching CLI already exists.
+
+Open a session and press **Ctrl + Alt + B** to browse beside your conversation.
+The Linux desktop build compiles its browser engine with one Cargo job and
+caches stock Chromium Embedded Framework under `packages/desktop/target`.
+The first build downloads about 340 MB of Chromium files. The installed app
+uses its own copy. To rebuild only the browser for a matching desktop and CLI,
+run `./script/build-cethiah.sh --browser-only` followed by `./install.sh`.
+Stock Chromium may lack proprietary media codecs.
+
+Cethiah omits direct Anthropic sign-in and models. A separate Claude Agent
+connection and models supplied by other providers remain available. Upgrading
+leaves saved credentials in place.
 
 When only files under `packages/desktop/plugins` changed, run
 `./script/install-cethiah-plugins.sh` on Linux and reopen the desktop.
