@@ -1,6 +1,6 @@
 # Cethiah assessment and implementation plan
 
-**Updated:** 2026-12-30
+**Updated:** 2026-12-31
 **Integration branch:** `dev`
 **Repository:** private `4mp0/cethiah`
 
@@ -8,6 +8,13 @@ This file is the working roadmap for Cethiah. Keep it current as work lands;
 check off an item only after the change and its verification are complete.
 
 ## Current desktop work
+
+### Tool discovery and short prompts
+
+- [x] Recover a direct `search` call through Code Mode when the request offers `execute`. Preserve registered tools and permission filters. All 86 checks across the registry, catalog, instructions and tool input repair suites passed.
+- [x] Add **Plan from prompt** to the composer menu and support `/outline` with a short goal. Verified in the installed Linux app that “Fix dropped Wi-Fi connections” selects Fix and one Undo restores the original request. The preview is local. Sending asks the selected model to write the plan.
+- [x] Rebuild and install the Linux desktop, browser and CLI. Compare all three executables and the plugin directory. Confirm zero active sessions before restarting the background service and verify the new executable is running.
+- [ ] Review plan quality on real model replies across the five planning modes and confirm discovery with a live provider. The local review did not send prompts to a provider.
 
 ### Local desktop follow-up
 
@@ -67,7 +74,8 @@ check off an item only after the change and its verification are complete.
 - [x] Add a local eight-second sample reply under Preview companion. Cache the displayed turn until timeline or session changes.
 - [x] Inventory user-local releases and provide an opt-in cleanup command that keeps active, previous and running binaries.
 - [x] On Hyprland, open the installed companion from Settings, show a local reply, wait for expiry and hide it with the switch. At 100% the window grew from 132 × 142 to 306 × 164 and returned to 132 × 142. The main window stayed at 671 × 716.
-- [ ] Dismiss the preview by clicking the character. Check streaming replies separately.
+- [x] Dismiss a sample by clicking the character. With two pinned Cethiah instances on Hyprland, only the requesting companion expanded and shrank. Both kept the same bottom-right anchor.
+- [ ] Dismiss and restore a streaming model reply and switch sessions before expiry.
 
 ### General assistance and dictation
 
@@ -77,18 +85,22 @@ check off an item only after the change and its verification are complete.
 
 - [x] Keep the composer compact. Add a task guide for study, research, technical work and code, with editable drafts and optional agent selection.
 - [x] Include Study and Technical Guide in Linux and Windows packaging. Preserve existing custom prompts.
+- [x] Restore the selected agent's own model and effort from the Task guide. In the Linux sample workspace, switching back and forth restored Gemini 2.5 Pro for Study and GPT-5 Medium for Technical Guide.
 - [x] Gate Linux previews and final audio on speech, batch short phrases and clear unedited previews on empty results.
+- [x] Replay the same synthetic fan noise and spoken instructions through a private PipeWire server in the installed desktop. Fast mode now leaves an empty draft after fan noise. The two spoken sentences appeared once, with one word substitution.
 - [x] Narrow offline transcript cleanup to known sound labels so paired punctuation in technical text is retained. Built and installed on Linux in a single-job build. Verified binary and plugin equality and passed all 14 desktop guardrails.
 - [ ] Measure first-word latency, stop-to-draft time and accuracy with quiet speech, fan noise, keyboard clicks and background conversation on real devices.
 - [x] Confirm server discovery on Linux with the installed CLI. Orchestrator, Study and Technical Guide are primary agents. Researcher is a subagent. The installed service exposed 15 skills in the default location, 24 in the checkout and six search providers. All ten user skills were present.
-- [ ] Review agent switching, mixed technical vocabulary and source-backed research on both desktops.
+- [ ] Review agent switching on Windows and assess mixed technical vocabulary and source-backed research on both desktops.
 
 ### Performance and companion playback
 
 - [x] Add Balanced and Saver modes with manual cache cleanup. On Linux, monitor available RAM only while the app runs.
+- [x] Keep the Performance plugin running when Settings closes. In an isolated Linux launch, the companion reported Saver after the desktop had been idle. The plugin log showed no Performance dormancy or orphan shutdown.
 - [x] Alternate five looping poses and finish blinks on the playback clock.
 - [x] Keep Saver active during missed readings and show its recovery threshold. With the ThinkPad's memory total, simulated readings of 900 MiB, unavailable and 1300 MiB held Saver. A 1700 MiB reading restored Balanced.
-- [ ] Verify live Linux pressure and recovery, full app exit and the Windows manual controls.
+- [x] In Linux Automatic mode, check both available RAM and kernel memory stalls every 10 seconds. The local Performance page showed Saver with 2,417 MiB available and 7.17% stalls. During a later low-priority native build the same decision function read live kernel metrics. It kept Saver at 1.50% and 1.20% stalls, then returned to Balanced at 1,966 MiB available and 0.44% stalls.
+- [ ] Verify the installed desktop's automatic recovery in one continuous session, full app exit, and Windows manual controls.
 
 ### Coding workbench
 
@@ -186,7 +198,7 @@ Cethiah repository.
   knobs`, and `rune-runtime.opt-level=0`. Linux build succeeded in 28m 32s.
 - [x] Desktop architecture guardrails and Rust build checks passed on GitHub
   run #51683217928; the native binary was installed and launched.
-- [ ] Finish Linux acceptance for character clicks, live session transitions,
+- [ ] Finish Linux acceptance for live session transitions,
   streamed text, animation quality and multi-monitor placement. The local
   preview and cross-workspace pinning have been checked separately.
 - [x] PR #24 and the other standalone feature PRs were closed at the user's
@@ -252,10 +264,10 @@ Cethiah repository.
 
 ## Rebuild guidance
 
-From the repository root, with the matching CLI already built, run one low-priority desktop build at a time.
+From the repository root, with the matching CLI already built, run one desktop build at a time. The Linux script automatically lowers build priority on machines reporting up to 8 GiB of physical RAM.
 
 ```sh
-nice -n 12 ./script/build-cethiah.sh --desktop-only
+./script/build-cethiah.sh --desktop-only
 ./install.sh
 ```
 
