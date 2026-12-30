@@ -84,10 +84,16 @@ module.exports = plugin.defineWindow((ctx) => {
         },
     });
 
+    function tokens(count) {
+        if (count % 1000000 === 0) return count / 1000000 + "M";
+        if (count % 1000 === 0) return count / 1000 + "K";
+        return String(count).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+    }
+
     function limits(info) {
         return [
-            info?.contextLimit && info.contextLimit + " context tokens",
-            info?.outputLimit && info.outputLimit + " max output tokens",
+            info?.contextLimit && tokens(info.contextLimit) + " context tokens",
+            info?.outputLimit && tokens(info.outputLimit) + " max output tokens",
         ].filter(Boolean).join("  ·  ") || "Model limits unavailable";
     }
 
@@ -101,12 +107,7 @@ module.exports = plugin.defineWindow((ctx) => {
             : /sonnet|^gpt-5/.test(id) ? "Plan a project, explain a topic or synthesize supplied sources."
             : "";
         const price = item.free ? "Free" : item.paid || info.paid ? "Metered" : "";
-        const content = [
-            note([selected && "Selected", info.providerName || item.providerName || item.providerId, price].filter(Boolean).join("  ·  ")),
-            title(item.name), note(limits(info)),
-        ];
-        if (hint) content.push(note(hint));
-        if (!selected) content.push(ui.button({
+        const action = selected ? note("Selected") : ui.button({
             key: JSON.stringify([item.providerId, item.modelId]), text: "Use this model", size: "small",
             onPress() {
                 if (compareOwner !== location() || !Composer.Active()) return;
@@ -114,12 +115,22 @@ module.exports = plugin.defineWindow((ctx) => {
                 Composer.SetModel(item.providerId, item.modelId);
                 Composer.Focus();
             },
-        }));
-        return card(content);
+        });
+        const content = [
+            ui.row({ w: "full", gap: 8, align: "center", wrap: true }, [
+                title(item.name),
+                note([info.providerName || item.providerName || item.providerId, price].filter(Boolean).join("  ·  ")),
+                ui.spacer(),
+                action,
+            ]),
+            note(limits(info)),
+        ];
+        if (hint) content.push(note(hint));
+        return ui.col({ w: "full", gap: 3, pad: 10, radius: 10, fill: "surface-1", border: "border-weak" }, content);
     }
 
     ctx.AddDialog({
-        id: "compare", title: "Compare models", size: "tall", radius: 12,
+        id: "compare", title: "Compare models", size: "large", radius: 12,
         render() {
             if (compareOwner !== location()) return note("Chat changed. Reopen Compare models to choose a model for this chat.");
             const current = Composer.Model();
