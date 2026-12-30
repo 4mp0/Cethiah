@@ -74,6 +74,7 @@ module.exports = plugin.defineWindow((ctx) => {
     let displayTask = null;
     let displayLayout = "";
     let hyprMonitor = null;
+    let desktopPid = null;
     let reactionMood = null;
     let terminalTask = null;
     let terminalGeneration = 0;
@@ -97,8 +98,17 @@ module.exports = plugin.defineWindow((ctx) => {
             try {
                 const clients = await Process.RunAsync({ program: "hyprctl", args: ["clients", "-j"], timeout: 2 });
                 if (!clients.ok || generation !== workspacePinGeneration) return;
+                // The app launches cat directly. Its parent identifies this desktop
+                // even while a second instance's companion is the only mapped one.
+                if (desktopPid === null) {
+                    const status = await Process.RunAsync({ program: "/usr/bin/cat", args: ["/proc/self/status"], timeout: 2 });
+                    if (!status.ok || generation !== workspacePinGeneration) return;
+                    const parent = Number(/^PPid:\s+(\d+)$/m.exec(status.stdout)?.[1]);
+                    if (!(parent > 1)) return;
+                    desktopPid = parent;
+                }
                 const list = JSON.parse(clients.stdout);
-                const windows = companionWindowsToPin(list);
+                const windows = companionWindowsToPin(list.filter(client => client?.pid === desktopPid));
                 if (windows.length > 1) return;
                 if (windows.length === 1) {
                     const window = windows[0];
@@ -755,8 +765,7 @@ module.exports = plugin.defineWindow((ctx) => {
 
     App.ReducedMotionChanged.Connect(applyMotionPreference);
     performance.Changed.Connect(() => {
-        if (performance.State() !== "active") return;
-        const next = performance.Get().mode === "saver";
+        const next = performance.State() === "active" && performance.Get().mode === "saver";
         if (next === saver) return;
         saver = next;
         applyMotionPreference();

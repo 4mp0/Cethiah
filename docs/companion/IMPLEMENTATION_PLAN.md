@@ -1,5 +1,11 @@
 # Cethiah Companion v2 — Character and Implementation Plan
 
+## Linux desktop review, December 31
+
+- [x] Target only the Hyprland window owned by this desktop process. With two pinned instances, the preview expanded from 132 × 142 to 306 × 164 and returned to 132 × 142 on a character click. The second window remained at 132 × 142 and (1212, 604) throughout.
+- [x] Review the installed activity preview. Listening, thinking, working and responding displayed distinct poses. The reply was readable and fully contained.
+- [ ] Repeat interruption and rapid replay during model streaming. The local preview does not exercise token arrival or switching live sessions.
+
 ## Idle and dismissal follow-up, December 29
 
 - [x] Hold a single eyes-open idle frame after 90 seconds of inactivity. Cancel the blink timer and pending frame preparation. Wake on click, preview, a new task, reopening the window or turning off autonomous idle.
