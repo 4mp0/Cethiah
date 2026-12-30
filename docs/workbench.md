@@ -2,6 +2,16 @@
 
 Open **New session** and choose a project folder. Use the composer’s **+** menu or type a slash command to access tools. Add the behavior you want or the failure you saw, then review and send.
 
+## Turn a short prompt into a plan
+
+Type a goal such as “Fix dropped Wi-Fi connections” and choose **+ → Plan from prompt**. You can also type `/outline Fix dropped Wi-Fi connections` and press Enter to preview the instructions. Pick **General**, **Build**, **Fix**, **Study** or **Research** to adjust the focus. **Add to draft** keeps your original text and appends the instructions. Undo removes the insertion.
+
+The preview works locally. Sending the draft asks your selected model for a goal, a checklist and success criteria. It asks the model to wait for approval before acting. This instruction does not change tool permissions.
+
+## Finding tools
+
+In Code Mode, `search` looks up tools available to the current request. If a model calls the helper directly, Cethiah can route it through the same filtered catalog when `execute` is available. Discovery does not send the query to the web. Online research uses a configured web search provider or browser.
+
 ## Learn, investigate and troubleshoot
 
 Open **+ → Task guide** or use the checklist icon. Choose an area, enter a topic and pick a task. Review the instructions and choose **Add to draft**. Nothing is sent automatically.

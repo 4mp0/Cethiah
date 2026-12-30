@@ -1,5 +1,6 @@
 const plugin = require("@opencode/plugin");
 const guidance = require("./guidance.js");
+const outline = require("./outline.js");
 const ui = require("@opencode/ui");
 
 module.exports = plugin.defineWindow((ctx) => {
@@ -56,6 +57,68 @@ module.exports = plugin.defineWindow((ctx) => {
     const note = text => ui.text(text, { color: "text-muted", size: 13, lineHeight: 19, wrap: true });
     const card = children => ui.col({ w: "full", gap: 8, pad: 12, radius: 10, fill: "surface-1", border: "border-weak" }, children);
     const actions = children => ui.row({ w: "full", gap: 8, wrap: true, align: "center" }, children);
+
+    const goal = ctx.CreateEditor("");
+    let planning;
+    function plan(input = "") {
+        if (!Composer.Active() || Composer.Composing()) return;
+        // Slash commands consume the editor before dispatch. Put their arguments
+        // back so Cancel and Escape leave the user's request in the composer.
+        const text = Composer.Text();
+        const original = text || input.trim();
+        if (!text && original) Composer.InsertText(original);
+        planning = { owner: location(), original, kind: null };
+        goal.SetText("");
+        Dialog.Open("outline");
+    }
+    goal.Changed.Connect(() => changed.Fire());
+    ctx.AddCommand({
+        id: "outline", title: "Plan from prompt", group: "Cethiah",
+        slash: { name: "outline", arguments: true }, keywords: "expand short prompt structured plan",
+        enabled: () => Composer.Active(), run: input => plan(input || ""),
+    });
+    ctx.AddMenuItem({ id: "outline", menu: "composer.add", title: "Plan from prompt", icon: "checklist", run: () => plan() });
+    ctx.AddDialog({
+        id: "outline", title: "Plan from prompt", size: "large", radius: 12,
+        render() {
+            const draft = planning;
+            const current = () => draft && draft.owner === location() && Composer.Active() && Composer.Text() === draft.original;
+            if (!current()) return note("Draft changed. Reopen Plan from prompt to use the current text.");
+            const original = draft.original.trim();
+            const request = original || goal.Text().trim();
+            const kind = draft.kind || outline.suggest(request);
+            const instructions = outline.instructions(kind);
+            const prepared = outline.kinds.some(label => request.endsWith(outline.instructions(label)));
+            return ui.col({ w: "full", gap: 12, pad: 18 }, [
+                title("Plan from prompt"),
+                original ? note(original) : ui.field({
+                    key: "goal", label: "What do you want to accomplish?", editor: goal, w: "full",
+                    placeholder: "Fix dropped Wi-Fi connections…",
+                }),
+                actions(outline.kinds.map(label => ui.button({
+                    key: "kind-" + label, text: label, size: "small", variant: kind === label ? "contrast" : "outline",
+                    onPress() { draft.kind = label; changed.Fire(); },
+                }))),
+                card([title("Instructions to add"), note(instructions)]),
+                note("Review the draft before sending. Your selected model will write the plan when you send it."),
+                actions([
+                    ui.button({
+                        key: "prepare-plan", text: prepared ? "Already added" : "Add to draft", variant: "primary",
+                        disabled: !request || prepared,
+                        onPress() {
+                            if (!current() || Composer.Composing() || !request || prepared) return;
+                            Dialog.Close();
+                            // Keep inline mentions and attachments in place. One insert is one undo.
+                            Composer.SetSelection(draft.original.length, draft.original.length);
+                            Composer.InsertText((original ? "" : request) + "\n\n" + instructions);
+                            Composer.Focus();
+                        },
+                    }),
+                    ui.button({ key: "cancel-plan", text: "Cancel", onPress: () => Dialog.Close() }),
+                ]),
+            ]);
+        },
+    });
 
     for (const [id, guide] of Object.entries(guidance)) {
         ctx.AddCommand({
