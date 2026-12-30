@@ -16,7 +16,7 @@ bun script/test-companion-sprite-player.mjs
 bun script/test-wsl-install.mjs
 
 git diff --check
-for file in install.sh install script/install-voice.sh script/build-cethiah.sh script/install-cethiah-plugins.sh script/prune-cethiah-releases.sh; do
+for file in install.sh install script/install-voice.sh script/cethiah-transcribe.sh script/build-cethiah.sh script/install-cethiah-plugins.sh script/prune-cethiah-releases.sh; do
   bash -n "$file"
 done
 

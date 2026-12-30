@@ -1,6 +1,6 @@
 # Cethiah assessment and implementation plan
 
-**Updated:** 2026-12-29
+**Updated:** 2026-12-30
 **Integration branch:** `dev`
 **Repository:** private `4mp0/cethiah`
 
@@ -62,6 +62,9 @@ check off an item only after the change and its verification are complete.
 - [ ] Verify the preview, click dismissal, expiry and size return in a running desktop.
 
 ### General assistance and dictation
+
+- [x] Add Fast and Accurate final decoding to Linux Performance settings. Verified saved modes and custom-model precedence in an isolated profile. The [single-clip comparison](docs/stabilization/README.md#live-dictation-in-the-composer) records the speed and word errors separately.
+- [ ] Verify the mode selector in the running desktop after reopening it. Compare real microphone takes in both modes.
 
 - [x] Keep the composer compact. Add a task guide for study, research, technical work and code, with editable drafts and optional agent selection.
 - [x] Include Study and Technical Guide in Linux and Windows packaging. Preserve existing custom prompts.

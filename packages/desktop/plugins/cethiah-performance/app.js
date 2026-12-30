@@ -52,6 +52,7 @@ module.exports = plugin.defineApp(ctx => {
         publish({ preference: mode, mode });
     }
 
+    if (linux) require("./dictation")(ctx);
     preference.Changed.Connect(configure);
     ctx.Disposing.Connect(stop);
     configure();

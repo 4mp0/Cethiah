@@ -117,6 +117,13 @@ excluded credentials and conflict resolution.
 
 ## Linux dictation
 
+In **Settings → Performance → Offline dictation**, choose **Fast** for
+short drafts or **Accurate** for detailed notes. Fast uses the tiny English
+model for both passes. Accurate is the default and uses the larger small.en
+model for final text. Change modes between recordings. Both modes run locally.
+A custom `CETHIAH_WHISPER_MODEL` path takes priority over this setting.
+Run `./install.sh` and reopen the app to upgrade the speech launcher.
+
 Linux offline dictation suppresses steady noise and checks for voiced audio before
 preview and final decoding. It can start a preview every 750 ms when the previous
 one has finished. The final pass batches short phrases to avoid repeated model

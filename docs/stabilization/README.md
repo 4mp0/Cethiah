@@ -181,9 +181,21 @@ Linux preview and final decoding remove recognized sound annotations such as
 `array[i]` and `(x + y) * 4` survives cleanup. Unrecognized annotations can
 still appear, and background speech can pass the acoustic filter.
 
-The Linux installer uses Whisper tiny.en for previews and quantized small.en
-for final recognition. This trades extra
-disk space and final-pass latency for improved recognition. The launcher sets `CETHIAH_WHISPER_PREVIEW_MODEL` to the bundled tiny model. Without that variable the worker uses the final model for both passes. Set `CETHIAH_WHISPER_MODEL` to an absolute path
+The Linux installer uses Whisper tiny.en for previews and defaults to quantized small.en
+for final recognition. Settings → Performance → Offline dictation offers Fast,
+which uses tiny.en for final text too. The Linux launcher reads the preference
+before each decode. Change it between recordings to keep one model across all
+segments. The machine-local setting is stored outside the synced profile in
+`config/cethiah-dictation-mode` under the Cethiah data directory.
+
+On the ThinkPad, a single synthetic 5.46-second English clip decoded in
+2.13 seconds with Fast and 16.98 seconds with Accurate. Fast omitted “a”
+and heard “Man” for “Then”. Accurate returned the supplied words. These
+are individual local final-decoder timings with the same 400-position audio
+context, excluding capture, the speech gate and editor delivery. They do
+not measure microphone accuracy or predict speed on other machines.
+
+The larger model uses more disk space and can take longer. The launcher sets `CETHIAH_WHISPER_PREVIEW_MODEL` to the bundled tiny model. Without that variable the worker uses the final model for both passes. Set `CETHIAH_WHISPER_MODEL` to an absolute path
 to use another compatible model for final recognition. Recognition can still mishear fast speech,
 unusual words, and tongue twisters.
 
