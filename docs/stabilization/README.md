@@ -168,11 +168,32 @@ preview windows. Speech detection skips quiet windows and advances the stable
 preview after pauses or at the window limit. The final pass detects speech
 regions in the complete recording and transcribes them in bounded groups to
 reduce repetition across silence. Preview workers are canceled when capture
-ends. Offline dictation remains a draft for review.
+ends, before the final recording is processed. Offline dictation remains a
+draft for review. For continuous sound longer than 24 seconds, Cethiah
+divides the region into similar-sized windows and checks each for speech.
+Earlier speech can no longer send a later window of steady noise to the
+decoder on its own.
+
+The detector checks for pitch in overlapping 40 ms windows. Two adjacent
+matches and a change in energy are required before sending audio to Whisper.
+A fan can produce isolated matches. Real voices in the background can still
+pass the detector. If PipeWire stops delivering samples for five seconds,
+the mic reports an error. Quiet audio still delivers samples and does not
+trigger that timeout. The worker waits for the decoder's input pipe to become
+writable and checks cancellation at least once per 25 ms wait.
+
+In the December 31 Linux review, five seconds of synthetic low-pass brown
+noise previously produced “You” in preview and “I” in the draft. Replaying
+the same clip through an isolated PipeWire server left the draft empty.
+Fast mode transcribed the two-sentence technical clip once, substituting
+“and” for “then”. Physical microphones and competing voices still need review.
 
 A local decoder can produce repeated text within one result. The speech worker
 collapses consecutive runs of three or more matching words or phrases up to
-twelve words long, ignoring ASCII case and trailing sentence punctuation. It preserves technical distinctions such as `C`, `C++`, `C#`, `-1` and `+1`. This can shorten
+twelve words long, ignoring ASCII case and trailing sentence punctuation.
+It preserves technical distinctions such as `C`, `C++`, `C#`, `-1` and `+1`.
+Numbers followed by commas are excluded from repetition matching to protect
+lists such as `0, 0, 0, 1`. A decoder that omits the commas can still shorten
 intentional repetitions. A failed preview after a pause advances the preview
 cursor so later speech can appear. The final pass retains the original audio.
 
