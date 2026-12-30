@@ -12,7 +12,9 @@ Open **+ → Task guide** or use the checklist icon. Choose an area, enter a top
 | `/research` | Compare battery types, check a claim against primary sources | Study |
 | `/tech` | Diagnose a network problem, design a system, analyze data | Technical Guide |
 
-Adding instructions appends them after your notes, even if text is selected. Changing chats requires reopening the guide for the new draft. The agent button changes the active composer agent. You can keep your current agent and use just the draft. The guide reads project changes only on the Code tab. Attach source material in chat before sending. Live research depends on available tools and source access.
+Adding instructions appends them after your notes, even if text is selected. Changing chats requires reopening the guide for the new draft. You can keep your current agent and use just the draft.
+
+**Use Study** and **Use Technical Guide** switch agents through the composer picker. The model and effort can change when the agent has its own remembered or configured choice. Check the model shown before sending. The guide reads project changes only on the Code tab. Attach source material in chat before sending. Live research depends on available tools and source access.
 
 ## Work in an active session
 
