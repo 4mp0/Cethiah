@@ -6,9 +6,15 @@ const file = "cethiah-profile.json"
 const limit = 900 * 1024
 
 export async function download(repo: string): Promise<string> {
+  const current = await revision(repo)
+  if (!current.text) throw new Error("Profile not found on the default branch")
+  return current.text
+}
+
+export async function revision(repo: string) {
   const request = await repository(repo)
   const data = await request(file)
-  if (!data) throw new Error("Profile not found on the default branch")
+  if (!data) return { sha: "new", text: null }
   if (data.type !== "file" || data.encoding !== "base64" || typeof data.content !== "string")
     throw new Error("Expected a GitHub profile file up to 900 KiB")
 
@@ -18,12 +24,7 @@ export async function download(repo: string): Promise<string> {
     throw new Error("Invalid GitHub profile encoding")
   const text = bytes.toString("utf8")
   if (!Buffer.from(text).equals(bytes)) throw new Error("Invalid UTF-8 in GitHub profile")
-  return profile(text)
-}
-
-export async function revision(repo: string): Promise<string> {
-  const request = await repository(repo)
-  return version(await request(file))
+  return { sha: version(data), text: profile(text) }
 }
 
 function version(current: Record<string, unknown> | undefined) {

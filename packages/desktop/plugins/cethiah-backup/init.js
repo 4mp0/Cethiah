@@ -4,14 +4,16 @@ const ui = require("@opencode/ui");
 const operations = [
     { action: "export", label: "Export", field: "file" },
     { action: "import", label: "Import", field: "file", replace: "replace" },
-    { action: "push", label: "Push", field: "repo" },
+    { action: "push", label: "Push", field: "repo", replace: "push-replace" },
     { action: "pull", label: "Pull", field: "repo", replace: "pull-replace" },
     { action: "rollback", label: "Roll back", field: "rollback" },
 ];
 
 const pageSize = 8;
 const labels = {
-    Conflict: "Conflicts", New: "New files", Include: "Included",
+    Conflict: "Conflicts", Memory: "Shared memories", Deletion: "Deletion markers",
+    Update: "Memory updates", Retain: "Kept on GitHub", Unchanged: "Kept memories",
+    New: "New files", Include: "Included",
     Restore: "Restore", Skipped: "Skipped", Identical: "Unchanged",
 };
 
@@ -28,8 +30,8 @@ function step(state, event, platform) {
         // Group once per preview. A large skills folder can have hundreds of paths.
         const groups = new Map();
         for (const item of result.items || []) {
-            const match = /^(Conflict|New|Identical|Include|Restore|Skipped): (.+)$/.exec(item);
-            const key = match ? match[1] : "Restore";
+            const match = /^(\w+): (.+)$/.exec(item);
+            const key = match && Object.hasOwn(labels, match[1]) ? match[1] : "Restore";
             if (!groups.has(key)) groups.set(key, []);
             groups.get(key).push(match ? match[2] : item);
         }
@@ -198,6 +200,7 @@ module.exports = plugin.defineWindow((ctx) => {
             note(review.message),
         ];
         const conflicts = review.groups.get("Conflict") || [];
+        const push = op.action === "push";
         const files = review.groups.get(review.group);
         if (files) {
             const page = (group, offset) => dispatch({ type: "page", review, group, offset });
@@ -235,16 +238,18 @@ module.exports = plugin.defineWindow((ctx) => {
         const buttons = [
             ui.button({
                 key: `apply-${op.action}`,
-                text: conflicts.length ? op.label + " and keep local versions" : op.label,
+                text: conflicts.length ? (push ? "Push and keep GitHub memories" : op.label + " and keep local versions") : op.label,
                 variant: "primary",
                 onPress: () => dispatch({ type: "apply", review }),
             }),
         ];
         if (op.replace && conflicts.length) {
-            rows.push(note("Keep local versions to add missing settings while preserving local values. Replace overwrites conflicting settings and Markdown files."));
+            rows.push(note(push
+                ? "Both actions replace GitHub settings. Replace also applies conflicting memory edits and deletions from this device."
+                : "Keep local versions to add missing settings and memories. Replace also applies conflicting settings, Markdown, memory edits and deletions."));
             buttons.push(ui.button({
                 key: `apply-${op.replace}`,
-                text: "Replace conflicting files (" + conflicts.length + ")",
+                text: (push ? "Replace GitHub memories (" : "Replace conflicting files (") + conflicts.length + ")",
                 variant: "danger",
                 onPress: () => dispatch({ type: "apply", review, replace: true }),
             }));
@@ -262,7 +267,7 @@ module.exports = plugin.defineWindow((ctx) => {
         icon: "archive",
         title: "Backup & Sync",
         description: "Preview each profile transfer before applying changes.",
-        entries: [{ id: "cethiah-backup", title: "Backup & Sync", keywords: "profile export import GitHub push pull rollback" }],
+        entries: [{ id: "cethiah-backup", title: "Backup & Sync", keywords: "profile export import GitHub push pull rollback memory memories" }],
         render: (v) => v.Memo("backup", `${changed.Version()}|${file.Version()}|${repo.Version()}`, () => {
             const busy = state.phase === "previewing" || state.phase === "applying";
             return ui.col({ key: "backup-page", w: "full", gap: 16 }, [
@@ -286,6 +291,7 @@ module.exports = plugin.defineWindow((ctx) => {
                         : section("rollback", "Restore previous settings", "Review the local files saved before the last import or pull. Restoring affects only this device."),
                 ui.text("What transfers", { weight: "medium", size: 14 }),
                 note("Preferences, agents, commands, skills, plugin names and MCP definitions. Imported MCP servers start disabled."),
+                note("Only memories you share, their strength and deletion markers transfer. Review imported memories in Memory. Matching memories keep the higher strength."),
                 ui.divider({ key: "privacy-rule" }),
                 note("Credentials, MCP environment values and chat history stay local. Use relative paths for skills and instructions. Review Markdown and prompts for private details before sharing."),
             ]);

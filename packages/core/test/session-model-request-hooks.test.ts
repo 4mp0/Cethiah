@@ -7,6 +7,7 @@ import { Session } from "@opencode/schema/session"
 import type { SessionRequestKind, SessionRequestMessage } from "@opencode/plugin/effect/session"
 import { Flag } from "@opencode/core/flag"
 import { Location } from "@opencode/core/location"
+import { MemoryStore } from "@opencode/core/memory/store"
 import { PluginHooks } from "@opencode/core/plugin/hooks"
 import { Project } from "@opencode/core/project"
 import { AbsolutePath } from "@opencode/core/schema"
@@ -23,6 +24,8 @@ import PROMPT_META from "../src/plugin/system-prompt/meta.txt"
 import PROMPT_KIMI from "../src/plugin/system-prompt/kimi.txt"
 import { HttpClientRequest, HttpClientResponse } from "effect/http"
 import { testEffect } from "./lib/effect"
+import { withEnv } from "./fixture/env"
+import { withTempDir } from "./fixture/tmpdir"
 import { PluginTestLayer } from "./plugin/fixture"
 import { languageModel } from "../../ai/test/lib/model"
 
@@ -55,6 +58,41 @@ const transport = SessionModelTransport.Service.of({
   close: () => Effect.void,
   closeAll: Effect.void,
 })
+
+it.effect("only local primary chat requests use approved memory and disabling takes effect on the next request", () =>
+  withTempDir((dir) =>
+    withEnv({ OPENCODE_CONFIG_DIR: dir.path }, () =>
+      Effect.gen(function* () {
+        const requests = yield* SessionModelRequest.Service.pipe(Effect.provide(SessionModelRequest.layer))
+        const preference = "I prefer instructions in small steps"
+        const change = (...args: string[]) => Effect.tryPromise(() => MemoryStore.run(args))
+        const system = Effect.fnUntraced(function* (kind: SessionRequestKind, current = session) {
+          const result = yield* requests[kind]({
+            session: current,
+            agent: Agent.ID.make("build"),
+            model,
+            system: [SystemPart.make("Test context")],
+            messages: [Message.user("Show me how to solve this problem")],
+          })
+          return result.request.system.map((part) => part.text).join("\n")
+        })
+        yield* change("add", preference)
+        expect(yield* system("primary")).not.toContain(preference)
+        yield* change("enable")
+        for (const kind of KINDS) {
+          expect((yield* system(kind)).includes(preference)).toBe(kind === "primary")
+        }
+        expect(yield* system("primary", { ...session, parentID: Session.ID.create() })).not.toContain(preference)
+        expect(yield* system("primary", { ...session, metadata: { automation: true } })).not.toContain(preference)
+        expect(yield* system("primary", { ...session, metadata: { homeMemoryMaintenance: true } })).not.toContain(
+          preference,
+        )
+        yield* change("disable")
+        expect(yield* system("primary")).not.toContain(preference)
+      }).pipe(Effect.provideService(SessionModelTransport.Service, transport)),
+    ),
+  ),
+)
 
 describe("SessionModelRequest HTTP hooks", () => {
   it.effect("passes declared freeform formats through for the AI package to match against the model", () =>

@@ -2,7 +2,9 @@ import { expect, test } from "bun:test"
 import { mkdtempSync, realpathSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { MemoryStore } from "../../core/src/memory/store"
 import { run } from "../../tui/src/profile"
+import { prepareExport } from "../../tui/src/profile-bundle"
 
 function profile() {
   const home = realpathSync(mkdtempSync(join(tmpdir(), "profile-")))
@@ -170,4 +172,128 @@ test("import rejects malicious paths and unsafe content before offering a previe
   }
   expect(await Bun.file(p.file("agents/demo.md")).exists()).toBe(false)
   expect(await Bun.file(p.file("../outside.md")).exists()).toBe(false)
+})
+
+const first = "aaaaaaaa-0000-4000-a000-000000000001"
+const second = "bbbbbbbb-0000-4000-b000-000000000002"
+const third = "cccccccc-0000-4000-a000-000000000003"
+const path = (id: string) => `cethiah-memory/${id}.json`
+const memory = (id: string, text: string | null, strength?: number, updated = 100) =>
+  JSON.stringify({ version: 1, id, text, updated, strength }) + "\n"
+
+test("only explicitly shared memories and deletion markers enter a backup", async () => {
+  using p = profile()
+  const valid = memory(first, "Prefer examples", 3)
+  const removed = memory(second, null)
+  await Bun.write(p.file(path(first)), valid)
+  await Bun.write(p.file(path(second)), removed)
+  await Bun.write(p.file(path(third)), memory(third, "token: private-secret"))
+  await Bun.write(p.file("cethiah-memory/local.md"), "Private notes")
+  await Bun.write(p.file("cethiah-memory/review.json"), valid)
+  await Bun.write(p.file("cethiah-memory/private/" + path(first)), valid)
+  await Bun.write(p.file("memory.json"), valid)
+  const save = await preview("export", p.target)
+  expect(save.items).toEqual([`Memory: ${path(first)}`, `Deletion: ${path(second)}`, `Skipped: ${path(third)}`])
+  expect(JSON.stringify(save)).not.toContain("Prefer examples")
+  expect((await run(["export", p.target, save.token])).ok).toBe(true)
+  expect((await Bun.file(p.target).json()).files).toEqual({ [path(first)]: valid, [path(second)]: removed })
+})
+
+test("invalid memory records fail the whole incoming preview without exposing contents", async () => {
+  using p = profile()
+  const valid = memory(first, "Prefer examples")
+  for (const [key, content] of [
+    [path(first.toUpperCase()), valid],
+    [path(first), memory(second, "Wrong identifier")],
+    [path(first), memory(first, "secret: synthetic-private")],
+    [path(first), memory(first, "Multiple\nlines")],
+    [path(first), memory(first, "x".repeat(241))],
+    [path(first), memory(first, "Prefer examples", 101)],
+    [path(first), valid.replace("{", '{"local":true,')],
+    [path(first), valid.replace("{", '{"text":"synthetic-private",')],
+    ["cethiah-memory/local.json", valid],
+    ["cethiah-memory/private/" + path(first), valid],
+  ]) {
+    await p.bundle({ [path(third)]: memory(third, "Other"), [key]: content })
+    const result = await run(["import-preview", p.target])
+    expect(result.ok).toBe(false)
+    expect(JSON.stringify(result)).not.toContain("synthetic-private")
+  }
+  expect(await Bun.file(p.file(path(third))).exists()).toBe(false)
+})
+
+test.each(["import", "replace"])("%s merges independent memories and reinforcement with undo", async (action) => {
+  using p = profile()
+  const original = memory(first, "Prefer examples", 2, 200)
+  const local = memory(second, "Prefer metric")
+  const marker = memory(second, null, undefined, 300)
+  const incoming = memory(third, "Use short answers")
+  await Bun.write(p.file(path(first)), original)
+  await Bun.write(p.file(path(second)), local)
+  await p.bundle({
+    [path(first)]: memory(first, "Prefer examples", 6),
+    [path(second)]: marker,
+    [path(third)]: incoming,
+  })
+  const plan = await preview("import", p.target)
+  expect(plan.items).toEqual([
+    `Update: ${path(first)}`,
+    `Conflict: ${path(second)} (delete memory)`,
+    `Memory: ${path(third)}`,
+  ])
+  expect((await run([action, p.target, plan.token])).ok).toBe(true)
+  expect(await Bun.file(p.file(path(first))).text()).toBe(memory(first, "Prefer examples", 6, 200))
+  expect(await Bun.file(p.file(path(second))).text()).toBe(action === "replace" ? marker : local)
+  expect(await Bun.file(p.file(path(third))).text()).toBe(incoming)
+  const undo = await preview("rollback")
+  expect((await run(["rollback", "", undo.token])).ok).toBe(true)
+  expect(await Bun.file(p.file(path(first))).text()).toBe(original)
+  expect(await Bun.file(p.file(path(second))).text()).toBe(local)
+  expect(await Bun.file(p.file(path(third))).exists()).toBe(false)
+})
+
+test("push retains remote memories and protects against resurrecting deleted facts", () => {
+  const local = { [path(first)]: memory(first, "Prefer metric"), [path(second)]: memory(second, "Local edit") }
+  const remote = {
+    [path(first)]: memory(first, null),
+    [path(second)]: memory(second, "Remote edit"),
+    [path(third)]: memory(third, "Other device"),
+  }
+  const merged = prepareExport(local, remote, false)
+  expect(merged.files).toEqual(remote)
+  expect(merged.items).toEqual([
+    `Conflict: ${path(first)} (restore deleted memory)`,
+    `Conflict: ${path(second)} (edit memory)`,
+    `Retain: ${path(third)}`,
+  ])
+  expect(prepareExport(local, remote, true).files).toEqual({ ...remote, ...local })
+  expect(prepareExport({}, remote, true).files).toEqual(remote)
+})
+
+test("a second device receives learned strength but requires its own approval before recall", async () => {
+  using source = profile()
+  const text = "Prefer metric units"
+  await MemoryStore.run(["enable"])
+  const started = (await MemoryStore.run(["learn-on"])).scanRequested
+  const id = (await MemoryStore.run(["add", text])).items[0].id
+  await MemoryStore.run(["share", id])
+  await MemoryStore.run(["add", "Local only"])
+  await MemoryStore.learn([{ text, source: "private-source", updated: started }], started + 1)
+  const save = await preview("export", source.target)
+  expect((await run(["export", source.target, save.token])).ok).toBe(true)
+  const backup = await Bun.file(source.target).text()
+  expect(backup).not.toContain("private-source")
+  expect(backup).not.toContain("Local only")
+  using target = profile()
+  const restore = await preview("import", source.target)
+  expect((await run(["import", source.target, restore.token])).ok).toBe(true)
+  expect(await Bun.file(target.file(path(id))).json()).toMatchObject({ id, text, strength: 2 })
+  const state = await MemoryStore.run(["list"])
+  expect(state.enabled).toBe(false)
+  expect(state.learning).toBe(false)
+  expect(state.items).toMatchObject([{ id, status: "imported", evidence: 2 }])
+  await MemoryStore.run(["enable"])
+  expect(await MemoryStore.recall("metric")).toBe("")
+  await MemoryStore.run(["accept", id])
+  expect(await MemoryStore.recall("metric")).toContain(text)
 })

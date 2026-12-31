@@ -3,5 +3,6 @@ id = "cethiah-coding"
 name = "Task guide"
 version = "0.1.0"
 contract = "1.23"
-description = "Prepare study, research, technical and coding requests and compare model limits."
+description = "Prepare study, research, technical and coding requests, compare model limits and manage personal memory."
 entry = "init.js"
+capabilities = ["process"]

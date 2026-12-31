@@ -1,9 +1,11 @@
 const plugin = require("@opencode/plugin");
 const guidance = require("./guidance.js");
 const outline = require("./outline.js");
+const memory = require("./memory.js");
 const ui = require("@opencode/ui");
 
 module.exports = plugin.defineWindow((ctx) => {
+    memory(ctx);
     const Composer = ctx.GetService("Composer");
     const Commands = ctx.GetService("Commands");
     const Dialog = ctx.GetService("Dialog");

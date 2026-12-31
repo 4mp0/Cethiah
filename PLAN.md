@@ -9,6 +9,16 @@ check off an item only after the change and its verification are complete.
 
 ## Current desktop work
 
+### Personal memory and Backup & Sync
+
+See [Personal memory](docs/memory.md) for setup, coverage, privacy and sync behavior.
+
+- [x] Add opt-in memory in Settings and `/memory`. The isolated Linux desktop saved a manually entered preference and suggested another from a prior user message. The local model simulator received both in a new session after approval.
+- [x] Learn from recent local chats without a model call. Count each source once, require two distinct messages for repeated corrections across scans, and respect dismissal, edits, disabling and clearing. Keep approval local.
+- [x] Include only selected entries and their learning strength in portable backups. The installed CLI exported the selected preference, omitted a second private one and restored it into Review on a clean profile.
+- [x] Verify both directions of sync on two synthetic profiles with an offline GitHub CLI transport. Evidence increased from 1 to 3. Verified remote-only preservation, stale preview refusal and conflict resolution for deletions. No real GitHub writes were made.
+- [x] Run the six focused core suites and profile suite. All 68 tests passed, including chat request scope, evidence ranking, redaction, rollback and restore.
+
 ### Tool discovery and short prompts
 
 - [x] Recover a direct `search` call through Code Mode when the request offers `execute`. Preserve registered tools and permission filters. All 86 checks across the registry, catalog, instructions and tool input repair suites passed.

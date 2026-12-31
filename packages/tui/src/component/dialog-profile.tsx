@@ -46,10 +46,16 @@ export function DialogProfile(props: { readonly onClose: () => void }) {
       return
     }
     const current: Preview = { token: result.token, message: result.message, items: result.items }
+    const behavior =
+      action === "push"
+        ? `Memory conflicts: ${mode === "replace" ? "replace on GitHub" : "keep GitHub versions"}\n`
+        : action === "import" || action === "pull"
+          ? `Import mode: ${mode}\n`
+          : ""
     dialog.replace(() => (
       <DialogConfirm
         title="Review settings backup"
-        message={`${action === "import" || action === "pull" ? `Import mode: ${mode}\n` : ""}${current.message}\n\n${current.items.join("\n")}`}
+        message={`${behavior}${current.message}\n\n${current.items.join("\n")}`}
         label={{ confirm: "continue", cancel: "back" }}
         onConfirm={() => void apply(action, target, current, mode)}
         onCancel={() => queueMicrotask(() => dialog.replace(() => <DialogProfile onClose={props.onClose} />))}
@@ -58,8 +64,7 @@ export function DialogProfile(props: { readonly onClose: () => void }) {
   }
 
   async function apply(action: Action, target: string, current: Preview, mode: ImportMode) {
-    const operation =
-      mode === "replace" && action === "import" ? "replace" : mode === "replace" && action === "pull" ? "pull-replace" : action
+    const operation = mode === "merge" ? action : action === "import" ? "replace" : `${action}-replace`
     const result = await run([operation, target, current.token])
     if (result.ok) {
       toast.show({ variant: "success", message: result.message })
@@ -68,14 +73,38 @@ export function DialogProfile(props: { readonly onClose: () => void }) {
     toast.error(result.message)
   }
 
-  function importMode(action: "import" | "pull", target: string) {
+  function transferMode(action: "import" | "pull" | "push", target: string) {
+    const push = action === "push"
     dialog.replace(() => (
       <DialogSelect<ImportMode>
-        title="Choose import behavior"
-        options={[
-          { value: "merge", title: "Merge settings", description: "Keep existing definitions when they conflict" },
-          { value: "replace", title: "Replace conflicts", description: "Use incoming definitions for conflicting files" },
-        ]}
+        title={push ? "Push settings and shared memories" : "Choose import behavior"}
+        options={
+          push
+            ? [
+                {
+                  value: "merge",
+                  title: "Keep GitHub memories",
+                  description: "Push settings and merge memories, keeping remote conflicts",
+                },
+                {
+                  value: "replace",
+                  title: "Replace conflicting memories",
+                  description: "Push settings and apply conflicting memory edits and deletions",
+                },
+              ]
+            : [
+                {
+                  value: "merge",
+                  title: "Merge settings and memories",
+                  description: "Keep local versions when they conflict",
+                },
+                {
+                  value: "replace",
+                  title: "Replace conflicts",
+                  description: "Apply conflicting settings, memory edits and deletions",
+                },
+              ]
+        }
         onCancel={() => dialog.replace(() => <DialogProfile onClose={props.onClose} />)}
         onSelect={(option) => void preview(action, target, option.value)}
       />
@@ -84,8 +113,7 @@ export function DialogProfile(props: { readonly onClose: () => void }) {
 
   function github(action: "push" | "pull") {
     if (profile.repo.trim()) {
-      if (action === "pull") importMode(action, profile.repo.trim())
-      else void preview(action, profile.repo.trim())
+      transferMode(action, profile.repo.trim())
       return
     }
     prompt(
@@ -93,8 +121,7 @@ export function DialogProfile(props: { readonly onClose: () => void }) {
       "",
       (value) => {
         void updateProfile((draft) => (draft.repo = value.trim()))
-        if (action === "pull") importMode(action, value.trim())
-        else void preview(action, value.trim())
+        transferMode(action, value.trim())
       },
       "Enter owner/repo or a GitHub repository URL. Use a private repo and run gh auth login first.",
     )
@@ -139,7 +166,7 @@ export function DialogProfile(props: { readonly onClose: () => void }) {
           prompt(
             "Import local backup",
             "",
-            (value) => importMode("import", value.trim()),
+            (value) => transferMode("import", value.trim()),
             "Enter an absolute path to a Cethiah JSON backup or an OpenCode config folder.",
           )
           return
@@ -152,7 +179,7 @@ export function DialogProfile(props: { readonly onClose: () => void }) {
       }}
       footerHints={[
         {
-          title: "included: agents, MCP, plugins, skills, user config",
+          title: "included: agents, MCP, plugins, skills, user config, shared memories",
           label: "review each preview",
         },
       ]}
