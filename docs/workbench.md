@@ -6,6 +6,8 @@ Open **New session** and choose a project folder. Use the composer’s **+** men
 
 Type a goal such as “Fix dropped Wi-Fi connections” and choose **+ → Plan from prompt**. You can also type `/outline Fix dropped Wi-Fi connections` and press Enter to preview the instructions. Pick **General**, **Build**, **Fix**, **Study** or **Research** to adjust the focus. **Add to draft** keeps your original text and appends the instructions. Undo removes the insertion.
 
+To change the focus, reopen **Plan from prompt**, choose another mode and select **Update draft**. This replaces only the exact instructions Cethiah appended. If you have edited those instructions, the dialog treats them as your own text and offers to append instead. You can undo the update in the composer.
+
 The preview works locally. Sending the draft asks your selected model for a goal, a checklist and success criteria. It asks the model to wait for approval before acting. This instruction does not change tool permissions.
 
 ## Finding tools

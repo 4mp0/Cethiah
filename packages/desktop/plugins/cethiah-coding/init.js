@@ -67,7 +67,11 @@ module.exports = plugin.defineWindow((ctx) => {
         const text = Composer.Text();
         const original = text || input.trim();
         if (!text && original) Composer.InsertText(original);
-        planning = { owner: location(), original, kind: null };
+        // Only replace a matching generated suffix. Leave hand edits, mentions
+        // and all user text before the suffix untouched.
+        const previous = outline.kinds.find(label => original.endsWith("\n\n" + outline.instructions(label)));
+        const prefix = previous ? original.slice(0, -outline.instructions(previous).length - 2) : original;
+        planning = { owner: location(), original, prefix, previous, kind: previous };
         goal.SetText("");
         Dialog.Open("outline");
     }
@@ -79,16 +83,16 @@ module.exports = plugin.defineWindow((ctx) => {
     });
     ctx.AddMenuItem({ id: "outline", menu: "composer.add", title: "Plan from prompt", icon: "checklist", run: () => plan() });
     ctx.AddDialog({
-        id: "outline", title: "Plan from prompt", size: "large", radius: 12,
+        id: "outline", title: "Plan from prompt", size: "normal", radius: 12,
         render() {
             const draft = planning;
             const current = () => draft && draft.owner === location() && Composer.Active() && Composer.Text() === draft.original;
             if (!current()) return note("Draft changed. Reopen Plan from prompt to use the current text.");
-            const original = draft.original.trim();
+            const original = draft.prefix.trim();
             const request = original || goal.Text().trim();
             const kind = draft.kind || outline.suggest(request);
             const instructions = outline.instructions(kind);
-            const prepared = outline.kinds.some(label => request.endsWith(outline.instructions(label)));
+            const prepared = draft.previous === kind;
             return ui.col({ w: "full", gap: 12, pad: 18 }, [
                 title("Plan from prompt"),
                 original ? note(original) : ui.field({
@@ -99,17 +103,17 @@ module.exports = plugin.defineWindow((ctx) => {
                     key: "kind-" + label, text: label, size: "small", variant: kind === label ? "contrast" : "outline",
                     onPress() { draft.kind = label; changed.Fire(); },
                 }))),
-                card([title("Instructions to add"), note(instructions)]),
+                card([title(draft.previous ? "Planning instructions" : "Instructions to add"), note(instructions)]),
                 note("Review the draft before sending. Your selected model will write the plan when you send it."),
                 actions([
                     ui.button({
-                        key: "prepare-plan", text: prepared ? "Already added" : "Add to draft", variant: "primary",
+                        key: "prepare-plan", text: prepared ? "Already added" : draft.previous ? "Update draft" : "Add to draft", variant: "primary",
                         disabled: !request || prepared,
                         onPress() {
                             if (!current() || Composer.Composing() || !request || prepared) return;
                             Dialog.Close();
                             // Keep inline mentions and attachments in place. One insert is one undo.
-                            Composer.SetSelection(draft.original.length, draft.original.length);
+                            Composer.SetSelection(draft.prefix.length, draft.original.length);
                             Composer.InsertText((original ? "" : request) + "\n\n" + instructions);
                             Composer.Focus();
                         },

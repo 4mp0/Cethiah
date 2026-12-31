@@ -262,7 +262,7 @@ module.exports = plugin.defineWindow((ctx) => {
             loop: spec.loop !== false,
         };
     }
-    const idleAsset = loadSequence("idle", true).frames[0];
+    let idleAsset = loadSequence("idle", true).frames[0];
     let activeCharacterFrame = idleAsset;
     let lastReadyCharacterFrame = null;
     let activePose = null;
@@ -322,6 +322,7 @@ module.exports = plugin.defineWindow((ctx) => {
     }
 
     let renderedReplyVisible = false;
+    let routeGeneration = 0;
 
     function expireAfterReading(reply) {
         // Redraws must not extend the timer. Wait until streaming has ended.
@@ -354,7 +355,15 @@ module.exports = plugin.defineWindow((ctx) => {
         cachedReply = null;
         if (turn?.role === "assistant" && typeof turn.text === "string") {
             const text = turn.text.trim().replace(/^§\d{1,6}§(?:\s+|$)/, "").replace(/\s+/g, " ");
-            if (text) cachedReply = { ...turn, text };
+            if (text) {
+                cachedReply = { ...turn, text };
+                // A fast provider can start the reply before the desktop routes a
+                // newly created session. Remember a live reply through completion
+                // without reviving a dismissed turn or replaying old chat history.
+                if (preview.id !== turn.id && !turn.completed && Sessions.Routed()?.busy) {
+                    preview = { mode: "show", id: turn.id, since: preview.since };
+                }
+            }
         }
         return cachedReply;
     }
@@ -484,8 +493,12 @@ module.exports = plugin.defineWindow((ctx) => {
             if (selectedAsset && Images.State(selectedAsset.image).status === "loaded") {
                 lastReadyCharacterFrame = selectedAsset;
             }
-            if (!lastReadyCharacterFrame && idleAsset && Images.State(idleAsset.image).status === "loaded") {
-                lastReadyCharacterFrame = idleAsset;
+            if (lastReadyCharacterFrame && Images.State(lastReadyCharacterFrame.image).status !== "loaded") {
+                lastReadyCharacterFrame = null;
+            }
+            if (!lastReadyCharacterFrame) {
+                if (Images.State(idleAsset.image).status === "failed") idleAsset = loadSequence("idle", true).frames[0];
+                if (Images.State(idleAsset.image).status === "loaded") lastReadyCharacterFrame = idleAsset;
             }
             const character = lastReadyCharacterFrame;
             const reply = latestReply();
@@ -497,15 +510,19 @@ module.exports = plugin.defineWindow((ctx) => {
             if (character) {
                 const characterScale = settings.Get().characterScale || 1;
                 const props = { w: 124 * characterScale, h: 140 * characterScale, pin: { right: 0, bottom: 0 } };
+                const route = routeGeneration;
                 props.label = preview.mode === "sample" ? "Dismiss preview" : reply ? (shownReply ? "Hide reply" : "Show latest reply") : "Interact with Cethiah";
                 props.onPress = () => {
+                    if (route !== routeGeneration) return;
                     wakeRestingCharacter();
                     cancelAutonomousIdle();
+                    // Consecutive presses can arrive before the next window render.
+                    const current = latestReply();
                     if (cancelPreview()) {
                         syncWindowBounds();
-                    } else if (reply) {
+                    } else if (current) {
                         expireAfterReading(null);
-                        preview = { mode: shownReply ? "hide" : "show", id: reply.id, since: Date.now() };
+                        preview = { mode: visible(current) ? "hide" : "show", id: current.id, since: Date.now() };
                         syncWindowBounds();
                     }
                     cancelBlink();
@@ -542,7 +559,7 @@ module.exports = plugin.defineWindow((ctx) => {
                 children.push(
                     ui.image({ key: `bubble-${reply.id}`, image: paper, w: 224, h: 132, pin: { left: 0, top: bubbleTop } }),
                     ui.col(
-                        { key: `reply-${reply.id}`, pin: { left: 20, top: bubbleTop + 20 }, w: 166, h: 92, justify: "center", clip: true },
+                        { key: `reply-${reply.id}`, pin: { left: 24, top: bubbleTop + 17 }, w: 158, h: 92, justify: "center", clip: true },
                         [ui.text(reply.text, BODY)],
                     ),
                 );
@@ -631,8 +648,9 @@ module.exports = plugin.defineWindow((ctx) => {
             return;
         }
 
-        // Keep the previous pose until the new take is decoded.
-        const deadline = Date.now() + 1500;
+        // Show the first available frame as soon as the new pose decodes.
+        // A slow load must not consume the entire activity or freeze on one frame.
+        const deadline = Date.now() + 250;
         const prepare = () => {
             if (generation !== sequenceGeneration || !Windows.IsOpen(WINDOW_ID)) return;
             sequenceTask = null;
@@ -642,9 +660,16 @@ module.exports = plugin.defineWindow((ctx) => {
                 surface.Refresh();
                 return;
             }
+            const first = sequence.frames[states.indexOf("loaded")];
+            if (first && first !== activeCharacterFrame) {
+                activeCharacterFrame = first;
+                surface.Refresh();
+            }
             if (states.every(status => status === "loaded" || status === "failed") || Date.now() >= deadline) {
-                const ready = sequence.frames.filter((_, index) => states[index] === "loaded");
-                play(ready.length ? ready : sequence.frames.slice(0, 1));
+                // The renderer holds the last decoded image while pending frames
+                // load. Keep those frames on the playback clock for later ticks.
+                const frames = sequence.frames.filter((_, index) => states[index] !== "failed");
+                play(frames.length ? frames : [idleAsset]);
                 return;
             }
             sequenceTask = task.delay(0.05, prepare);
@@ -729,6 +754,7 @@ module.exports = plugin.defineWindow((ctx) => {
     });
 
     Sessions.RoutedChanged.Connect(() => {
+        routeGeneration++;
         cachedReply = undefined;
         cancelPreview();
         cancelTerminal();
