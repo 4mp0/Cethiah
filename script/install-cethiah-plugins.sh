@@ -30,6 +30,7 @@ fi
 stage=$(mktemp -d "$releases/$version.XXXXXXXX")
 # Only link installed payloads. Never link mutable checkout files into a release.
 cp -al -- "$active"/{cethiah-desktop,opencode-cli,voice} "$stage/"
+if [[ -d $active/browser ]]; then cp -al -- "$active/browser" "$stage/"; fi
 cp -a -- "$active"/{opencode-cli.version,cethiah.desktop,cethiah.svg,hardware,launch} "$stage/"
 cp -R -- "$plugins" "$stage/plugins"
 diff -qr --no-dereference -- "$plugins" "$stage/plugins"

@@ -45,7 +45,8 @@ export const ModelsDevPlugin = define({
     const loaded = { data: snapshots(yield* get) }
     yield* ctx.integration.transform((integrations) => {
       for (const provider of loaded.data) {
-        if (provider.environment.length === 0) continue
+        // Don't offer direct Anthropic sign-in during startup, before the policy plugin loads.
+        if (provider.environment.length === 0 || provider.info.id === Provider.ID.anthropic) continue
         const integrationID = provider.info.id
         integrations.update(integrationID, (integration) => (integration.name = provider.info.name))
         integrations.method.update({

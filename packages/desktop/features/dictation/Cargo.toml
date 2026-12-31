@@ -16,7 +16,7 @@ opencode-ui = { path = "../../crates/opencode-ui" }
 rune.workspace = true
 
 [target.'cfg(target_os = "linux")'.dependencies]
-rustix = "1"
+rustix = { version = "1", features = ["event"] }
 
 [lints]
 workspace = true

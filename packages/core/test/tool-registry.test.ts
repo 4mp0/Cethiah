@@ -703,6 +703,38 @@ describe("Tool", () => {
     }),
   )
 
+  it.effect("recovers top-level search as scoped Code Mode discovery without overriding registered tools", () =>
+    Effect.gen(function* () {
+      const service = yield* Tool.Service
+      yield* transform(service, { tabs: make(), private: make() }, { namespace: "browser" })
+      const snapshot = yield* service.snapshot(
+        Permission.Policy.fromRules([{ action: "browser_private", resource: "*", effect: "deny" }]),
+      )
+      const request = call("search")
+      const search = { ...request, call: { ...request.call, input: { namespace: "browser" } } }
+      const result = yield* snapshot.execute({
+        ...search,
+        definitions: new Map(snapshot.definitions.map((item) => [item.name, item])),
+      })
+      expect(result.output).toMatchObject({
+        output: expect.stringContaining("tools.browser.tabs"),
+        toolCalls: [{ tool: "search", input: { namespace: "browser" }, status: "completed" }],
+      })
+      expect(JSON.stringify(result.output)).not.toContain("browser.private")
+      const query = yield* snapshot.execute({ ...request, call: { ...request.call, input: { query: "tabs" } } })
+      expect(query.output).toMatchObject({ output: expect.stringContaining("tools.browser.tabs") })
+      const removed = yield* snapshot.execute({ ...search, definitions: new Map() }).pipe(Effect.flip)
+      expect(removed.message).toContain('No tool named "search"')
+      const denied = yield* service.snapshot(
+        Permission.Policy.fromRules([{ action: "search", resource: "*", effect: "deny" }]),
+      )
+      expect((yield* denied.execute(search).pipe(Effect.flip)).message).toContain('No tool named "search"')
+      yield* transform(service, { search: make() })
+      const registered = yield* service.snapshot()
+      expect((yield* registered.execute(request)).output).toEqual({ text: "search" })
+    }),
+  )
+
   it.effect("logs invalid tool definitions without dropping healthy tools", () => {
     const output: unknown[] = []
     const logger = Logger.map(Logger.formatStructured, (entry) => {

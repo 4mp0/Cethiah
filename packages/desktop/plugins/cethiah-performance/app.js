@@ -9,28 +9,29 @@ module.exports = plugin.defineApp(ctx => {
     const linux = ctx.GetService("App").Platform === "linux";
     const preference = ctx.GetService("Store").Value("performance.mode", linux ? "auto" : "balanced");
     let state = { mode: "balanced", preference: "balanced" };
-    let provided;
     let timer;
     let generation = 0;
 
     function publish(next) {
         state = next;
-        if (provided) provided.Withdraw();
-        provided = Contracts.Provide("cethiah-performance", next);
+        Contracts.Provide("cethiah-performance", next);
     }
 
     async function sample(token) {
         let text = "";
         try {
-            const result = await Process.RunAsync({ program: "/usr/bin/cat", args: ["/proc/meminfo"], timeout: 3 });
-            if (result.ok) text = result.stdout;
+            // cat still returns meminfo on stdout on kernels without PSI.
+            const result = await Process.RunAsync({
+                program: "/usr/bin/cat", args: ["/proc/meminfo", "/proc/pressure/memory"], timeout: 3,
+            });
+            if (!result.timedOut) text = result.stdout;
         } catch {
             // A sandboxed desktop may not permit reading procfs.
         }
         if (generation !== token) return;
         const next = reading(text, state.mode);
         if (!next.unavailable || !state.unavailable) publish(next);
-        timer = task.delay(20, () => sample(token));
+        timer = task.delay(10, () => sample(token));
     }
 
     function stop() {
@@ -52,6 +53,7 @@ module.exports = plugin.defineApp(ctx => {
         publish({ preference: mode, mode });
     }
 
+    if (linux) require("./dictation")(ctx);
     preference.Changed.Connect(configure);
     ctx.Disposing.Connect(stop);
     configure();

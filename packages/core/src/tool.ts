@@ -734,7 +734,17 @@ const layer = Layer.effect(
                 codemode && name !== "execute" && !direct.has(name) && offersExecute()
                   ? CodeModeTool.find(codemode.inventory, name)
                   : undefined
-              if (codemode && (name === "execute" || found)) {
+              // Some models emit the catalog's search helper as a top-level tool call.
+              // Keep discovery inside this request's filtered Code Mode runtime.
+              const discovery =
+                name === "search" &&
+                !found &&
+                !data.tools.has(name) &&
+                !hidden?.has(name) &&
+                !PermissionPolicy.isActionDenied(policy, name) &&
+                offersExecute()
+              if (codemode && (name === "execute" || found || discovery)) {
+                const argument = discovery ? { code: `return search(${JSON.stringify(event.input)})` } : event.input
                 // A planned handoff saves every running script and blocks new ones. Refuse this on the call, before a
                 // background receipt could start a job its script would never get to run.
                 if (mode.full && handoff.active()) return yield* new Tool.Error({ message: ServerHandoff.REFUSED })
@@ -750,8 +760,8 @@ const layer = Layer.effect(
                       }
                 const run = (ctx: Tool.Context) =>
                   (found
-                    ? executeTool(found.registration, found.id, event.input, { ...ctx, codemode: true }, reachable)
-                    : executeTool(codemode.tool, name, event.input, ctx, reachable)
+                    ? executeTool(found.registration, found.id, argument, { ...ctx, codemode: true }, reachable)
+                    : executeTool(codemode.tool, name, argument, ctx, reachable)
                   ).pipe(
                     Effect.provideService(CodeModeSnapshots.Service, snapshots),
                     Effect.provideService(CodeModeTool.DirectOffers, directOffers),
@@ -762,7 +772,7 @@ const layer = Layer.effect(
                 // Decoded as the tool will and prepared before a job starts, so bad code fails on this call.
                 const call: Option.Option<CodeMode.Input & CodeModeJob.Options> = Schema.decodeUnknownOption(
                   codemode.tool.input,
-                )(event.input)
+                )(argument)
                 if (Option.isNone(call) || !CodeModeTool.prepare(call.value.code).ok) return yield* run(context)
                 return yield* background(context, run, mode.full ? call.value : undefined)
               }

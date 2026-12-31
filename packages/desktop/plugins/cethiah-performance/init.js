@@ -7,6 +7,8 @@ module.exports = plugin.defineWindow(ctx => {
     const preference = ctx.GetService("Store").Value("performance.mode", linux ? "auto" : "balanced");
     const performance = ctx.GetService("Contracts").Use("cethiah-performance");
     const changed = ctx.CreateSignal();
+    const speech = linux ? ctx.GetService("Contracts").Use("cethiah-performance.dictation") : null;
+    if (speech) speech.Changed.Connect(() => changed.Fire());
     const modes = [
         { id: "balanced", label: "Balanced" },
         { id: "saver", label: "Saver" },
@@ -29,7 +31,7 @@ module.exports = plugin.defineWindow(ctx => {
     ctx.AddSettingsPage({
         id: "performance", icon: "sliders", title: "Performance",
         description: "Manage Cethiah's memory and animation workload while it runs.",
-        entries: [{ id: "performance", title: "Performance", keywords: "memory RAM cleanup cache motion saver" }],
+        entries: [{ id: "performance", title: "Performance", keywords: "memory RAM cleanup cache motion saver dictation speed speech whisper" }],
         render(view) {
             return view.Memo("performance", changed.Version() + "|" + preference.Get(), () => {
                 const current = performance.State() === "active" ? performance.Get() : null;
@@ -41,16 +43,22 @@ module.exports = plugin.defineWindow(ctx => {
                             if (modes.some(item => item.id === event.value)) preference.Set(event.value);
                         },
                     }),
-                    ui.text(mode === "saver" ? "Saver active" : "Balanced active", { weight: "medium" }),
+                    ui.text(current?.stalled ? "Saver active · High memory pressure"
+                        : mode === "saver" ? "Saver active" : "Balanced active", { weight: "medium" }),
                     note("Saver pauses idle animation, uses fewer frames for gestures and releases unused caches when it starts."),
                 ];
                 if (preference.Get() === "auto") {
-                    const transition = mode === "saver"
-                        ? "Balanced resumes above " + current?.recovery + " MiB."
-                        : "Saver starts below " + current?.threshold + " MiB.";
-                    rows.push(note(current?.unavailable ? "Memory reading unavailable. Keeping the current mode and retrying in 20 seconds."
-                        : current?.available != null ? current.available + " MiB available on this device. " + transition
-                        : "Reading available memory…"));
+                    if (current?.available != null) {
+                        const pressure = current.pressure != null;
+                        const stalls = pressure ? " · " + current.pressure.toFixed(2) + "% memory stalls over 10 seconds" : "";
+                        const transition = mode === "saver"
+                            ? "Balanced resumes above " + current.recovery + " MiB" + (pressure ? " when stalls fall to 0.5% or less." : ".")
+                            : "Saver starts below " + current.threshold + " MiB" + (pressure ? " or when stalls reach 2%." : ".");
+                        rows.push(note(current.available + " MiB available" + stalls), note(transition));
+                    } else {
+                        rows.push(note(current?.unavailable ? "Memory reading unavailable. Keeping the current mode and retrying in 10 seconds."
+                            : "Reading available memory…"));
+                    }
                 }
                 rows.push(ui.divider({ key: "divider" }));
                 rows.push(note("Clean up unused Cethiah caches without closing tabs or discarding drafts. This affects only the running app."));
@@ -59,6 +67,27 @@ module.exports = plugin.defineWindow(ctx => {
                     changed.Fire();
                 } }));
                 if (message) rows.push(note(message));
+                if (speech && speech.State() === "active") {
+                    const voice = speech.Get();
+                    rows.push(ui.divider({ key: "voice-divider" }));
+                    rows.push(ui.text("Offline dictation", { size: 16, weight: "semibold" }));
+                    if (voice.mode === "custom") {
+                        rows.push(note("Using the model selected by CETHIAH_WHISPER_MODEL. Unset it and restart to use a bundled model."));
+                    } else if (voice.mode) {
+                        rows.push(ui.segmented({
+                            key: "speech-mode", value: voice.mode, showLabels: true,
+                            items: [{ id: "accurate", label: "Accurate" }, { id: "fast", label: "Fast" }],
+                            onChange(event) {
+                                if (!voice.busy && voice.mode !== event.value) voice.request(event.value);
+                            },
+                        }));
+                        rows.push(note("Fast uses a smaller English model for the final draft. Accurate takes longer and can catch more detail. Both keep live previews and noise filtering."));
+                    }
+                    if (voice.busy) rows.push(note("Checking dictation settings…"));
+                    if (voice.error) rows.push(note(voice.error), ui.button({
+                        key: "retry-speech", text: "Check again", onPress: () => voice.request(),
+                    }));
+                }
                 return ui.col({ key: "performance-page", w: "full", gap: 14 }, rows);
             });
         },

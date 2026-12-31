@@ -64,6 +64,8 @@ The tools and namespaces below, and \`search\`, cannot be called directly: they 
 
 Tools with signatures below are ready to call on \`tools\` with \`await\`. For any other tool (standalone tools without signatures, or tools in a namespace) call \`search(...)\` first and use the exact \`path\` and \`signature\` it returns, for example \`await tools.github.get_issue({ ... })\`. Search before saying you can't do something. Never guess names or arguments.
 
+For local tool discovery, call \`execute\` with \`{"code":"return search('browser')"}\`. This searches tool descriptions. For web results, use \`websearch\` when available.
+
 - ${searchSignature}`
 
 export function build(inventory: Inventory): Catalog {

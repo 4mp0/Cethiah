@@ -43,7 +43,14 @@ stage=$(mktemp -d "$root/releases/$release.XXXXXXXX")
 install -m755 "$cli" "$stage/opencode-cli"
 printf '%s\n' "$release" > "$stage/opencode-cli.version"
 if [[ $mode == desktop ]]; then
-  bash script/install-voice.sh "$stage/voice"
+  if [[ -d runtime ]]; then
+    cp -R runtime/{browser,voice} "$stage/"
+    "$stage/browser/opencode-browser-engine" --print-cef-dir >/dev/null
+    "$stage/voice/transcribe" --version
+  else
+    bash script/install-cethiah-browser.sh "$stage/browser"
+    bash script/install-voice.sh "$stage/voice"
+  fi
   install -Dm755 script/cethiah-idf.sh "$stage/hardware/idf.py"
   cp -R packages/desktop/plugins "$stage/plugins"
   install -m755 "$gui" "$stage/cethiah-desktop"
@@ -87,6 +94,11 @@ fi
 case "${0##*/}" in
   cethiah-desktop)
     desktop=$(readlink -f "$root/desktop")
+    # The local dev-fast build has no published browser feed. Keep the engine
+    # paired with this desktop even when another release becomes active.
+    export OPENCODE_BROWSER_ENGINE_BIN="$desktop/browser/opencode-browser-engine"
+    # Release directories change on every update. Keep browsing data in the profile.
+    export OPENCODE_BROWSER_PROFILE="$root/state/browser-profile"
     # Desktop menus may omit pipx and user-installed CLIs from PATH.
     export PATH="$PATH:$HOME/.local/bin"
     sdk=${IDF_PATH:-"$HOME/esp/esp-idf"}

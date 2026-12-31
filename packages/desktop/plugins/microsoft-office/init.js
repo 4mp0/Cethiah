@@ -17,8 +17,10 @@ function getView() {
 }
 
 module.exports = plugin.defineWindow((ctx) => {
+    // Local builds can load plugins from disk without the native Office engine.
+    const Office = ctx.services.Office;
+    if (!Office) return;
     const I18n = ctx.GetService("I18n");
-    const Office = ctx.GetService("Office");
     const changed = ctx.CreateSignal();
     let state = null;
     function getState() {

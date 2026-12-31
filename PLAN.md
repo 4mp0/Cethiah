@@ -1,6 +1,6 @@
 # Cethiah assessment and implementation plan
 
-**Updated:** 2026-12-29
+**Updated:** 2026-12-31
 **Integration branch:** `dev`
 **Repository:** private `4mp0/cethiah`
 
@@ -8,6 +8,45 @@ This file is the working roadmap for Cethiah. Keep it current as work lands;
 check off an item only after the change and its verification are complete.
 
 ## Current desktop work
+
+### Linux release candidate
+
+- [x] Match the T and I stems to the two-block uprights of the H. Preserve their horizontal bars and centerlines across the static, moving and interactive wordmarks. Built the Linux desktop and inspected the live block lettering.
+- [x] Run Cethiah preflight and the focused TUI suite. All 178 selected tests passed. The workspace type checks completed with one package at a time.
+- [x] Include the browser, English offline dictation runtime, plugins and CLI in the [Linux candidate](docs/release-candidate.md) packaging script. Record the source revision alongside the compatibility version.
+- [ ] Before public distribution, complete the platform review, signing and distribution checks. Keep this candidate private.
+
+### Personal memory and Backup & Sync
+
+See [Personal memory](docs/memory.md) for setup, coverage, privacy and sync behavior.
+
+- [x] Add opt-in memory in Settings and `/memory`. The isolated Linux desktop saved a manually entered preference and suggested another from a prior user message. The local model simulator received both in a new session after approval.
+- [x] Learn from recent local chats without a model call. Count each source once, require two distinct messages for repeated corrections across scans, and respect dismissal, edits, disabling and clearing. Keep approval local.
+- [x] Include only selected entries and their learning strength in portable backups. The installed CLI exported the selected preference, omitted a second private one and restored it into Review on a clean profile.
+- [x] Verify both directions of sync on two synthetic profiles with an offline GitHub CLI transport. Evidence increased from 1 to 3. Verified remote-only preservation, stale preview refusal and conflict resolution for deletions. No real GitHub writes were made.
+- [x] Run the six focused core suites and profile suite. All 68 tests passed, including chat request scope, evidence ranking, redaction, rollback and restore.
+
+### Tool discovery and short prompts
+
+- [x] Recover a direct `search` call through Code Mode when the request offers `execute`. Preserve registered tools and permission filters. All 86 checks across the registry, catalog, instructions and tool input repair suites passed.
+- [x] Add **Plan from prompt** to the composer menu and support `/outline` with a short goal. Verified in the installed Linux app that “Fix dropped Wi-Fi connections” selects Fix and one Undo restores the original request. The preview is local. Sending asks the selected model to write the plan.
+- [x] Rebuild and install the Linux desktop, browser and CLI. Compare all three executables and the plugin directory. Confirm zero active sessions before restarting the background service and verify the new executable is running.
+- [ ] Review plan quality on real model replies across the five planning modes and confirm discovery with a live provider. The local review did not send prompts to a provider.
+
+### Local desktop follow-up
+
+- [x] Remove direct Anthropic sign-in, the featured card and direct provider models. With synthetic keys, the Linux CLI returned zero direct Anthropic entries at startup and after plugin activation. Keep Claude Agent and other providers independent.
+- [x] Installed the Linux browser with CEF 158.0.7 and engine revision 71. Opened a loopback page with Ctrl + Alt + B in the installed desktop's isolated sample workspace. The local server returned HTTP 200. Chromium rendered the page and ran its JavaScript with the Linux sandbox enabled. Verified software rendering and the default Vulkan path.
+- [x] Separate the browser and companion shortcuts. Route Settings searches to the Companion page with visibility, previews, size, motion and idle controls. Display size as a percentage.
+- [ ] Build the updated Windows installer on a Windows host. The new packaging path stages the sandboxed browser engine, stock CEF, locales and license. Check first launch from the installed shortcut and load a local page with Ctrl + Alt + B.
+- [x] Fit the selected model and three alternatives at 1100 × 760. Compact exact multiples of 1,000 and 1,000,000. Skip Office registration on builds without that service.
+
+- [x] Append Task guide and Hardware prompts after existing draft text. Separate unsent draft tabs in the same folder.
+- [x] Preserve manual hardware targets across rescans and show detected project mismatches.
+- [x] Page through model alternatives, combine search terms and show name-based suggestions for study, research and technical work.
+- [x] Group backup previews with conflicts first and eight paths per page. Actions retain the full preview scope.
+- [x] In the Linux sample workspace, append a Study prompt to selected Unicode text and switch between two unsent drafts in one folder. In isolated Settings, page through 12 conflicts, import two new files, replace the conflicts and restore the previous versions.
+- [ ] Verify Hardware rescan with a connected board.
 
 ### Reliability follow-up
 
@@ -51,24 +90,34 @@ check off an item only after the change and its verification are complete.
 
 - [x] Add a local eight-second sample reply under Preview companion. Cache the displayed turn until timeline or session changes.
 - [x] Inventory user-local releases and provide an opt-in cleanup command that keeps active, previous and running binaries.
-- [ ] Verify the preview, click dismissal, expiry and size return in a running desktop.
+- [x] On Hyprland, open the installed companion from Settings, show a local reply, wait for expiry and hide it with the switch. At 100% the window grew from 132 × 142 to 306 × 164 and returned to 132 × 142. The main window stayed at 671 × 716.
+- [x] Dismiss a sample by clicking the character. With two pinned Cethiah instances on Hyprland, only the requesting companion expanded and shrank. Both kept the same bottom-right anchor.
+- [ ] Dismiss and restore a streaming model reply and switch sessions before expiry.
 
 ### General assistance and dictation
 
+- [x] Add Fast and Accurate final decoding to Linux Performance settings. Verified saved modes and custom-model precedence in an isolated profile. The [single-clip comparison](docs/stabilization/README.md#live-dictation-in-the-composer) records the speed and word errors separately.
+- [x] Switch from Accurate to Fast and reopen the desktop in an isolated Linux profile. The saved Fast selection remained visible.
+- [ ] Compare real microphone takes in both modes.
+
 - [x] Keep the composer compact. Add a task guide for study, research, technical work and code, with editable drafts and optional agent selection.
 - [x] Include Study and Technical Guide in Linux and Windows packaging. Preserve existing custom prompts.
+- [x] Restore the selected agent's own model and effort from the Task guide. In the Linux sample workspace, switching back and forth restored Gemini 2.5 Pro for Study and GPT-5 Medium for Technical Guide.
 - [x] Gate Linux previews and final audio on speech, batch short phrases and clear unedited previews on empty results.
+- [x] Replay the same synthetic fan noise and spoken instructions through a private PipeWire server in the installed desktop. Fast mode now leaves an empty draft after fan noise. The two spoken sentences appeared once, with one word substitution.
 - [x] Narrow offline transcript cleanup to known sound labels so paired punctuation in technical text is retained. Built and installed on Linux in a single-job build. Verified binary and plugin equality and passed all 14 desktop guardrails.
 - [ ] Measure first-word latency, stop-to-draft time and accuracy with quiet speech, fan noise, keyboard clicks and background conversation on real devices.
 - [x] Confirm server discovery on Linux with the installed CLI. Orchestrator, Study and Technical Guide are primary agents. Researcher is a subagent. The installed service exposed 15 skills in the default location, 24 in the checkout and six search providers. All ten user skills were present.
-- [ ] Review agent switching, mixed technical vocabulary and source-backed research on both desktops.
+- [ ] Review agent switching on Windows and assess mixed technical vocabulary and source-backed research on both desktops.
 
 ### Performance and companion playback
 
 - [x] Add Balanced and Saver modes with manual cache cleanup. On Linux, monitor available RAM only while the app runs.
+- [x] Keep the Performance plugin running when Settings closes. In an isolated Linux launch, the companion reported Saver after the desktop had been idle. The plugin log showed no Performance dormancy or orphan shutdown.
 - [x] Alternate five looping poses and finish blinks on the playback clock.
 - [x] Keep Saver active during missed readings and show its recovery threshold. With the ThinkPad's memory total, simulated readings of 900 MiB, unavailable and 1300 MiB held Saver. A 1700 MiB reading restored Balanced.
-- [ ] Verify live Linux pressure and recovery, full app exit and the Windows manual controls.
+- [x] In Linux Automatic mode, check both available RAM and kernel memory stalls every 10 seconds. The local Performance page showed Saver with 2,417 MiB available and 7.17% stalls. During a later low-priority native build the same decision function read live kernel metrics. It kept Saver at 1.50% and 1.20% stalls, then returned to Balanced at 1,966 MiB available and 0.44% stalls.
+- [ ] Verify the installed desktop's automatic recovery in one continuous session, full app exit, and Windows manual controls.
 
 ### Coding workbench
 
@@ -129,7 +178,7 @@ Cethiah repository.
   and installed; Settings → Backup & sync is available. Six focused profile
   tests passed in CI. A missing `jsonc-parser` TUI dependency was fixed in
   `5137192`.
-- **Companion** uses 20 sequences of 60 frames derived from the blonde portrait and expression sheets. On the ThinkPad the idle window was pinned at 132 × 142. At 100% character size the reply target is 306 × 164. Preview and live reply resizing still need a compositor review.
+- **Companion** uses 20 sequences of 60 frames derived from the blonde portrait and expression sheets. The installed local preview expanded and collapsed while pinned on Hyprland. Live streaming and multi-monitor review remain open.
 - **Skills and agents:** the integrated branch includes the Cethiah specialist
   agent definitions. The active profile has the orchestrator and researcher,
   user skills and plugins, and disabled MCP definitions. Verify discovery in
@@ -166,11 +215,9 @@ Cethiah repository.
   knobs`, and `rune-runtime.opt-level=0`. Linux build succeeded in 28m 32s.
 - [x] Desktop architecture guardrails and Rust build checks passed on GitHub
   run #51683217928; the native binary was installed and launched.
-- [ ] Finish Linux acceptance for reply expansion/shrink, click interaction,
-  state changes, monitor bounds, and session transitions. The compact
-  132×142 idle window, earlier character artwork, and
-  cross-workspace pinning were verified live; a visible reply is still needed
-  to verify expansion/shrink.
+- [ ] Finish Linux acceptance for live session transitions,
+  streamed text, animation quality and multi-monitor placement. The local
+  preview and cross-workspace pinning have been checked separately.
 - [x] PR #24 and the other standalone feature PRs were closed at the user's
   request; their code is integrated on `dev`.
 - [x] Install workspace dependencies, build the Linux CLI/TUI, and verify the
@@ -203,8 +250,8 @@ Cethiah repository.
 
 - [x] Implement local import/export and GitHub profile transfer with preview
   and rollback. Focused profile tests passed in CI.
-- [ ] Verify installed GUI preview, conflict messaging, and a private GitHub
-  round trip using a disposable profile.
+- [x] Review installed GUI preview and conflict messaging with disposable profiles. The local import and rollback results are recorded above.
+- [ ] Verify a private GitHub round trip using a disposable profile.
 - [x] Use the installed Linux CLI with disposable source and destination profiles. Verified export and import previews, refusal to overwrite, merge and replacement behavior, stale preview refusal, rollback conflict refusal and restoration of prior files.
 - [ ] Verify GitHub optimistic concurrency using a disposable private repository.
 - [x] Inspect the installed CLI’s synthetic export for provider auth, OAuth files, MCP environment values, headers, plugin options and absolute paths. All seeded private values were absent. Relative paths remained. This covers the exercised fields, not arbitrary free-form Markdown.
@@ -234,10 +281,10 @@ Cethiah repository.
 
 ## Rebuild guidance
 
-From the repository root, with the matching CLI already built, run one low-priority desktop build at a time.
+From the repository root, with the matching CLI already built, run one desktop build at a time. The Linux script automatically lowers build priority on machines reporting up to 8 GiB of physical RAM.
 
 ```sh
-nice -n 12 ./script/build-cethiah.sh --desktop-only
+./script/build-cethiah.sh --desktop-only
 ./install.sh
 ```
 

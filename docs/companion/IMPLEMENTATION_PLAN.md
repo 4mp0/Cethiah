@@ -1,5 +1,11 @@
 # Cethiah Companion v2 — Character and Implementation Plan
 
+## Linux desktop review, December 31
+
+- [x] Target only the Hyprland window owned by this desktop process. With two pinned instances, the preview expanded from 132 × 142 to 306 × 164 and returned to 132 × 142 on a character click. The second window remained at 132 × 142 and (1212, 604) throughout.
+- [x] Review the installed activity preview. Listening, thinking, working and responding displayed distinct poses. The reply was readable and fully contained.
+- [ ] Repeat interruption and rapid replay during model streaming. The local preview does not exercise token arrival or switching live sessions.
+
 ## Idle and dismissal follow-up, December 29
 
 - [x] Hold a single eyes-open idle frame after 90 seconds of inactivity. Cancel the blink timer and pending frame preparation. Wake on click, preview, a new task, reopening the window or turning off autonomous idle.
@@ -17,7 +23,9 @@ The [second reference sheet](cethiah-expression-keys.png) adds separately genera
 
 ## Local playback review
 
-Use **Settings → Preview activity → Play** for a local walkthrough. Listening, thinking and working each last 1.6 seconds. The sample reply then uses the same eight-second timer as Preview companion. Repeat Play, click the character, close the window or switch sessions during an early pose. The previous preview must never reappear. Repeat with reduced motion to check still poses. Neither preview sends a prompt.
+Open **Settings → Companion** or search for **Preview activity**. The visibility switch and `/companion` toggle the same window. The shortcut is **Ctrl + Alt + C** on Linux and Windows and **Command + Option + C** on macOS. This leaves the B shortcut free for the browser.
+
+Choose **Play** for a local walkthrough. Listening, thinking and working each last 1.6 seconds. The sample reply then uses the same eight-second timer as Preview companion. Repeat Play, click the character, close the window or switch sessions during an early pose. The previous preview must never reappear. Repeat with reduced motion to check still poses. Neither preview sends a prompt.
 
 | Character scale | Compact window | With reply |
 | --- | --- | --- |
@@ -26,6 +34,8 @@ Use **Settings → Preview activity → Play** for a local walkthrough. Listenin
 | 125% | 163 × 177 | 338 × 199 |
 
 These are requested logical sizes before display constraints. The older 300-pixel reply width below describes previous builds.
+
+On December 30, the native Linux sample workspace on a 1366 × 768 Hyprland display reached the sizes in the table. The main window stayed at 671 × 716. The floating character first appeared centered, then pinned with a 22-pixel bottom and right inset. During a reduced-motion review, interrupting playback twice and closing and reopening the companion kept the cancelled bubble hidden. This review measured window bounds. Sprite quality, character clicks and live model replies still need visual review.
 
 In desktop settings, search for **Preview companion**. Use **Preview** with an empty session. The companion should show a local sample without contacting a model. Let it expire after eight seconds and repeat with a click to dismiss. Verify at 75%, 100% and 125%, then enable reduced motion and confirm that the text still appears while the sprite remains still. Change sessions mid-preview to check cancellation. Use real sessions separately for streaming and terminal reactions.
 
@@ -58,8 +68,8 @@ In desktop settings, search for **Preview companion**. Use **Preview** with an e
   Regenerate it with `python3 script/generate-cethiah-blink.py` and Pillow.
 - [x] On Hyprland 0.57.2, verify the companion is floating and pinned while
   switching from workspace 1 to 2 and back. The main window remained unpinned.
-- [ ] Verify reply expansion and collapse, rapid switching, and scale changes
-  in the native window on Linux and Windows.
+- [x] On Linux, inspect sample reply expansion, expiry, scale changes and interruption by closing and reopening the window.
+- [ ] On Windows, verify reply expansion and collapse, rapid switching, and scale changes.
 - [x] Obtain and review separately illustrated blink and speech keys. See the December 29 update.
 
 ## Research and recommendations
@@ -296,16 +306,16 @@ Commit `b4b18ab4773e06efaeeb705a1b9278c667b4f7c2` passed all four jobs in [Actio
 
 ## Workspace pin and user configuration sync
 
-- The Hyprland launcher rule now matches the runtime Cethiah companion class as well as the intended Cethiah bundle class. The live companion was confirmed `pinned=true` after launching through Cethiah's launcher.
+- Rune requests a floating window on first map, then releases the initial size limits so replies can expand. The companion plugin pins the window by class, title and address on Hyprland. No launcher rule is required.
 - The active Cethiah profile now has all 23 user agents, including the `orchestrator` default and `researcher`, all 10 user skills, and all 7 local plugins from the OpenCode user configuration. The 9 MCP definitions are copied with each server disabled; local service files, credentials, and runtime databases were left out.
-- The reply window is configured to grow from 132×142 to 300×164, but live expansion and shrink still need a visible reply to verify the native resize action.
+- The installed local preview grew from 132 × 142 to 306 × 164 on Hyprland. It returned to compact size after eight seconds.
 
 ## Fade-free reactions and Wayland reply placement — in progress
 
 - [x] Add short scale and directional transitions for character state and reply-bubble changes. Keep transitions fade-free and honor the reduced-motion setting.
 - [x] Cycle click reactions through shy, happy, curious, and affectionate, then restore the prior mood unless a newer session event takes control.
-- [x] Clamp compact and expanded window bounds to a 22-pixel display inset. Reopen the window at its new size when a Wayland compositor cannot apply the required live repositioning.
-- [ ] Verify reply expansion, collapse, and the maximum supported reply text on the live Wayland desktop.
+- [x] Clamp compact and expanded window bounds to a 22-pixel display inset. Resize and reposition the same floating window on Hyprland.
+- [ ] Verify the maximum supported reply text and click dismissal during a live stream on Wayland.
 - [ ] Confirm transition behavior during rapid state changes and with reduced motion enabled.
 
 The screenshot clipping issue occurs when the expanded bubble keeps the compact window's old right-edge position. The display-fit helper calculates the new bounds. Hyprland receives a targeted resize and move request for the same floating window. This source change still needs live visual acceptance.

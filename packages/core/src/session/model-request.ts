@@ -32,8 +32,10 @@ import { Cause, Context, Effect, Layer, Option, Result, Stream } from "effect"
 import { HttpClientRequest, HttpClientResponse } from "effect/http"
 import { makeLocationNode } from "@opencode/util/effect/app-node"
 import { App } from "../app.js"
+import { Environment } from "../environment/index.js"
 import { Flag } from "../flag.js"
 import { Instructions } from "../instructions/index.js"
+import { MemoryStore } from "../memory/store.js"
 import { Mime } from "../mime.js"
 import { Pdf } from "../pdf.js"
 import { Permission } from "../permission.js"
@@ -475,6 +477,7 @@ export const layer = Layer.effect(
     const hooks = yield* PluginHooks.Service
     const transport = yield* SessionModelTransport.Service
     const app = yield* App.Service
+    const environment = Option.getOrUndefined(yield* Effect.serviceOption(Environment.Service))
     const flags = Option.getOrUndefined(yield* Effect.serviceOption(Flag.Service))
     const mediaLimits = Option.getOrUndefined(yield* Effect.serviceOption(MediaLimit.Service))
     const prepare = Effect.fn("SessionModelRequest.prepare")(function* <
@@ -498,13 +501,31 @@ export const layer = Layer.effect(
       )
       // Hooks see messages in hook shape; with none to run, the history isn't converted at all.
       const converted = yield* hooks.has("session", kind === "primary" ? "context" : kind, model.ref.providerID)
+      const personal =
+        kind === "primary" &&
+        !session.parentID &&
+        !session.location.workspaceID &&
+        !session.metadata?.automation &&
+        !session.metadata?.homeMemoryMaintenance &&
+        environment?.local !== false
+      const latest = personal && input.messages.findLast((message) => message.role === "user")
+      const memory = latest
+        ? yield* Effect.promise(() =>
+            MemoryStore.recall(
+              latest.content
+                .filter((part) => part.type === "text")
+                .map((part) => part.text)
+                .join(" "),
+            ).catch(() => ""),
+          )
+        : ""
       // Hooks see the default output limit and may change or remove it. Titles and generate keep the provider default,
       // because their reasoning is hard to budget.
       const shaped = yield* shape(
         {
           sessionID: session.id,
           model: model.ref,
-          system: input.system,
+          system: memory ? [...input.system, SystemPart.make(memory)] : input.system,
           messages: converted ? input.messages.map(SessionHookMessage.toHook) : input.messages,
           options:
             kind === "primary"

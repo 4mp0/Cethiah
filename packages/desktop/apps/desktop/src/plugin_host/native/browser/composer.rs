@@ -62,7 +62,7 @@ fn commit_picker(s: &mut App, scope: String, sel: crate::pickers::Selection) {
     use crate::pickers::PickerHost as _;
     let draft = s.picker_draft();
     s.composer_ext.pickers.pick(scope.clone(), sel, draft);
-    crate::pickers::saved::save(s, &scope);
+    s.picker_changed(&scope);
     crate::plugin_host::bump_scope(crate::plugin_host::SurfaceScope::Composer);
 }
 
@@ -428,10 +428,11 @@ impl binding::Service for ComposerServiceHost {
         composer_later("Composer.SetAgent", move |s, tx| {
             use crate::pickers::PickerHost as _;
             tx.instant();
-            let scope = s.picker_scope();
-            let mut selection = s.selection();
-            selection.agent = agent;
-            commit_picker(s, scope, selection);
+            // Restore the agent's configured or remembered model and effort
+            // just as selecting it from the composer would.
+            if s.apply_selection_for(crate::pickers::Kind::Agent, &agent) {
+                crate::plugin_host::bump_scope(crate::plugin_host::SurfaceScope::Composer);
+            }
         })?;
         Ok(true)
     }

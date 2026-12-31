@@ -37,14 +37,5 @@ bsdtar xf "$cache/$engine" -C "$dest" usr/bin/whisper-cli 'usr/lib/libwhisper.so
 install -m600 "$cache/tiny.en.bin" "$cache/small.en.bin" "$cache/LICENSE-whisper" "$dest/"
 
 # Only the child gets these libraries. Do not search the active project for CPU plugins.
-cat > "$dest/transcribe" <<'EOF'
-#!/usr/bin/env bash
-set -eu
-ulimit -c 0
-cd -- "$(dirname -- "$0")"
-export LD_LIBRARY_PATH="$PWD/usr/lib"
-export GGML_BACKEND_PATH="$PWD/usr/lib/ggml/libggml-cpu-x64.so"
-exec "$PWD/usr/bin/whisper-cli" "$@"
-EOF
-chmod 700 "$dest/transcribe"
+install -m700 "$(dirname -- "$0")/cethiah-transcribe.sh" "$dest/transcribe"
 "$dest/transcribe" --version

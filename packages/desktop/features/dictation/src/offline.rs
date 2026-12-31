@@ -150,6 +150,7 @@ fn capture(
         Failure::Message("Cannot start pw-record. Check your PipeWire installation.")
     })?;
     let mut wav = vec![0; HEADER];
+    let mut last_audio = start;
     let mut last = start;
     let mut offset = HEADER;
     let mut last_partial = start;
@@ -158,17 +159,21 @@ fn capture(
     let mut segment_start = HEADER;
     let mut partial: Option<PreviewJob> = None;
     loop {
-        let first = wav.len() == HEADER;
+        let before = wav.len();
         let eof = mic.read(&mut wav, AUDIO_LIMIT).map_err(|_| MIC)?;
         // A bounded read reports EOF at its own limit, even with a live mic.
         if wav.len() >= AUDIO_LIMIT {
             emit(Heard::CaptureEnded);
             break;
         }
-        if eof || (wav.len() == HEADER && start.elapsed() >= Duration::from_secs(5)) {
+        // A disconnected source can leave an open pipe without delivering samples.
+        if wav.len() > before {
+            last_audio = Instant::now();
+        }
+        if eof || last_audio.elapsed() >= Duration::from_secs(5) {
             return Err(MIC);
         }
-        if first && wav.len() > HEADER {
+        if before == HEADER && wav.len() > HEADER {
             emit(Heard::Ready);
         }
         if last.elapsed() >= Duration::from_millis(75) {
@@ -277,6 +282,8 @@ fn capture(
     }
     // Stop the mic before building the header or starting the model. Keep only whole samples.
     drop(mic);
+    // A preview still decoding cannot contribute once capture stops.
+    drop(partial);
     wav.truncate(AUDIO_LIMIT);
     // Tiny English can hallucinate a word even for a completely silent stream.
     if !wav[HEADER..]
@@ -496,10 +503,15 @@ fn transcribe(config: &Config, cmds: &Receiver<Cmd>, wav: Vec<u8>) -> Result<Str
     let pcm = &wav[HEADER..];
     for region in speech_regions(pcm, 1) {
         let audio = &pcm[region];
-        if !voice::contains_voice(audio) {
-            continue;
-        }
-        for phrase in audio.chunks(max_bytes) {
+        // A steady hum may keep a region open long after the last word.
+        // Gate each decoder window and balance whole samples so a tiny
+        // remainder never has to pass the speech detector by itself.
+        let windows = audio.len().div_ceil(max_bytes);
+        let samples = (audio.len() / 2).div_ceil(windows);
+        for phrase in audio.chunks(samples * 2) {
+            if !voice::contains_voice(phrase) {
+                continue;
+            }
             if segment.len() + phrase.len() > HEADER + max_bytes {
                 decode(std::mem::replace(&mut segment, vec![0; HEADER]))?;
             }
@@ -526,6 +538,12 @@ fn append_transcript(stable: &mut String, words: &str) {
 fn same_word(left: &str, right: &str) -> bool {
     // Keep signs and language suffixes distinct (e.g. -1, +1, C++, C#).
     let punctuation = ['.', ',', '!', '?', ';', ':'];
+    // Repeated entries in a dictated vector such as 0, 0, 0, 1 carry meaning.
+    if let Some(number) = left.strip_suffix(',')
+        && number.parse::<f64>().is_ok()
+    {
+        return false;
+    }
     let left = left.trim_end_matches(punctuation);
     left.chars().any(char::is_alphanumeric) && left.eq_ignore_ascii_case(right.trim_end_matches(punctuation))
 }
@@ -650,7 +668,17 @@ fn transcribe_audio(
         match input.write(remaining) {
             Ok(0) => return Err(WHISPER),
             Ok(n) => remaining = &remaining[n..],
-            Err(e) if e.kind() == io::ErrorKind::WouldBlock => check(POLL)?,
+            Err(e) if e.kind() == io::ErrorKind::WouldBlock => {
+                use rustix::event::{PollFd, PollFlags, Timespec, poll};
+
+                // Wake as soon as Whisper drains the pipe. Bound the wait for cancellation.
+                let timeout = Timespec::try_from(POLL).map_err(|_| WHISPER)?;
+                let mut writers = [PollFd::new(&input, PollFlags::OUT)];
+                match poll(&mut writers, Some(&timeout)) {
+                    Ok(_) | Err(rustix::io::Errno::INTR) => {}
+                    Err(_) => return Err(WHISPER),
+                }
+            }
             Err(_) => return Err(WHISPER),
         }
     }

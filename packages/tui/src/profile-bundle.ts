@@ -1,9 +1,11 @@
 import { lstatSync, readdirSync, readFileSync } from "node:fs"
 import { join, win32 } from "node:path"
+import { MemoryRecord } from "@opencode/core/memory/record"
 import { applyEdits, getNodeValue, modify, parseTree, type Node, type ParseError } from "jsonc-parser"
 
 const configs = ["opencode.json", "opencode.jsonc", "cli.json", "cli.jsonc"]
 const directories = ["agents", "commands", "skills", "agent", "command", "skill"]
+const memory = "cethiah-memory"
 const maximum = 512 * 1024
 const total = 8 * 1024 * 1024
 const reserved = /^(?:__proto__|prototype|constructor)$/i
@@ -48,11 +50,66 @@ function name(key: string) {
 
 export function allowed(path: string) {
   if (configs.includes(path)) return true
+  if (memoryID(path)) return true
   const parts = path.split("/")
   if (path.length > 240 || !path.endsWith(".md") || !parts.every(name)) return false
   if (reserved.test(parts[parts.length - 1].slice(0, -3))) return false
   if (parts.some((part) => /^(?:con|prn|aux|nul|com\d|lpt\d)(?:\.|$)|\.$/i.test(part))) return false
   return parts.length >= 2 && directories.includes(parts[0])
+}
+
+export function memoryID(path: string) {
+  if (!path.startsWith(memory + "/") || !path.endsWith(".json")) return
+  const id = path.slice(memory.length + 1, -5)
+  if (MemoryRecord.validID(id)) return id
+}
+
+function fact(content: string, id: string) {
+  const value = MemoryRecord.parse(content, id)
+  if (!value || (value.text !== null && !safe(value.text))) invalid()
+  return value
+}
+
+// An edit and a deletion are both intentional changes. Never choose between
+// different memories by comparing clocks on two devices.
+export function memoryChange(path: string, before: string | null, incoming: string) {
+  const id = memoryID(path)
+  if (!id) return
+  const source = fact(incoming, id)
+  if (before === null) {
+    return { item: `${source.text === null ? "Deletion" : "Memory"}: ${path}`, merge: incoming, replace: incoming }
+  }
+  const target = fact(before, id)
+  if (target.text !== source.text) {
+    const reason =
+      source.text === null ? "delete memory" : target.text === null ? "restore deleted memory" : "edit memory"
+    return { item: `Conflict: ${path} (${reason})`, merge: before, replace: incoming }
+  }
+  const strength = Math.max(target.strength ?? 1, source.strength ?? 1)
+  const updated = Math.max(target.updated, source.updated)
+  if (updated === target.updated && strength === (target.strength ?? 1)) {
+    return { item: `Unchanged: ${path}`, merge: before, replace: before }
+  }
+  const merged = JSON.stringify({ ...target, updated, ...(strength > 1 ? { strength } : {}) }) + "\n"
+  return { item: `Update: ${path}`, merge: merged, replace: merged }
+}
+
+// A push replaces the settings snapshot. Memories are independent records,
+// so preserve IDs from other devices even when this device has never pulled.
+export function prepareExport(local: Record<string, string>, remote: Record<string, string>, replace: boolean) {
+  const files = { ...local }
+  const items = Object.entries(local).map(([path, content]) => {
+    const change = memoryChange(path, remote[path] ?? null, content)
+    if (!change) return `Include: ${path}`
+    files[path] = replace ? change.replace : change.merge
+    return change.item
+  })
+  for (const [path, content] of Object.entries(remote)) {
+    if (!memoryID(path) || Object.hasOwn(local, path)) continue
+    files[path] = content
+    items.push(`Retain: ${path}`)
+  }
+  return { files: validate(files), items }
 }
 
 function parse(text: string) {
@@ -268,6 +325,12 @@ function project(input: Record<string, unknown>, cli: boolean, strict: boolean) 
 
 function portable(path: string, content: string, strict: boolean) {
   if (Buffer.byteLength(content) > maximum) invalid()
+  const id = memoryID(path)
+  if (id) {
+    const value = fact(content, id)
+    parse(content) // Reject duplicate keys before canonicalizing.
+    return JSON.stringify(value) + "\n"
+  }
   if (path.endsWith(".md")) {
     if (!safe(content)) throw new SkipMarkdown("potentially private text or local references")
     // Accept plain Markdown or simple YAML metadata, never an executable
@@ -349,9 +412,9 @@ export function snapshot(root: string) {
     if (stat.isSymbolicLink()) {
       return skip(path, "symbolic link")
     }
-    if (stat.isDirectory() && !configs.includes(path)) {
+    if (stat.isDirectory() && !configs.includes(path) && !memoryID(path)) {
       for (const entry of readdirSync(file).sort()) {
-        if (name(entry)) visit(`${path}/${entry}`)
+        if (path === memory ? memoryID(`${memory}/${entry}`) : name(entry)) visit(`${path}/${entry}`)
       }
       return
     }
@@ -367,7 +430,7 @@ export function snapshot(root: string) {
     bytes += Buffer.byteLength(files[path])
     if (++count > 512 || bytes > total) invalid()
   }
-  for (const path of [...configs, ...directories]) visit(path)
+  for (const path of [...configs, ...directories, memory]) visit(path)
   const summary = Array.from(reasons, ([reason, count]) => `${count} (${reason})`).join(", ")
   return { files: validate(files), skipped, summary: summary ? ` Skipped ${summary}.` : "" }
 }
@@ -395,7 +458,10 @@ export function merge(path: string, current: string, incoming: string, replace: 
       )
       const merged = [...before, ...after.filter((entry) => typeof entry === "string" && !present.has(entry))]
       if (merged.length === before.length) return
-      result = applyEdits(result, modify(result, keys, merged, { formattingOptions: { insertSpaces: true, tabSize: 2 } }))
+      result = applyEdits(
+        result,
+        modify(result, keys, merged, { formattingOptions: { insertSpaces: true, tabSize: 2 } }),
+      )
       return
     }
     // A server or model is one selection, not independently mergeable fields.

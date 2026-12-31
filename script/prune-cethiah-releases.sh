@@ -48,7 +48,7 @@ for build in "$releases"/*; do
   known=true
   for part in "$build"/*; do
     case ${part##*/} in
-      launch|opencode-cli|opencode-cli.version|cethiah-desktop|cethiah.desktop|cethiah.svg|plugins|voice|hardware) ;;
+      launch|opencode-cli|opencode-cli.version|cethiah-desktop|cethiah.desktop|cethiah.svg|plugins|voice|hardware|browser) ;;
       previous-*) if [[ ! -L $part ]]; then known=false; fi ;;
       *) known=false ;;
     esac

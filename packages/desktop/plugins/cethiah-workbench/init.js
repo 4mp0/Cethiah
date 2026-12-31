@@ -11,6 +11,7 @@ module.exports = plugin.defineWindow((ctx) => {
     const Server = ctx.GetService("Server");
     const Workspace = ctx.GetService("Workspace");
     const Sessions = ctx.GetService("Sessions");
+    const Tabs = ctx.GetService("Tabs");
     const Process = App.Platform === "web" ? null : ctx.GetService("Process");
     const changed = ctx.CreateSignal();
     const board = ctx.CreateEditor("");
@@ -26,22 +27,27 @@ module.exports = plugin.defineWindow((ctx) => {
 
     function location() {
         const session = Sessions.Routed();
-        return JSON.stringify([Composer.Directory(), session && session.serverId, session && session.id, Server.IsLocal()]);
+        // Separate unsent drafts can share a folder and have no session ID.
+        const draft = session ? null : Tabs.List().find(item => item.active);
+        return JSON.stringify([session?.serverId ?? draft?.server, session?.id, draft?.id, Composer.Directory(), Server.IsLocal()]);
     }
 
     function initial() {
-        return { phase: "idle", platform: hardware.platforms[0], report: null };
+        return { phase: "idle", selection: "automatic", platform: hardware.platforms[0], report: null };
     }
 
     function step(current, event) {
         if (event.type === "open") return initial();
         if (event.job && event.job !== current) return current;
-        const idle = { phase: "idle", platform: current.platform, report: current.report };
+        const idle = { phase: "idle", selection: current.selection, platform: current.platform, report: current.report };
         if (current.phase === "scanning") {
             if (event.type === "scanError") return { ...idle, phase: "error", text: "Scan interrupted. Check your workspace and CLI setup." };
             if (event.type !== "scanned") return current;
             const detected = hardware.platforms.find(item => item.id === event.report.detected);
-            return { ...idle, report: event.report, platform: current.report ? current.platform : detected || current.platform };
+            // A sketch may also contain platformio.ini. Scanning for a USB board
+            // must not silently switch the toolchain chosen for the build.
+            const platform = current.selection === "automatic" && detected ? detected : current.platform;
+            return { ...idle, report: event.report, platform };
         }
         if (current.phase === "building") {
             if (event.type !== "built") return current;
@@ -49,9 +55,14 @@ module.exports = plugin.defineWindow((ctx) => {
         }
         if (event.type === "scan") return { ...idle, phase: "scanning" };
         if (event.type === "build") return { ...idle, phase: "building", command: event.command };
-        if (event.type === "board" && current.phase === "result") return idle;
-        if (event.type === "platform" && event.id !== current.platform.id) {
-            return { ...idle, platform: hardware.platforms.find(item => item.id === event.id) || current.platform };
+        if (event.type === "board" && current.platform.id === "arduino") {
+            if (event.value && (current.selection !== "manual" || current.phase === "result")) return { ...idle, selection: "manual" };
+            return current.phase === "result" ? idle : current;
+        }
+        if (event.type === "platform") {
+            const platform = hardware.platforms.find(item => item.id === event.id);
+            if (!platform) return current;
+            return { ...(platform === current.platform ? current : idle), platform, selection: "manual" };
         }
         return current;
     }
@@ -63,22 +74,17 @@ module.exports = plugin.defineWindow((ctx) => {
         changed.Fire();
     }
 
-    board.Changed.Connect(() => dispatch({ type: "board" }));
+    board.Changed.Connect(value => dispatch({ type: "board", value: value.trim() }));
 
     function open() {
-        if (location() !== owner) {
-            owner = location();
+        const target = location();
+        if (target !== owner) {
+            owner = target;
             task = "start";
             board.SetText("");
             dispatch({ type: "open" });
         }
         Dialog.Open("hardware");
-    }
-
-    function insert(text) {
-        if (!Composer.Active()) return;
-        Composer.InsertText((Composer.Text().trim() ? "\n\n" : "") + text);
-        Composer.Focus();
     }
 
     function local() {
@@ -112,7 +118,7 @@ module.exports = plugin.defineWindow((ctx) => {
     }
 
     function addContext() {
-        if (location() !== owner) return;
+        if (!Composer.Active() || location() !== owner) return;
         const platform = state.platform;
         const report = state.report;
         const lines = ["Help me develop this " + platform.label + " project."];
@@ -124,8 +130,11 @@ module.exports = plugin.defineWindow((ctx) => {
         }
         if (state.phase === "result") lines.push("Local build: " + state.command, state.ok ? "Succeeded" : "Failed", state.text);
         lines.push(tasks[task], "Check the board revision, voltage levels and pin assignments against the board documentation. Identify missing details before suggesting wiring. Ask before uploading firmware or changing connected hardware.");
+        const text = Composer.Text();
         Dialog.Close();
-        insert(lines.join("\n"));
+        Composer.SetSelection(text.length, text.length);
+        Composer.InsertText((text.trim() ? "\n\n" : "") + lines.join("\n"));
+        Composer.Focus();
     }
 
     const note = (text) => ui.text(text, { size: 13, lineHeight: 19, color: "text-muted", wrap: true });
@@ -179,6 +188,10 @@ module.exports = plugin.defineWindow((ctx) => {
                     if (state.phase === "scanning") devices.push(note("Checking the project, toolchains and connected boards…"));
                     else if (report) {
                         devices.push(note(report.error || report.markers.join(", ") || "No project files recognized at the folder root."));
+                        const detected = hardware.platforms.find(item => item.id === report.detected);
+                        if (detected && detected !== platform) {
+                            devices.push(note("Detected " + detected.label + " project files. Your build target is still " + platform.label + "."));
+                        }
                         if (report.tools.length) devices.push(note("Available tools · " + report.versions.join(" · ")));
                         if (report.boards.length) {
                             devices.push(ui.text(report.boards.map(item => item.label).join("\n"), { size: 13, wrap: true, selectable: true }));
@@ -244,7 +257,11 @@ module.exports = plugin.defineWindow((ctx) => {
                 rows.push(note(tasks[task]));
                 rows.push(ui.button({
                     key: "photo", text: "Attach photo or schematic", icon: "photo", disabled: busy,
-                    onPress: () => { Dialog.Close(); Commands.Run("file.attach"); },
+                    onPress: () => {
+                        if (!Composer.Active() || location() !== owner) return;
+                        Dialog.Close();
+                        Commands.Run("file.attach");
+                    },
                 }));
                 rows.push(note("Review paths, port names and build output before sharing. You can edit the draft before sending."));
                 rows.push(bar([

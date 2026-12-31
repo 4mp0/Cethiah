@@ -13,7 +13,14 @@ region capture and firmware projects with Arduino, PlatformIO and ESP-IDF.
 Use `/coding` to review changes, `/compare` for model limits, `/capture` to
 share a Linux screen region and `/hardware` to build firmware.
 
+Use **Settings → Memory** or `/memory` to save preferences, review suggestions from past chats
+and choose what to include in [Backup & Sync](docs/memory.md). Memory is off by default.
+
 ## Install and update
+
+For the Linux x86-64 desktop bundle, see the [candidate installation and release notes](docs/release-candidate.md).
+To package a clean, locally built checkout, run `./script/package-linux-desktop.sh`.
+It writes the archive and SHA-256 checksum under `artifacts/linux/`.
 
 Use the private [Cethiah repository](https://github.com/4mp0/cethiah) and the
 `dev` branch. You need repository access to open the desktop Help links.
@@ -22,8 +29,8 @@ For an existing checkout, save local work first and run `git pull --ff-only orig
 on `dev`. If Git reports divergence, preserve the local commits and reconcile them
 before building.
 
-On Linux x86-64 with Bun 1.4.4, Rust stable and ripgrep available, run these
-commands at the repository root.
+On Linux x86-64 with Bun 1.4.4, Rust stable, ripgrep, binutils and bsdtar
+available, run these commands at the repository root.
 
 ```sh
 ./script/build-cethiah.sh
@@ -33,6 +40,21 @@ commands at the repository root.
 The installer uses local binaries and registers the Cethiah desktop entry.
 Restart Cethiah after installation. For desktop-only edits, use
 `./script/build-cethiah.sh --desktop-only` if the matching CLI already exists.
+On Linux machines reporting up to 8 GiB of RAM, the script lowers CPU and disk
+priority for the build when `nice` and `ionice` are available. This gives
+other work priority. It does not impose a hard memory limit.
+
+Open a session and press **Ctrl + Alt + B** to browse beside your conversation.
+The Linux desktop build compiles its browser engine with one Cargo job and
+caches stock Chromium Embedded Framework under `packages/desktop/target`.
+The first build downloads about 340 MB of Chromium files. The installed app
+uses its own copy. To rebuild only the browser for a matching desktop and CLI,
+run `./script/build-cethiah.sh --browser-only` followed by `./install.sh`.
+Stock Chromium may lack proprietary media codecs.
+
+Cethiah omits direct Anthropic sign-in and models. A separate Claude Agent
+connection and models supplied by other providers remain available. Upgrading
+leaves saved credentials in place.
 
 When only files under `packages/desktop/plugins` changed, run
 `./script/install-cethiah-plugins.sh` on Linux and reopen the desktop.
@@ -53,6 +75,8 @@ for support. Remove credentials and private project details from reports.
 Download **Cethiah-Windows-x64-Setup** from a successful [Windows setup workflow](https://github.com/4mp0/cethiah/actions/workflows/windows-setup.yml). Extract the archive, compare the executable’s SHA256 with the companion checksum, then run the setup executable. It installs the desktop, CLI and plugins for the current user. Choose whether to add a desktop shortcut and expose the CLI in new terminals. Uninstall through Windows Settings. The user profile is retained. The installer is unsigned.
 
 To package from source on Windows x64, install Inno Setup 6.3 or newer alongside the build prerequisites below. Run `pwsh -File script/windows/package.ps1`. The setup executable and checksum go into `artifacts/setup`.
+
+Windows desktop builds from this checkout also compile the matching Chromium engine. Use Developer PowerShell with Visual Studio C++ Build Tools, CMake, Ninja, `editbin.exe` and Windows `tar.exe`. The first build downloads stock CEF. The installer includes the browser runtime. Launch through the Cethiah shortcut or `cethiah-desktop.cmd` so the app finds that runtime. The browser needs Windows support for Unix domain sockets. The [socket library](https://docs.rs/crate/uds_windows/1.2.1) targets Windows 10 1809 or later. CLI-only builds skip the browser.
 
 ## Development
 
@@ -94,7 +118,9 @@ The Cethiah companion lives in
 Its idle window is compact, activity captions are removed, and the window grows
 only while showing a reply. The companion stays on one display and has no roaming timer. Hyprland pins it across workspaces. The [16-pose sheet](docs/companion/cethiah-blonde.png) uses a blonde swept bun, red ribbon and warm brown complexion. The renderer uses 20 sequences of 60 distinct frames each, derived from the original 16 drawings and nine additional [expression keys](docs/companion/cethiah-expression-keys.png). See the [companion implementation plan](docs/companion/IMPLEMENTATION_PLAN.md).
 
-Search Settings for **Preview companion** to see a sample bubble for eight seconds, or **Preview activity** to see listening, thinking, tool use and a reply. Both run locally. Click the character to dismiss the preview early.
+Toggle the companion with **Ctrl + Alt + C** on Linux and Windows, **Command + Option + C** on macOS, or `/companion`. The browser keeps **Ctrl + Alt + B** on Linux and Windows.
+
+Open **Settings → Companion** to change visibility, character size, motion, blink timing and idle behavior. Choose **Preview companion** to see a sample bubble for eight seconds, or **Preview activity** to see listening, thinking, tool use and a reply. Both run locally. Click the character to dismiss the preview early.
 
 ### Linux release cleanup
 
@@ -104,7 +130,9 @@ Run `./script/prune-cethiah-releases.sh` from the checkout to list older builds 
 
 Choose **Balanced** for full motion or **Saver** to pause idle motion, sample 12 frames per gesture and request an incremental cache cleanup. **Reclaim unused memory** runs cleanup on demand. Open tabs and drafts stay in place.
 
-Linux defaults to **Automatic**. While Cethiah runs, it checks available system memory every 20 seconds. Saver starts below 16% of RAM (bounded to 512–1,536 MiB) and stays active until available memory exceeds 145% of that threshold. Quitting the app stops memory monitoring. The shared CLI service can remain running independently.
+Linux defaults to **Automatic**. Cethiah checks available RAM every 10 seconds while the desktop is open. Saver starts below 16% of RAM (bounded to 512–1,536 MiB). On systems with Linux pressure reporting, Saver also starts when memory stalls occupy at least 2% of the last 10 seconds. This can happen while the system still has reclaimable memory.
+
+Balanced resumes when available RAM exceeds 145% of the entry threshold and reported stalls fall to 0.5% or less. On kernels without pressure reporting, only available RAM controls the switch. Quitting the desktop stops monitoring. The shared CLI service can remain running independently.
 
 After a Linux upgrade, check the cleanup preview for an older running CLI. If the shared service still uses an earlier build, finish active sessions and background jobs before running `cethiah service restart`. This restarts the shared server and can interrupt clients.
 
@@ -116,6 +144,13 @@ Open **Settings → Backup & Sync** and select **Local file**, **GitHub** or
 excluded credentials and conflict resolution.
 
 ## Linux dictation
+
+In **Settings → Performance → Offline dictation**, choose **Fast** for
+short drafts or **Accurate** for detailed notes. Fast uses the tiny English
+model for both passes. Accurate is the default and uses the larger small.en
+model for final text. Change modes between recordings. Both modes run locally.
+A custom `CETHIAH_WHISPER_MODEL` path takes priority over this setting.
+Run `./install.sh` and reopen the app to upgrade the speech launcher.
 
 Linux offline dictation suppresses steady noise and checks for voiced audio before
 preview and final decoding. It can start a preview every 750 ms when the previous

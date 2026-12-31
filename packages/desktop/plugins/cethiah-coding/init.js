@@ -1,21 +1,34 @@
 const plugin = require("@opencode/plugin");
 const guidance = require("./guidance.js");
+const outline = require("./outline.js");
+const memory = require("./memory.js");
 const ui = require("@opencode/ui");
 
 module.exports = plugin.defineWindow((ctx) => {
+    memory(ctx);
     const Composer = ctx.GetService("Composer");
     const Commands = ctx.GetService("Commands");
     const Dialog = ctx.GetService("Dialog");
     const Diff = ctx.GetService("Diff");
     const Models = ctx.GetService("Models");
     const Sessions = ctx.GetService("Sessions");
+    const Tabs = ctx.GetService("Tabs");
+    const changed = ctx.CreateSignal();
     const query = ctx.CreateEditor("");
+    let compareOwner;
+    let page = 0;
+    const pageSize = 3;
+    query.Changed.Connect(() => {
+        page = 0;
+        changed.Fire();
+    });
     const compare = () => {
+        compareOwner = location();
+        page = 0;
         query.SetText("");
         Dialog.Open("compare");
     };
     const topic = ctx.CreateEditor("");
-    const changed = ctx.CreateSignal();
     const tabs = [...Object.keys(guidance).map(id => ({ id, label: guidance[id].label })), { id: "coding", label: "Code" }];
     let tab = "study";
     let task = 0;
@@ -23,7 +36,9 @@ module.exports = plugin.defineWindow((ctx) => {
     let agentNotice = "";
     function location() {
         const session = Sessions.Routed();
-        return JSON.stringify([session?.serverId, session?.id, Composer.Directory()]);
+        // Two unsent drafts can share a directory without a session ID.
+        const draft = session ? null : Tabs.List().find(item => item.active);
+        return JSON.stringify([session?.serverId ?? draft?.server, session?.id, draft?.id, Composer.Directory()]);
     }
     function select(id) {
         if (!tabs.some(item => item.id === id)) return;
@@ -33,9 +48,10 @@ module.exports = plugin.defineWindow((ctx) => {
         changed.Fire();
     }
     function open(id) {
-        if (location() !== owner) topic.SetText("");
+        const target = location();
+        if (target !== owner) topic.SetText("");
         agentNotice = "";
-        owner = location();
+        owner = target;
         if (id) select(id);
         Dialog.Open("coding");
     }
@@ -43,6 +59,72 @@ module.exports = plugin.defineWindow((ctx) => {
     const note = text => ui.text(text, { color: "text-muted", size: 13, lineHeight: 19, wrap: true });
     const card = children => ui.col({ w: "full", gap: 8, pad: 12, radius: 10, fill: "surface-1", border: "border-weak" }, children);
     const actions = children => ui.row({ w: "full", gap: 8, wrap: true, align: "center" }, children);
+
+    const goal = ctx.CreateEditor("");
+    let planning;
+    function plan(input = "") {
+        if (!Composer.Active() || Composer.Composing()) return;
+        // Slash commands consume the editor before dispatch. Put their arguments
+        // back so Cancel and Escape leave the user's request in the composer.
+        const text = Composer.Text();
+        const original = text || input.trim();
+        if (!text && original) Composer.InsertText(original);
+        // Only replace a matching generated suffix. Leave hand edits, mentions
+        // and all user text before the suffix untouched.
+        const previous = outline.kinds.find(label => original.endsWith("\n\n" + outline.instructions(label)));
+        const prefix = previous ? original.slice(0, -outline.instructions(previous).length - 2) : original;
+        planning = { owner: location(), original, prefix, previous, kind: previous };
+        goal.SetText("");
+        Dialog.Open("outline");
+    }
+    goal.Changed.Connect(() => changed.Fire());
+    ctx.AddCommand({
+        id: "outline", title: "Plan from prompt", group: "Cethiah",
+        slash: { name: "outline", arguments: true }, keywords: "expand short prompt structured plan",
+        enabled: () => Composer.Active(), run: input => plan(input || ""),
+    });
+    ctx.AddMenuItem({ id: "outline", menu: "composer.add", title: "Plan from prompt", icon: "checklist", run: () => plan() });
+    ctx.AddDialog({
+        id: "outline", title: "Plan from prompt", size: "normal", radius: 12,
+        render() {
+            const draft = planning;
+            const current = () => draft && draft.owner === location() && Composer.Active() && Composer.Text() === draft.original;
+            if (!current()) return note("Draft changed. Reopen Plan from prompt to use the current text.");
+            const original = draft.prefix.trim();
+            const request = original || goal.Text().trim();
+            const kind = draft.kind || outline.suggest(request);
+            const instructions = outline.instructions(kind);
+            const prepared = draft.previous === kind;
+            return ui.col({ w: "full", gap: 12, pad: 18 }, [
+                title("Plan from prompt"),
+                original ? note(original) : ui.field({
+                    key: "goal", label: "What do you want to accomplish?", editor: goal, w: "full",
+                    placeholder: "Fix dropped Wi-Fi connections…",
+                }),
+                actions(outline.kinds.map(label => ui.button({
+                    key: "kind-" + label, text: label, size: "small", variant: kind === label ? "contrast" : "outline",
+                    onPress() { draft.kind = label; changed.Fire(); },
+                }))),
+                card([title(draft.previous ? "Planning instructions" : "Instructions to add"), note(instructions)]),
+                note("Review the draft before sending. Your selected model will write the plan when you send it."),
+                actions([
+                    ui.button({
+                        key: "prepare-plan", text: prepared ? "Already added" : draft.previous ? "Update draft" : "Add to draft", variant: "primary",
+                        disabled: !request || prepared,
+                        onPress() {
+                            if (!current() || Composer.Composing() || !request || prepared) return;
+                            Dialog.Close();
+                            // Keep inline mentions and attachments in place. One insert is one undo.
+                            Composer.SetSelection(draft.prefix.length, draft.original.length);
+                            Composer.InsertText((original ? "" : request) + "\n\n" + instructions);
+                            Composer.Focus();
+                        },
+                    }),
+                    ui.button({ key: "cancel-plan", text: "Cancel", onPress: () => Dialog.Close() }),
+                ]),
+            ]);
+        },
+    });
 
     for (const [id, guide] of Object.entries(guidance)) {
         ctx.AddCommand({
@@ -71,52 +153,84 @@ module.exports = plugin.defineWindow((ctx) => {
         },
     });
 
+    function tokens(count) {
+        if (count % 1000000 === 0) return count / 1000000 + "M";
+        if (count % 1000 === 0) return count / 1000 + "K";
+        return String(count).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+    }
+
     function limits(info) {
         return [
-            info?.contextLimit && info.contextLimit + " context tokens",
-            info?.outputLimit && info.outputLimit + " max output tokens",
+            info?.contextLimit && tokens(info.contextLimit) + " context tokens",
+            info?.outputLimit && tokens(info.outputLimit) + " max output tokens",
         ].filter(Boolean).join("  ·  ") || "Model limits unavailable";
     }
 
+    function modelCard(item, selected) {
+        const info = Models.Get(item.providerId, item.modelId);
+        const id = item.modelId.toLowerCase();
+        const hint = /codex|coder/.test(id) ? "Walk through code, review patches or debug a project."
+            : /flash-lite|haiku|-nano/.test(id) ? "Summarize short notes, make flashcards or explain an error."
+            : /opus|reasoner|deepseek-r1|gemini.*-pro/.test(id) ? "Work through difficult problems or compare conflicting evidence."
+            : /flash|-mini/.test(id) ? "Practice a quiz, clarify a concept or iterate on a small edit."
+            : /sonnet|^gpt-5/.test(id) ? "Plan a project, explain a topic or synthesize supplied sources."
+            : "";
+        const price = item.free ? "Free" : item.paid || info.paid ? "Metered" : "";
+        const action = selected ? note("Selected") : ui.button({
+            key: JSON.stringify([item.providerId, item.modelId]), text: "Use this model", size: "small",
+            onPress() {
+                if (compareOwner !== location() || !Composer.Active()) return;
+                Dialog.Close();
+                Composer.SetModel(item.providerId, item.modelId);
+                Composer.Focus();
+            },
+        });
+        const content = [
+            ui.row({ w: "full", gap: 8, align: "center", wrap: true }, [
+                title(item.name),
+                note([info.providerName || item.providerName || item.providerId, price].filter(Boolean).join("  ·  ")),
+                ui.spacer(),
+                action,
+            ]),
+            note(limits(info)),
+        ];
+        if (hint) content.push(note(hint));
+        return ui.col({ w: "full", gap: 3, pad: 10, radius: 10, fill: "surface-1", border: "border-weak" }, content);
+    }
+
     ctx.AddDialog({
-        id: "compare", title: "Compare models", size: "normal", radius: 12,
+        id: "compare", title: "Compare models", size: "large", radius: 12,
         render() {
+            if (compareOwner !== location()) return note("Chat changed. Reopen Compare models to choose a model for this chat.");
             const current = Composer.Model();
-            const rows = [title("Compare models")];
-            if (current) {
-                const info = Models.Get(current.providerId, current.modelId);
-                rows.push(card([
-                    note("Selected  ·  " + (info.providerName || current.providerId)),
-                    title(current.name), note(limits(info)),
-                ]));
-            }
+            const catalog = Models.List();
+            const selected = item => item.providerId === current?.providerId && item.modelId === current?.modelId;
+            const rows = [title("Compare models"), note("Task suggestions use model names. Check /model for input and tool support.")];
+            if (current) rows.push(modelCard(catalog.find(selected) || current, true));
             rows.push(ui.field({
                 key: "search", editor: query, label: "Find another model", w: "full",
                 placeholder: "Search by provider or model",
             }));
-            const term = query.Text().trim().toLowerCase();
-            const matches = Models.List().filter(item => {
-                if (item.providerId === current?.providerId && item.modelId === current?.modelId) return false;
-                return [item.providerName, item.providerId, item.name, item.modelId].join(" ").toLowerCase().includes(term);
+            const terms = query.Text().trim().toLowerCase().split(/\s+/);
+            const matches = catalog.filter(item => {
+                if (selected(item)) return false;
+                const words = [item.providerName, item.providerId, item.name, item.modelId].join(" ").toLowerCase();
+                return terms.every(term => words.includes(term));
             });
             if (!matches.length) rows.push(note("No other matching models."));
-            if (matches.length > 6) rows.push(note("Showing 6 of " + matches.length + " alternatives. Type to narrow the list."));
-            for (const item of matches.slice(0, 6)) {
-                const info = Models.Get(item.providerId, item.modelId);
-                rows.push(card([
-                    title(item.name),
-                    note((item.providerName || item.providerId) + (item.free ? "  ·  Free" : item.paid ? "  ·  Metered" : "")),
-                    note(limits(info)),
-                    ui.button({
-                        key: JSON.stringify([item.providerId, item.modelId]), text: "Use this model", size: "small",
-                        onPress() {
-                            Dialog.Close();
-                            Composer.SetModel(item.providerId, item.modelId);
-                            Composer.Focus();
-                        },
-                    }),
+            const last = Math.ceil(matches.length / pageSize) - 1;
+            const index = Math.max(0, Math.min(page, last));
+            const start = index * pageSize;
+            if (last > 0) {
+                rows.push(actions([
+                    ui.button({ key: "previous", text: "Previous", size: "small", disabled: index === 0,
+                        onPress() { page = index - 1; changed.Fire(); } }),
+                    note((start + 1) + "–" + Math.min(start + pageSize, matches.length) + " of " + matches.length),
+                    ui.button({ key: "next", text: "Next", size: "small", disabled: index === last,
+                        onPress() { page = index + 1; changed.Fire(); } }),
                 ]));
             }
+            for (const item of matches.slice(start, start + pageSize)) rows.push(modelCard(item, false));
             return ui.col({ w: "full", gap: 10, pad: 18 }, rows);
         },
     });
@@ -124,7 +238,8 @@ module.exports = plugin.defineWindow((ctx) => {
     ctx.AddDialog({
         id: "coding", title: "Task guide", size: "large", radius: 12,
         render() {
-            if (owner !== location()) return note("Session changed. Reopen the task guide to use this session.");
+            const target = location();
+            if (owner !== target) return note("Chat changed. Reopen the task guide to use this chat.");
             const session = Sessions.Routed();
             const directory = Composer.Directory();
             const model = Composer.Model();
@@ -134,11 +249,13 @@ module.exports = plugin.defineWindow((ctx) => {
             const files = ready ? Diff.Files(session.id).slice(0, 6) : [];
             const paths = files.map(file => file.path);
             function draft(prompt, includePaths) {
-                const active = Sessions.Routed();
-                if (owner !== location() || !Composer.Active() || active?.id !== session?.id || active?.serverId !== session?.serverId || directory !== Composer.Directory()) return;
+                if (target !== location() || !Composer.Active()) return;
                 const scope = includePaths && paths.length ? "\nStart with these paths: " + JSON.stringify(paths) : "";
+                const text = Composer.Text();
                 Dialog.Close();
-                Composer.InsertText((Composer.Text().trim() ? "\n\n" : "") + prompt + scope);
+                // InsertText replaces a selection. Append after the user's notes instead.
+                Composer.SetSelection(text.length, text.length);
+                Composer.InsertText((text.trim() ? "\n\n" : "") + prompt + scope);
                 Composer.Focus();
                 return true;
             }
@@ -162,7 +279,7 @@ module.exports = plugin.defineWindow((ctx) => {
                     active === agent ? note("Selected") : ui.button({
                         key: "agent-" + agent, text: agent === "study" ? "Use Study" : "Use Technical Guide", size: "small",
                         onPress() {
-                            if (owner !== location()) return;
+                            if (target !== location() || !Composer.Active()) return;
                             agentNotice = Composer.SetAgent(agent) ? "" : "Agent unavailable. You can still add the instructions to your draft.";
                             changed.Fire();
                         },

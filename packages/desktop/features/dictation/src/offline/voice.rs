@@ -4,14 +4,17 @@
 
 use super::SAMPLE_RATE;
 
-const FRAME: usize = SAMPLE_RATE as usize / 50;
+// A 40 ms window leaves over two full cycles to compare at 80 Hz.
+// Shorter windows gave random peaks in fan noise at the longest lags.
+const FRAME: usize = SAMPLE_RATE as usize / 25;
 const STRIDE: usize = 4;
 
 pub(super) fn contains_voice(mono: &[u8]) -> bool {
     let mut voiced = 0;
     let mut minimum = f32::MAX;
     let mut maximum = 0.0_f32;
-    for chunk in mono.chunks_exact(FRAME * 2) {
+    // Half-window hops preserve short vowels. Two adjacent matches span 60 ms.
+    for chunk in mono.windows(FRAME * 2).step_by(FRAME) {
         let mut reduced = [0.0; FRAME / STRIDE];
         let mut energy = 0.0;
         for (out, block) in reduced.iter_mut().zip(chunk.chunks_exact(STRIDE * 2)) {
@@ -22,21 +25,18 @@ pub(super) fn contains_voice(mono: &[u8]) -> bool {
             }
         }
         if energy < 65.0 * 65.0 * FRAME as f32 {
+            voiced = 0;
             continue;
         }
         minimum = minimum.min(energy);
         maximum = maximum.max(energy);
         // Downsample to 4 kHz for pitch detection only. A first difference
         // attenuates low-frequency rumble before normalized autocorrelation.
-        if voiced < 3 {
-            for i in (1..reduced.len()).rev() {
-                reduced[i] -= reduced[i - 1];
-            }
-            if periodic(&reduced[1..]) {
-                voiced += 1;
-            }
+        for i in (1..reduced.len()).rev() {
+            reduced[i] -= reduced[i - 1];
         }
-        if voiced >= 3 && maximum > minimum * 2.25 {
+        voiced = if periodic(&reduced[1..]) { voiced + 1 } else { 0 };
+        if voiced >= 2 && maximum > minimum * 2.25 {
             return true;
         }
     }

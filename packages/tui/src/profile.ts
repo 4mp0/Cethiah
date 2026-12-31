@@ -2,7 +2,16 @@ import { createHash, randomUUID } from "node:crypto"
 import { lstatSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs"
 import { homedir } from "node:os"
 import { dirname, isAbsolute, join, parse, resolve, sep } from "node:path"
-import { allowed, snapshot, validate, merge, ProfileConflict } from "./profile-bundle"
+import {
+  allowed,
+  snapshot,
+  validate,
+  merge,
+  memoryChange,
+  memoryID,
+  prepareExport,
+  ProfileConflict,
+} from "./profile-bundle"
 import { download, revision, upload } from "./profile-github"
 
 const limit = 900 * 1024
@@ -31,7 +40,7 @@ function read(path: string, max = limit) {
 
 function destination(root: string, path: string) {
   const slash = path.indexOf("/")
-  if (slash === -1) return path
+  if (slash === -1 || memoryID(path)) return path
   const dir = path.slice(0, slash)
   const alias = dir.endsWith("s") ? dir.slice(0, -1) : dir + "s"
   const other = alias + path.slice(slash)
@@ -75,8 +84,22 @@ function confirm(action: string, token: string, input: unknown, message: string,
   if (token !== digest) throw new Problem("Preview again before applying. The source or destination may have changed.")
 }
 
+export async function memory(args: string[]) {
+  const { MemoryStore } = await import("@opencode/core/memory/store")
+  return MemoryStore.run(args)
+}
+
+async function withMemoryLock<T>(changes: Change[], fn: () => T) {
+  if (!changes.some((change) => memoryID(change.path))) return fn()
+  const { MemoryStore } = await import("@opencode/core/memory/store")
+  return MemoryStore.lock(async () => fn())
+}
+
 function commit(root: string, journal: string, changes: Change[]) {
   if (!changes.length) return { ok: true, message: "No changes to apply." }
+  for (const change of changes) {
+    if (read(join(root, change.path)) !== change.before) throw new Problem("Local files changed. Preview again.")
+  }
   // Keep exactly one private undo record. It never enters a portable backup.
   const record = JSON.stringify({ root, changes })
   if (Buffer.byteLength(record) > 8 * limit) throw new Problem("Changes too large to back up safely.")
@@ -86,7 +109,8 @@ function commit(root: string, journal: string, changes: Change[]) {
     if (read(file) !== change.before) throw new Problem("Local files changed during import. Preview rollback.")
     write(file, change.after)
   }
-  return { ok: true, message: `Updated ${changes.length} files. Use /reload to refresh settings.` }
+  const review = changes.some((change) => memoryID(change.path)) ? " Review imported memories in Memory." : ""
+  return { ok: true, message: `Updated ${changes.length} files. Use /reload to refresh settings.${review}` }
 }
 
 function rollback(root: string, journal: string, action: string, token: string) {
@@ -97,11 +121,7 @@ function rollback(root: string, journal: string, action: string, token: string) 
   const changes: Change[] = []
   for (const entry of undo.changes) {
     const path = entry.path
-    if (
-      typeof path !== "string" ||
-      !allowed(path) ||
-      !(entry.before === null || typeof entry.before === "string")
-    )
+    if (typeof path !== "string" || !allowed(path) || !(entry.before === null || typeof entry.before === "string"))
       throw new Problem("Invalid restore path.")
     const current = read(join(root, path))
     if (current === entry.before) continue
@@ -117,13 +137,16 @@ function rollback(root: string, journal: string, action: string, token: string) 
     changes.map((c) => `Restore: ${c.path}`),
   )
   if (preview) return preview
-  for (const c of changes) {
-    const path = join(root, c.path)
-    if (read(path) !== c.before) throw new Problem("A file changed. Review rollback again.")
-    write(path, c.after)
-  }
-  unlinkSync(journal)
-  return { ok: true, message: "Restore complete. Use /reload." }
+  return withMemoryLock(changes, () => {
+    if (read(journal, 8 * limit) !== raw) throw new Problem("Restore point changed. Review rollback again.")
+    for (const c of changes) {
+      const path = join(root, c.path)
+      if (read(path) !== c.before) throw new Problem("A file changed. Review rollback again.")
+      write(path, c.after)
+    }
+    unlinkSync(journal)
+    return { ok: true, message: "Restore complete. Use /reload." }
+  })
 }
 
 type Result = { ok: boolean; message: string } & ({ token: string; items: string[] } | { token?: never; items?: never })
@@ -136,8 +159,8 @@ export async function run(args: string[]): Promise<Result> {
   const journal = resolve(process.env.XDG_STATE_HOME || join(homedir(), ".local/state"), "cethiah/rollback.json")
   try {
     check(root)
-    if (action === "rollback-preview" || action === "rollback") return rollback(root, journal, action, token)
-    if (!/^(export|import|push|pull)(-preview)?$|^(replace|pull-replace)$/.test(action))
+    if (action === "rollback-preview" || action === "rollback") return await rollback(root, journal, action, token)
+    if (!/^(export|import|push|pull)(-preview)?$|^(replace|pull-replace|push-replace)$/.test(action))
       throw new Problem(
         "Use profile export-preview, import-preview, push-preview or pull-preview with an absolute .json path or owner/repo; rollback-preview needs no target.",
       )
@@ -158,22 +181,29 @@ export async function run(args: string[]): Promise<Result> {
       throw new Problem("Choose an absolute .json path outside your profile.")
     if (action.startsWith("export") || action.startsWith("push")) {
       const bundle = snapshot(root)
-      const files = validate(bundle.files)
-      const text = JSON.stringify({ format, files }, null, 2) + "\n"
+      if (!Object.keys(bundle.files).length) throw new Problem("No portable settings found." + bundle.summary)
+      const previous = github ? await revision(target) : undefined
+      const remote = previous?.text ? decode(previous.text) : {}
+      const plan = prepareExport(bundle.files, remote, action === "push-replace")
+      const text = JSON.stringify({ format, files: plan.files }, null, 2) + "\n"
       if (Buffer.byteLength(text) > limit) throw new Problem("Backup exceeds 900 KiB.")
-      if (!Object.keys(files).length) throw new Problem("No portable settings found." + bundle.summary)
-      const previous = github ? await revision(target) : "new"
       if (!github && read(target) !== null)
         throw new Problem("Choose a new filename. Existing files are never overwritten.")
+      const sync = previous
+        ? " Push replaces remote settings. Conflicting memories stay on GitHub unless replaced."
+        : ""
       const preview = confirm(
         action,
         token,
-        ["export", github, target, previous, text],
-        "Review included files for secrets, especially Markdown. Authentication and history are excluded." + bundle.summary,
-        [...Object.keys(files).map((p) => `Include: ${p}`), ...bundle.skipped.map((p) => `Skipped: ${p}`)],
+        ["export", github, target, previous?.sha, bundle.files],
+        "Review shared memories and Markdown for secrets. Authentication and chat history are excluded." +
+          sync +
+          bundle.summary,
+        [...plan.items, ...bundle.skipped.map((p) => `Skipped: ${p}`)],
       )
       if (preview) return preview
-      if (github) return { ok: true, message: `Saved private GitHub commit ${await upload(target, text, previous)}` }
+      if (previous)
+        return { ok: true, message: `Saved private GitHub commit ${await upload(target, text, previous.sha)}` }
       writeFileSync(target, text, { flag: "wx", mode: 0o600 })
       return { ok: true, message: "Backup saved." }
     }
@@ -206,16 +236,19 @@ export async function run(args: string[]): Promise<Result> {
     const existing = Object.entries(files).map(([sourcePath, incoming]) => {
       const path = destination(root, sourcePath)
       const before = read(join(root, path))
-      return { path, before, incoming }
+      return { path, before, incoming, memory: memoryChange(path, before, incoming) }
     })
     const preview = confirm(
       action,
       token,
       ["import", github, target, root, existing],
-      "Import only trusted content. MCP servers stay disabled. Replace overwrites conflicting definitions." + (portable?.summary ?? ""),
+      "Import only trusted content. Review imported memories before use. MCP servers stay disabled. Replace applies conflicting edits and deletions." +
+        (portable?.summary ?? ""),
       [
         ...existing.map(
-          (c) => `${c.before === null ? "New" : c.before === c.incoming ? "Identical" : "Conflict"}: ${c.path}`,
+          (c) =>
+            c.memory?.item ??
+            `${c.before === null ? "New" : c.before === c.incoming ? "Identical" : "Conflict"}: ${c.path}`,
         ),
         ...(portable?.skipped ?? []).map((p) => `Skipped: ${p}`),
       ],
@@ -224,18 +257,17 @@ export async function run(args: string[]): Promise<Result> {
     const replace = action.endsWith("replace")
     const changes: Change[] = []
     for (const c of existing) {
-      const after =
-        c.before === null
-          ? c.incoming
-          : c.path.endsWith(".md")
-            ? replace
-              ? c.incoming
-              : c.before
-            : merge(c.path, c.before, c.incoming, replace)
+      const after = c.memory
+        ? c.memory[replace ? "replace" : "merge"]
+        : c.before === null || c.path.endsWith(".md")
+          ? replace
+            ? c.incoming
+            : (c.before ?? c.incoming)
+          : merge(c.path, c.before, c.incoming, replace)
       if (Buffer.byteLength(after) > limit) throw new Problem("Merged file is too large.")
       if (after !== c.before) changes.push({ path: c.path, before: c.before, after })
     }
-    return commit(root, journal, changes)
+    return await withMemoryLock(changes, () => commit(root, journal, changes))
   } catch (error) {
     return {
       ok: false,

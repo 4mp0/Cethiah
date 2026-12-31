@@ -26,8 +26,15 @@ if ($digest) {
     Set-Content -LiteralPath (Join-Path $stage 'plugins/wsl/artifact.js') -Value "module.exports = { sha256: '$digest' };" -Encoding Ascii
 }
 Copy-Item -LiteralPath (Join-Path $root 'LICENSE') -Destination (Join-Path $stage 'LICENSE.txt')
-foreach ($entry in @('opencode-cli.exe','opencode-desktop.exe','cethiah-desktop.cmd','cethiah.cmd','plugins/cethiah-companion/character/manifest.json')) {
-    if (!(Test-Path -LiteralPath (Join-Path $stage $entry) -PathType Leaf)) { throw "Missing payload file $entry" }
+foreach ($entry in @(
+    'opencode-cli.exe','opencode-desktop.exe','cethiah-desktop.cmd','cethiah.cmd',
+    'plugins/cethiah-companion/character/manifest.json',
+    'browser/opencode-browser-engine.exe','browser/opencode-browser-engine.dll',
+    'browser/chrome_elf.dll','browser/libcef.dll','browser/resources.pak',
+    'browser/locales/en-US.pak','browser/LICENSE.txt'
+)) {
+    $file = Get-Item -LiteralPath (Join-Path $stage $entry) -ErrorAction SilentlyContinue
+    if (!$file -or $file.PSIsContainer -or !$file.Length) { throw "Missing or empty payload file $entry" }
 }
 & $iscc "/DStage=$stage" "/DDestination=$destination" "/DVersion=$version" (Join-Path $PSScriptRoot 'cethiah.iss')
 if ($LASTEXITCODE -ne 0) { throw "Installer compilation failed ($LASTEXITCODE)." }
