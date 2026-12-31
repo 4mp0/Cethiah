@@ -1,8 +1,8 @@
 # Cethiah development
 
-This is a private Cethiah repository. `origin` points to `4mp0/cethiah`; `dev`
-is the integration branch. Do not configure an OpenCode upstream remote or push
-Cethiah branches, tags, or logs to another repository.
+The public source repository is [4mp0/Cethiah](https://github.com/4mp0/Cethiah).
+Use `dev` for integration. Send issues and pull requests to Cethiah. Keep personal
+settings in a separate private repository.
 
 Cethiah began from the MIT-licensed OpenCode v2.6.6 source. Keep the original
 license and applicable copyright notices. Some `opencode` package, crate,
@@ -33,20 +33,23 @@ work. Use focused branches based on `origin/dev`, target pull requests at
 
 ## Windows x64 installation
 
-Sign in to GitHub with access to this private repository. Download the
-[December 29 Windows installer ZIP](https://github.com/4mp0/cethiah/actions/runs/52473975849/artifacts/18128542769)
-and extract it. Several builds report version 2.6.6. For this specific build
-(`ac5e09c4af`), open PowerShell in the extracted folder and verify the
-executable before launching it.
+1. Check [Cethiah Releases](https://github.com/4mp0/Cethiah/releases) for a published installer.
+   To try a development build, sign in to GitHub and open the [Windows setup runs](https://github.com/4mp0/Cethiah/actions/workflows/windows-setup.yml?query=branch%3Adev+event%3Apush+is%3Asuccess).
+2. Choose a successful push to `dev`. Check the [installation review](https://github.com/4mp0/Cethiah/actions/workflows/windows-install-review.yml)
+   for a successful run that lists that setup run as the **current** package.
+   Multiple builds can report version 2.6.6. Match the commit and run number.
+3. Download **Cethiah-Windows-x64-Setup** from that run. Extract the ZIP into a
+   new folder and open PowerShell there. Keep the checksum beside the executable.
+   The following commands stop on a missing file, multiple installers or a checksum mismatch.
 
 ```powershell
-$setup = '.\Cethiah-2.6.6-Windows-x64-Setup.exe'
-$expected = '5F1D5F98A96D02476456DC47D496D400340310D1F59DB2B389BDA6EA37C5F33D'
-if ((Get-FileHash -LiteralPath $setup -Algorithm SHA256).Hash -eq $expected) {
-    Start-Process -FilePath $setup -Wait
-} else {
-    throw 'Unexpected installer. Check the download and build number.'
-}
+$setup = @(Get-ChildItem -File -Filter 'Cethiah-*-Windows-x64-Setup.exe')
+if ($setup.Count -ne 1) { throw 'Expected one Cethiah installer.' }
+$file = $setup[0]
+$expected = Get-Content -LiteralPath "$($file.FullName).sha256" -Raw -ErrorAction Stop
+$hash = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256 -ErrorAction Stop).Hash
+if ($expected.Trim() -ne "$hash  $($file.Name)") { throw 'Installer checksum mismatch.' }
+Start-Process -FilePath $file.FullName -Wait
 ```
 
 This is an unsigned, per-user installer. Keep the terminal option selected
@@ -54,14 +57,12 @@ to use `cethiah --version` in a new terminal. Open **Cethiah** from Start.
 WSL is optional. Uninstalling from **Settings → Apps → Installed apps**
 preserves the profile under `%LOCALAPPDATA%\Cethiah\profile`.
 
-GitHub Actions artifacts expire. For later packages use the
-[setup workflow](https://github.com/4mp0/cethiah/actions/workflows/windows-setup.yml)
-and match the installer digest to the corresponding
-[installation review](https://github.com/4mp0/cethiah/actions/workflows/windows-install-review.yml).
+The checksum checks file integrity. Download both files from Cethiah. If the
+artifact has expired, choose another reviewed build or [build from source](README.md#windows-x64-setup).
 
 ## Linux x64 CLI and WSL
 
-The [private setup workflow](https://github.com/4mp0/cethiah/actions/workflows/windows-setup.yml) builds the Linux CLI from the same commit as the Windows installer. Its **Cethiah-Linux-x64-CLI** artifact contains the archive and SHA-256 checksum. Only use artifacts from a trusted run on `dev`.
+The [setup workflow](https://github.com/4mp0/Cethiah/actions/workflows/windows-setup.yml) builds the Linux CLI from the same commit as the Windows installer. Its **Cethiah-Linux-x64-CLI** artifact contains the archive and SHA-256 checksum. Only use artifacts from a trusted run on `dev`.
 
 On Windows x64, use the workflow’s setup executable. Open **Settings → Servers → Add WSL server**, select an initialized x64 WSL 2 distro, then choose **Install Cethiah CLI**. The plugin copies the bundled archive into a private temporary directory and checks it against the digest recorded by the Linux build before extracting anything. Selecting a distro alone never installs the CLI. The distro needs Windows drive mounts, Bash, curl, GNU tar, gzip and coreutils.
 

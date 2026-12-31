@@ -1,13 +1,19 @@
 # Cethiah assessment and implementation plan
 
-**Updated:** 2026-12-31
+**Updated:** 2027-01-01
 **Integration branch:** `dev`
-**Repository:** private `4mp0/cethiah`
+**Repository:** public [4mp0/Cethiah](https://github.com/4mp0/Cethiah)
 
 This file is the working roadmap for Cethiah. Keep it current as work lands;
 check off an item only after the change and its verification are complete.
 
 ## Current desktop work
+
+### Public repository
+
+- [x] Confirm the repository is public and the integrated source matches the Linux candidate at `fefe09d442`. Keep personal settings sync private.
+- [ ] Confirm private vulnerability reporting is enabled and review GitHub secret scanning alerts with an authorized account.
+- [ ] Verify the Windows installer and its installation review after the visibility change.
 
 ### Linux release candidate
 
@@ -153,7 +159,7 @@ Cethiah repository.
 
 ### Repository separation
 
-- The GitHub repository is private, reports `fork: false`, and has no mirror
+- The GitHub repository is public, reports `fork: false`, and has no mirror
   URL. `origin` points to `git@github.com:4mp0/cethiah.git`.
 - The local `upstream` Git remote was removed. This stops routine fetches from
   the OpenCode repository. No upstream push URL was configured.
@@ -184,7 +190,7 @@ Cethiah repository.
   user skills and plugins, and disabled MCP definitions. Verify discovery in
   the installed app after profile changes.
 - **Web search** returned ten results via TinyFish for the public query `ice cream history Smithsonian` on the installed Cethiah server. This confirms an end-to-end default search. It does not establish that a particular billing failure occurred during that request.
-- **WSL** installation is opt-in. The private Windows workflow packages a same-run Linux x64 CLI and verifies its digest before staging. See [WSL setup](CETHIAH.md#linux-x64-cli-and-wsl). The hosted run covered CLI provisioning inside WSL 2. Interactive server connection remains open.
+- **WSL** installation is opt-in. The Windows workflow packages a same-run Linux x64 CLI and verifies its digest before staging. See [WSL setup](CETHIAH.md#linux-x64-cli-and-wsl). The hosted run covered CLI provisioning inside WSL 2. Interactive server connection remains open.
 
 ## What you are trying to implement
 
@@ -202,7 +208,7 @@ Cethiah repository.
 5. Make web search recover from provider billing/quota failures without
    displaying confusing raw HTTP 402 errors when an alternate provider works.
 6. Keep the repository, branches, PRs, build instructions, and security
-   reporting under Cethiah's private GitHub repo. Manage PRs through review,
+   reporting under Cethiah's GitHub repo. Manage PRs through review,
    checks, and merge so the user does not have to manually integrate them.
 7. Keep desktop rebuilds within the ThinkPad's memory budget.
 

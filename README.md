@@ -1,9 +1,16 @@
 # Cethiah
 
-Cethiah is a private assistant for study, research, technical work and coding with a desktop app, terminal
-interface, web search, and an animated character companion. Its source is hosted
-at [4mp0/cethiah](https://github.com/4mp0/cethiah); `dev` is the integration
-branch.
+Cethiah is a desktop and terminal assistant for study, research, technical work
+and coding. It includes web search, offline Linux dictation and an animated
+companion. The [source](https://github.com/4mp0/Cethiah) is public. Model
+providers and tools can receive the content you send them.
+
+**Development builds** · [Linux x64](#install-and-update) · [Windows x64](#windows-x64-setup) · [WSL 2](CETHIAH.md#linux-x64-cli-and-wsl) · [Report a bug](https://github.com/4mp0/Cethiah/issues/new?template=bug-report.yml)
+
+The `dev` branch contains work in progress. Check [Releases](https://github.com/4mp0/Cethiah/releases)
+for published versions. Workflow artifacts are unsigned development builds and can expire.
+
+## Get started
 
 Open **+ → Task guide** to choose a workflow. Try `/study` for tutoring,
 `/research` to evaluate a claim or `/tech` to diagnose a device or analyze data.
@@ -18,24 +25,33 @@ and choose what to include in [Backup & Sync](docs/memory.md). Memory is off by 
 
 ## Install and update
 
-For the Linux x86-64 desktop bundle, see the [candidate installation and release notes](docs/release-candidate.md).
-To package a clean, locally built checkout, run `./script/package-linux-desktop.sh`.
-It writes the archive and SHA-256 checksum under `artifacts/linux/`.
+For a fresh checkout, run the following commands. The public source needs no GitHub login.
 
-Use the private [Cethiah repository](https://github.com/4mp0/cethiah) and the
-`dev` branch. You need repository access to open the desktop Help links.
-Use **Settings → Backup & Sync** to export a profile before updating.
-For an existing checkout, save local work first and run `git pull --ff-only origin dev`
-on `dev`. If Git reports divergence, preserve the local commits and reconcile them
-before building.
+```sh
+git clone --branch dev --single-branch https://github.com/4mp0/Cethiah.git
+cd Cethiah
+```
 
-On Linux x86-64 with Bun 1.4.4, Rust stable, ripgrep, binutils and bsdtar
-available, run these commands at the repository root.
+For an update, export your profile in **Settings → Backup & Sync**, finish active
+sessions and close Cethiah. Save local edits and run `git pull --ff-only origin dev`
+from your existing `dev` checkout. If Git reports divergence, preserve your local
+commits and reconcile them before rebuilding.
+
+### Linux x86-64
+
+The offline speech runtime targets Arch Linux x86-64. Install Bun 1.4.4, Node.js,
+rustup, ripgrep, binutils, bsdtar and the [native build dependencies](.github/workflows/cethiah-checks.yml).
+The build script installs workspace dependencies before running preflight.
+From the repository root run
 
 ```sh
 ./script/build-cethiah.sh
 ./install.sh
 ```
+
+To package a clean build, run `./script/package-linux-desktop.sh`. It writes the
+archive and SHA-256 checksum under `artifacts/linux/`. See the [Linux candidate guide](docs/release-candidate.md)
+for the offline installation procedure.
 
 The installer uses local binaries and registers the Cethiah desktop entry.
 Restart Cethiah after installation. For desktop-only edits, use
@@ -64,15 +80,15 @@ and speech files share disk space through hard links. Treat those files as
 read-only across releases. Use the full build and install for changes to Rust,
 the CLI, the launcher or the speech runtime.
 
-For native Windows, follow the portable build steps below. WSL needs a
-separate Linux CLI inside the distribution.
-
 Use `/whatsnew` for bundled highlights and [Issues](https://github.com/4mp0/cethiah/issues)
-for support. Remove credentials and private project details from reports.
+for support. Reports are public. Remove credentials, settings backups and private
+project details. For vulnerabilities, follow [SECURITY.md](SECURITY.md).
 
 ## Windows x64 setup
 
-Download **Cethiah-Windows-x64-Setup** from a successful [Windows setup workflow](https://github.com/4mp0/cethiah/actions/workflows/windows-setup.yml). Extract the archive, compare the executable’s SHA256 with the companion checksum, then run the setup executable. It installs the desktop, CLI and plugins for the current user. Choose whether to add a desktop shortcut and expose the CLI in new terminals. Uninstall through Windows Settings. The user profile is retained. The installer is unsigned.
+Follow the [Windows installation guide](CETHIAH.md#windows-x64-installation) to
+select a verified development build and check its SHA-256 before opening it.
+The per-user installer includes the desktop, CLI and plugins. WSL is optional.
 
 To package from source on Windows x64, install Inno Setup 6.3 or newer alongside the build prerequisites below. Run `pwsh -File script/windows/package.ps1`. The setup executable and checksum go into `artifacts/setup`.
 
@@ -142,6 +158,7 @@ Open **Settings → Backup & Sync** and select **Local file**, **GitHub** or
 **Recovery**. Review the grouped file changes before applying them. See the
 [backup guide](docs/settings-backup-sync.md) for private repository setup,
 excluded credentials and conflict resolution.
+Use a separate **private** repository for sync. Never upload your settings to this public source repository.
 
 ## Linux dictation
 
@@ -169,4 +186,5 @@ may need manual correction. See the [desktop notes](docs/stabilization/README.md
 Cethiah began from the MIT-licensed OpenCode v2.6.6 source. The upstream MIT
 license and copyright notice are retained in [LICENSE](LICENSE), along with
 applicable notices in source files. Cethiah development, issues, and releases
-are managed in this private repository.
+are managed in [4mp0/Cethiah](https://github.com/4mp0/Cethiah). Read the
+[contributing guide](CONTRIBUTING.md) before opening a pull request.

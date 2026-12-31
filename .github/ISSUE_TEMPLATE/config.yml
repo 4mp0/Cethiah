@@ -1,5 +1,8 @@
 blank_issues_enabled: false
 contact_links:
-  - name: 💬 Discord Community
-    url: https://discord.gg/opencode
-    about: For support, troubleshooting, how-to questions, and real-time discussion.
+  - name: Installation and updates
+    url: https://github.com/4mp0/Cethiah/blob/dev/README.md#install-and-update
+    about: Get Cethiah for Linux, Windows or WSL.
+  - name: Security reporting
+    url: https://github.com/4mp0/Cethiah/blob/dev/SECURITY.md
+    about: Keep vulnerability details out of public issues.
