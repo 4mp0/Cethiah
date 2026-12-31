@@ -1,6 +1,6 @@
 # Cethiah 2.6.6 • Linux x86-64 candidate
 
-This private candidate uses the existing 2.6.6 compatibility version and local service channel. The archive name includes the source revision. Check `BUILD.txt` to distinguish it from earlier builds with the same version.
+The public repository contains the build scripts. This unsigned Linux candidate is a local build using the existing 2.6.6 compatibility version and local service channel. The archive name includes the source revision. Check `BUILD.txt` to distinguish it from earlier builds with the same version.
 
 ## Highlights
 
@@ -14,7 +14,7 @@ This private candidate uses the existing 2.6.6 compatibility version and local s
 The candidate targets Arch Linux x86-64. It includes the CLI, native desktop, browser engine and Chromium runtime, English speech models, plugins and default agents. The destination machine needs a compatible graphical Linux environment, Bash, GNU coreutils and the runtime libraries required by Chromium. Use PipeWire's `pw-record` for dictation and ripgrep for project search. Private GitHub sync requires a configured `gh` login.
 
 1. Back up existing settings in **Settings → Backup & Sync**. Finish active prompts and close Cethiah before upgrading.
-2. Download the archive and its matching checksum from the same trusted release. Run `sha256sum -c <archive>.sha256` in that directory, replacing `<archive>` with the archive filename. Stop if verification fails.
+2. Follow the [source build instructions](../README.md#linux-x86-64) and run `./script/package-linux-desktop.sh` to create the bundle and its checksum under `artifacts/linux/`. If you already have a bundle, use the checksum supplied with that exact build. Run `sha256sum -c <archive>.sha256` in that directory, replacing `<archive>` with the archive filename. Stop if verification fails.
 3. Extract with `tar -xzf <archive>`, open the extracted folder and run `./install.sh` as your normal user. The bundled runtime installs without downloading models or Chromium.
 4. Launch **Cethiah** from the application menu or run `~/.local/bin/cethiah-desktop`. To install only the CLI use `./install.sh --cli-only`.
 

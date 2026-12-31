@@ -3,6 +3,10 @@ description: Suggest an idea, feature, or enhancement
 title: "[FEATURE]:"
 
 body:
+  - type: markdown
+    attributes:
+      value: |
+        This request is public. Use examples without credentials, private conversations or personal settings.
   - type: checkboxes
     id: verified
     attributes:

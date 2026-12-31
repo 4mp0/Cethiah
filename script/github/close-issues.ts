@@ -2,7 +2,7 @@
 
 import { parseArgs } from "util"
 
-const repo = "anomalyco/opencode"
+const repo = "4mp0/Cethiah"
 const days = 60
 const eligibleLabels = new Set(["triaging", "needs info"])
 const msg = `Closing this issue because it has been waiting for more information with no activity for ${days} days. If this still happens and you can share the requested details, please open a new issue.`
@@ -88,9 +88,15 @@ async function main() {
   const { values } = parseArgs({
     args: Bun.argv.slice(2),
     options: {
+      execute: { type: "boolean", default: false },
       "dry-run": { type: "boolean", default: false },
     },
   })
+
+  if (values.execute && values["dry-run"]) {
+    console.error("Choose either --execute or --dry-run")
+    process.exit(1)
+  }
 
   const token = process.env.GITHUB_TOKEN
   if (!token) {
@@ -98,7 +104,7 @@ async function main() {
     process.exit(1)
   }
 
-  const dryRun = values["dry-run"]
+  const dryRun = !values.execute
   const cutoff = new Date(Date.now() - days * 24 * 60 * 60 * 1000)
   const teamMembers = new Set(
     (await Bun.file(new URL("../../.github/TEAM_MEMBERS", import.meta.url)).text())

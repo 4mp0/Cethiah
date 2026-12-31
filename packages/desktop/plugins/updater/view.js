@@ -70,7 +70,7 @@ view.section = function (i18n, v, input) {
         rows.push(ui.settingsRow({
             id: "settings-check-updates",
             title: "Update Cethiah",
-            description: "This installation uses local builds. Follow the guide to update from the private repository.",
+            description: "Follow the install guide to update Cethiah from a development build or source.",
         }, ui.button({ key: "install-guide", text: "Install guide", onPress: input.showGuide })));
         return ui.settingsList({ key: "settings-updates", title: i18n.T("section.title") }, rows);
     }

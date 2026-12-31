@@ -19,11 +19,11 @@ const KEY: &str = "app-menu";
 /// The menu's width (`.desktop-app-menu`).
 const W: f32 = 160.0;
 
-/// Keep support and project documentation within Cethiah's private repository.
+/// Keep support and project documentation within the Cethiah repository.
 pub(crate) const DOCS_URL: &str = "https://github.com/4mp0/cethiah/blob/dev/README.md";
 pub(crate) const SUPPORT_URL: &str = "https://github.com/4mp0/cethiah/issues";
-pub(crate) const FEEDBACK_URL: &str = "https://github.com/4mp0/cethiah/issues/new?title=Feedback%3A%20";
-pub(crate) const BUG_URL: &str = "https://github.com/4mp0/cethiah/issues/new?title=Bug%3A%20";
+pub(crate) const FEEDBACK_URL: &str = "https://github.com/4mp0/Cethiah/issues/new/choose";
+pub(crate) const BUG_URL: &str = "https://github.com/4mp0/Cethiah/issues/new?template=bug-report.yml";
 
 /// What an item does.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

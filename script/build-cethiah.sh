@@ -39,10 +39,10 @@ if [[ ${1:-} != --browser-only ]]; then
   command -v rg >/dev/null || { echo "Install ripgrep first" >&2; exit 1; }
 fi
 if [[ ${1:-all} == all || ${1:-} == --cli-only ]]; then
-  build_stage 'CLI preflight'
-  ./script/cethiah-preflight.sh
   build_stage 'Workspace dependencies'
   HUSKY=0 "${priority[@]}" bun install --frozen-lockfile --ignore-scripts
+  build_stage 'CLI preflight'
+  "${priority[@]}" ./script/cethiah-preflight.sh
   # Keep the package version for provider compatibility, but match the desktop's
   # local registration and port. The latest channel belongs to upstream OpenCode.
   version=$(bun -p 'require("./packages/cli/package.json").version')

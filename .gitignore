@@ -3,6 +3,11 @@ node_modules
 .worktrees
 .env
 .env.local
+.env.*.local
+# Local settings exports from the desktop, terminal and GitHub sync
+cethiah-profile.json
+cethiah-profile-*.json
+cethiah-[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9].json
 /.opencode/opencode-loop/
 .idea
 .vscode

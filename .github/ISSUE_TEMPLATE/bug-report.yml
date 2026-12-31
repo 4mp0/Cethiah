@@ -1,6 +1,11 @@
 name: Bug report
-description: Report an issue that should be fixed (avoid pasting giant AI generated summaries or your issue may be closed/ignored)
+description: Report a reproducible problem with Cethiah.
 body:
+  - type: markdown
+    attributes:
+      value: |
+        This report is public. Remove secrets, private paths, chat content and account details from text and screenshots.
+        Never attach a settings backup. For security concerns, follow the [security policy](https://github.com/4mp0/Cethiah/blob/dev/SECURITY.md).
   - type: textarea
     id: description
     attributes:
@@ -19,10 +24,10 @@ body:
       required: false
 
   - type: input
-    id: opencode-version
+    id: cethiah-version
     attributes:
-      label: OpenCode version
-      description: What version of OpenCode are you using?
+      label: Cethiah build
+      description: Include the version, platform and setup run number or source commit if known.
     validations:
       required: false
 
@@ -42,7 +47,7 @@ body:
     id: screenshot-or-link
     attributes:
       label: Screenshot
-      description: Attach a screenshot or recording
+      description: Attach a cropped, redacted screenshot or recording if it helps.
       placeholder: Drag and drop screenshot here
     validations:
       required: false

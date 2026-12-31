@@ -1,4 +1,9 @@
-# Contributing to OpenCode
+# Contributing to Cethiah
+
+Work from the public [Cethiah repository](https://github.com/4mp0/Cethiah).
+Use a fork if you do not have write access. Create a short branch from the latest
+`dev` and target `4mp0/Cethiah:dev` when opening a pull request. Keep account
+details, conversations, backups and credentials out of commits and public reports.
 
 The changes most likely to be accepted are:
 
@@ -9,29 +14,21 @@ The changes most likely to be accepted are:
 - Missing standard behavior
 - Documentation improvements
 
-UI and core product features require design review before implementation. If you are unsure whether a change fits, ask a maintainer or choose an issue labeled [`help wanted`](https://github.com/anomalyco/opencode/issues?q=is%3Aissue%20state%3Aopen%20label%3Ahelp-wanted), [`good first issue`](https://github.com/anomalyco/opencode/issues?q=is%3Aissue%20state%3Aopen%20label%3A%22good%20first%20issue%22), [`bug`](https://github.com/anomalyco/opencode/issues?q=is%3Aissue%20state%3Aopen%20label%3Abug), or [`perf`](https://github.com/anomalyco/opencode/issues?q=is%3Aopen%20is%3Aissue%20label%3A%22perf%22).
-
-Want to take on an issue? Leave a comment and a maintainer may assign it unless it is already being worked on.
-
-> [!NOTE]
-> PRs that ignore these guardrails will likely be closed.
-
-## Adding Providers
-
-New providers should rarely require OpenCode changes. Add the provider to [models.dev](https://github.com/anomalyco/models.dev) first.
+For design changes, describe the problem in a [Cethiah feature request](https://github.com/4mp0/Cethiah/issues/new?template=feature-request.yml)
+before implementation. Check [open issues](https://github.com/4mp0/Cethiah/issues) for existing work.
 
 ## Development
 
-OpenCode requires the Bun version in the `packageManager` field of [`package.json`](./package.json) or newer. From the repository root:
+Use the exact Bun version in the `packageManager` field of [`package.json`](./package.json). From the repository root run
 
 ```bash
-bun install
+bun install --frozen-lockfile
 bun dev [directory]
 ```
 
 `bun dev` runs the V2 CLI and TUI. Pass a directory to open another project, or `.` to open this repository.
 
-To test a development TUI against your installed OpenCode V2 background service and live sessions:
+For an existing compatible service, review the [live TUI guidance](AGENTS.md#live-tui-testing) before running
 
 ```bash
 bun run dev:live [directory]
@@ -45,7 +42,7 @@ bun run dev:desktop
 bun run dev:site
 ```
 
-For **OpenCode (Rune)** in `packages/desktop`, always run Cargo and `scripts/*` commands with `packages/desktop` as the working directory — never pass `--manifest-path packages/desktop/Cargo.toml` from the monorepo root:
+For the **Cethiah desktop** in `packages/desktop`, always run Cargo and `scripts/*` commands with `packages/desktop` as the working directory — never pass `--manifest-path packages/desktop/Cargo.toml` from the monorepo root:
 
 ```bash
 # Fast native desktop iteration (macOS / Linux)
@@ -67,7 +64,7 @@ When compiling `packages/cli` (`cd packages/cli && bun run build` or `bun run bu
 - `packages/client`: generated TypeScript clients
 - `packages/cli`: command-line entrypoint and service lifecycle
 - `packages/tui`: terminal interface
-- `packages/desktop`: OpenCode (Rune) native desktop and WebGPU browser workspace (Rust)
+- `packages/desktop`: Rune native desktop and WebGPU browser workspace (Rust)
 - `packages/plugin`: plugin API
 
 ### Verification
@@ -80,7 +77,7 @@ bun run test
 bun typecheck
 ```
 
-Follow package-specific instructions in nearby `AGENTS.md` files. Note that `packages/desktop` (OpenCode Rune) has no automated tests by policy; verify changes there by running the app and `cd packages/desktop && scripts/guardrails.sh` (or `pwsh scripts/guardrails.ps1` on Windows) — see [`packages/desktop/AGENTS.md`](./packages/desktop/AGENTS.md). After changing the public Protocol or Server `HttpApi`, run `bun run generate` from `packages/client`; never edit generated client files directly.
+Follow package-specific instructions in nearby `AGENTS.md` files. Note that `packages/desktop` has no automated tests by policy; verify changes there by running the app and `cd packages/desktop && scripts/guardrails.sh` (or `pwsh scripts/guardrails.ps1` on Windows) — see [`packages/desktop/AGENTS.md`](./packages/desktop/AGENTS.md). After changing the public Protocol or Server `HttpApi`, run `bun run generate` from `packages/client`; never edit generated client files directly.
 
 Follow the repository [style guide](./AGENTS.md).
 
@@ -88,9 +85,7 @@ Follow the repository [style guide](./AGENTS.md).
 
 ### Link Issues When Required
 
-Bug fixes, chores, and tests must reference an existing issue. Documentation, refactor, and feature PRs are exempt from the automated linked-issue check. When required, use `Fixes #123` or `Closes #123` in the PR description.
-
-Before implementing new functionality, open a feature request describing the problem, why it belongs in OpenCode, and your proposed approach if you have one. Wait for design approval before opening the implementation PR.
+Bug fixes, chores, and tests must reference an existing issue. Documentation, refactor, and feature PRs do not require a linked issue. When required, use `Fixes #123` or `Closes #123` in the PR description.
 
 Base branches on `dev` and complete the provided pull request template.
 
@@ -118,6 +113,10 @@ Examples:
 
 ## Issues
 
-Bug reports and feature requests must use their issue templates. Blank issues are not allowed; ask support and how-to questions in the [Discord community](https://discord.gg/opencode).
+Use the [Cethiah issue forms](https://github.com/4mp0/Cethiah/issues/new/choose).
+Include the platform, build or commit, and the smallest steps that reproduce the
+problem. Follow the [security policy](SECURITY.md) for confidential reports.
 
-Automated checks flag missing templates, placeholder text, AI-generated walls of text, and missing meaningful content. You have two hours to correct a flagged issue before it closes automatically. Ask a maintainer if an issue was flagged incorrectly.
+Maintainers can preview stale issues and pull requests using
+`bun script/github/close-issues.ts --dry-run` and `bun script/github/close-prs.ts --dry-run`.
+Both commands default to Cethiah and require an explicit `--execute` to close anything.
