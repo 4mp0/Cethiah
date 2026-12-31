@@ -9,6 +9,13 @@ check off an item only after the change and its verification are complete.
 
 ## Current desktop work
 
+### Linux release candidate
+
+- [x] Match the T and I stems to the two-block uprights of the H. Preserve their horizontal bars and centerlines across the static, moving and interactive wordmarks. Built the Linux desktop and inspected the live block lettering.
+- [x] Run Cethiah preflight and the focused TUI suite. All 178 selected tests passed. The workspace type checks completed with one package at a time.
+- [x] Include the browser, English offline dictation runtime, plugins and CLI in the [Linux candidate](docs/release-candidate.md) packaging script. Record the source revision alongside the compatibility version.
+- [ ] Before public distribution, complete the platform review, signing and distribution checks. Keep this candidate private.
+
 ### Personal memory and Backup & Sync
 
 See [Personal memory](docs/memory.md) for setup, coverage, privacy and sync behavior.

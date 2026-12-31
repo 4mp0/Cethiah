@@ -13,7 +13,14 @@ region capture and firmware projects with Arduino, PlatformIO and ESP-IDF.
 Use `/coding` to review changes, `/compare` for model limits, `/capture` to
 share a Linux screen region and `/hardware` to build firmware.
 
+Use **Settings → Memory** or `/memory` to save preferences, review suggestions from past chats
+and choose what to include in [Backup & Sync](docs/memory.md). Memory is off by default.
+
 ## Install and update
+
+For the Linux x86-64 desktop bundle, see the [candidate installation and release notes](docs/release-candidate.md).
+To package a clean, locally built checkout, run `./script/package-linux-desktop.sh`.
+It writes the archive and SHA-256 checksum under `artifacts/linux/`.
 
 Use the private [Cethiah repository](https://github.com/4mp0/cethiah) and the
 `dev` branch. You need repository access to open the desktop Help links.

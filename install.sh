@@ -43,8 +43,14 @@ stage=$(mktemp -d "$root/releases/$release.XXXXXXXX")
 install -m755 "$cli" "$stage/opencode-cli"
 printf '%s\n' "$release" > "$stage/opencode-cli.version"
 if [[ $mode == desktop ]]; then
-  bash script/install-cethiah-browser.sh "$stage/browser"
-  bash script/install-voice.sh "$stage/voice"
+  if [[ -d runtime ]]; then
+    cp -R runtime/{browser,voice} "$stage/"
+    "$stage/browser/opencode-browser-engine" --print-cef-dir >/dev/null
+    "$stage/voice/transcribe" --version
+  else
+    bash script/install-cethiah-browser.sh "$stage/browser"
+    bash script/install-voice.sh "$stage/voice"
+  fi
   install -Dm755 script/cethiah-idf.sh "$stage/hardware/idf.py"
   cp -R packages/desktop/plugins "$stage/plugins"
   install -m755 "$gui" "$stage/cethiah-desktop"
