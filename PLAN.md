@@ -13,7 +13,8 @@ check off an item only after the change and its verification are complete.
 
 - [x] Confirm the repository is public and the integrated source matches the Linux candidate at `fefe09d442`. Keep personal settings sync private.
 - [ ] Confirm private vulnerability reporting is enabled and review GitHub secret scanning alerts with an authorized account.
-- [ ] Verify the Windows installer and its installation review after the visibility change.
+- [x] Verified the [Windows x64 setup](https://github.com/4mp0/Cethiah/actions/runs/53078743347) from `a367a78e44` after shortening the Chromium build path. The [installation review](https://github.com/4mp0/Cethiah/actions/runs/53083746568) verified the installer digest, upgraded from `cbc322ff7c`, restored synthetic settings, installed and upgraded the bundled CLI on WSL 2, verified the service connection, and uninstalled while retaining the profile. Interactive desktop testing remains open.
+- [x] Verified the public [triage](https://github.com/4mp0/Cethiah/actions/runs/53078890001) and [review](https://github.com/4mp0/Cethiah/actions/runs/53078889944) workflows on PR #36. Both ran on a regular pull request event. Fork and Dependabot summary behavior was checked locally with synthetic events.
 
 ### Linux release candidate
 
