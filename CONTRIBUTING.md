@@ -89,6 +89,11 @@ Bug fixes, chores, and tests must reference an existing issue. Documentation, re
 
 Base branches on `dev` and complete the provided pull request template.
 
+The triage and review workflows inspect the title and changed paths. For
+forks and Dependabot, look in the Actions run summaries for suggested labels
+and the review checklist. For branches in this repository, the workflows
+apply labels and update a single checklist comment on the pull request.
+
 ### Keep It Focused
 
 - Keep PRs small and focused.
