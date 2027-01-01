@@ -1,13 +1,12 @@
 name: Pull request triage
 
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, reopened, synchronize, edited, ready_for_review]
 
 # This workflow intentionally does not check out or execute pull-request code.
 # It only reads PR metadata and changed paths before applying existing labels.
 permissions:
-  contents: read
   pull-requests: write
 
 concurrency:
@@ -49,6 +48,12 @@ jobs:
 
             if (labels.size === 0) {
               core.info("No type label inferred; leaving labels unchanged.")
+              return
+            }
+
+            if (pr.head.repo?.id !== context.payload.repository.id ||
+                pr.user.login === "dependabot[bot]" || context.actor === "dependabot[bot]") {
+              await core.summary.addRaw(`Suggested labels: ${[...labels].join(", ")}`).write()
               return
             }
 

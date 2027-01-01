@@ -98,7 +98,7 @@ Last updated: 2026-12-24
 **Milestone added — automated development maintenance on `dev`.**
 
 - Added weekly Dependabot update groups for Bun (`bun.lock`), Rust (`packages/desktop`), and GitHub Actions.
-- Added pull-request triage that applies existing `bug`, `enhancement`, and `documentation` labels from title prefixes and changed paths. The metadata-only `pull_request_target` workflow does not check out or execute PR code.
+- Updated triage and review for the public repository. Both use `pull_request` events and analyze metadata without checking out source. Fork and Dependabot runs put their suggestions in the Actions summary. Same-repository branches receive labels and a review checklist.
 - Added a weekly scheduled run to the existing four-job Cethiah CI workflow, in addition to push, pull-request, and manual triggers.
 - Reworked the PR template to request exact verification evidence, risk/rollback notes, and explicit disclosure of unverified hardware/provider behavior.
 - Documented behavior and security boundaries in [docs/development/GITHUB_AUTOMATION.md](docs/development/GITHUB_AUTOMATION.md).

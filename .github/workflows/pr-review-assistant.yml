@@ -1,12 +1,11 @@
 name: Pull request review assistant
 
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, reopened, synchronize, ready_for_review]
 
 # Metadata and path analysis only. Never check out or execute PR code here.
 permissions:
-  contents: read
   pull-requests: write
 
 concurrency:
@@ -31,7 +30,7 @@ jobs:
             })
             const paths = files.map((file) => file.filename)
             const has = (pattern) => paths.some((path) => pattern.test(path))
-            const code = paths.some((path) => /\.(ts|tsx|js|jsx|rs|go|py|sh)$/.test(path))
+            const code = paths.some((path) => /\.(ts|tsx|js|jsx|rs|go|py|sh|ps1)$/.test(path))
             const tests = has(/(^|\/)(__tests__|tests?|test)\//) || has(/\.(test|spec)\.[^.]+$/)
             const docs = has(/(^|\/)(README\.md|docs\/|.*\.md$)/)
             const stt = has(/dictation|speech|transcri|whisper|audio|stt/i)
@@ -57,13 +56,9 @@ jobs:
               "",
               "> This is path-based review guidance, not an AI code review, security audit, approval, or test result. A human reviewer must inspect the actual diff and CI evidence.",
               "",
-              `Changed files inspected: **${paths.length}**`,
+              `[Changed files inspected: **${paths.length}**](${pr.html_url}/files)`,
               "",
               ...(checks.length ? checks.flatMap(([, , title, guidance]) => [`- [ ] **${title}:** ${guidance}`]) : ["- [ ] No specialized path rule matched; review the complete diff and test evidence."]),
-              "",
-              "### Changed paths",
-              ...paths.slice(0, 40).map((path) => `- \`${path}\``),
-              ...(paths.length > 40 ? [`- …and ${paths.length - 40} more files`] : []),
               "",
               "### Required reviewer decisions",
               "- [ ] CI is green for the latest commit (or failures are explained).",
@@ -72,12 +67,19 @@ jobs:
               "- [ ] Rollback and compatibility implications are understood.",
             ].join("\n")
 
+            // Keep fork and Dependabot feedback in the run without writing to the PR.
+            if (pr.head.repo?.id !== context.payload.repository.id ||
+                pr.user.login === "dependabot[bot]" || context.actor === "dependabot[bot]") {
+              await core.summary.addRaw(body).write()
+              return
+            }
+
             const { owner, repo } = context.repo
             const comments = await github.paginate(github.rest.issues.listComments, {
               owner, repo, issue_number: pr.number, per_page: 100,
             })
             const existing = comments.find((comment) =>
-              comment.user?.type === "Bot" && comment.body?.includes("<!-- cethiah-automated-review -->")
+              comment.user?.login === "github-actions[bot]" && comment.body?.includes("<!-- cethiah-automated-review -->")
             )
             if (existing) {
               await github.rest.issues.updateComment({

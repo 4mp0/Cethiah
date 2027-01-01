@@ -38,5 +38,6 @@ from tests on a real Linux desktop.
 - [ ] I checked for secrets, generated files, and unrelated changes.
 - [ ] I did not claim unverified hardware, provider, or live-desktop results.
 
-PR labels are inferred automatically from the title and changed paths. Use
+For fork and Dependabot PRs, see the Actions summaries for the review checklist
+and suggested labels. Other PRs get a checklist comment and automatic labels. Use
 `fix:`, `feat:`, or `docs:` prefixes when they accurately describe the change.
