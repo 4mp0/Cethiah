@@ -94,6 +94,11 @@ To package from source on Windows x64, install Inno Setup 6.3 or newer alongside
 
 Windows desktop builds from this checkout also compile the matching Chromium engine. Use Developer PowerShell with Visual Studio C++ Build Tools, CMake, Ninja, `editbin.exe` and Windows `tar.exe`. The first build downloads stock CEF. The installer includes the browser runtime. Launch through the Cethiah shortcut or `cethiah-desktop.cmd` so the app finds that runtime. The browser needs Windows support for Unix domain sockets. The [socket library](https://docs.rs/crate/uds_windows/1.2.1) targets Windows 10 1809 or later. CLI-only builds skip the browser.
 
+Windows caches the browser build under `%LOCALAPPDATA%\Cethiah\build` to
+keep compiler paths short. For a long user profile path, set
+`$env:CETHIAH_BROWSER_BUILD_DIR` to a short, writable absolute path in
+Developer PowerShell before building. This only changes the build cache.
+
 ## Development
 
 Use Bun 1.4.4 and Rust stable. Install the JavaScript workspace from the root:
