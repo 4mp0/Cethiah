@@ -6,18 +6,30 @@ param(
 $ErrorActionPreference = 'Stop'
 $cpu = if ($Arch -eq 'arm64') { 'aarch64' } else { 'x86_64' }
 $triple = "$cpu-pc-windows-msvc"
-$target = Join-Path $PWD 'target/browser-engine'
+# CEF's longest MSVC object path adds 203 characters on x64, 204 on ARM64.
+# The checkout-relative path hit 262 characters on windows-2025.
+$build = if ($env:CETHIAH_BROWSER_BUILD_DIR) {
+    [IO.Path]::GetFullPath($env:CETHIAH_BROWSER_BUILD_DIR)
+} elseif ($env:GITHUB_ACTIONS -eq 'true' -and $env:RUNNER_TEMP) {
+    Join-Path $env:RUNNER_TEMP 'cb'
+} else {
+    Join-Path $env:LOCALAPPDATA 'Cethiah\build'
+}
+$target = Join-Path $build 't'
+if ($target.Length + 204 -ge 260) {
+    throw 'Choose a shorter writable path for CETHIAH_BROWSER_BUILD_DIR before building the Windows browser.'
+}
 $lock = Get-Content -Raw -LiteralPath 'apps/browser-engine/Cargo.lock'
 if ($lock -notmatch 'name = "cef-dll-sys"\r?\nversion = "[^"]+\+([\d.]+)"') { throw 'Missing CEF version in the engine lockfile.' }
 $version = $Matches[1]
-$cache = Join-Path $PWD 'target/cethiah-cef'
+$cache = Join-Path $build 'cef'
 $previousCef = $env:CEF_PATH
 $previousFlags = $env:RUSTFLAGS
 try {
     $env:CEF_PATH = $cache
     # Use the same sandboxed client DLL and CRT linkage as the native engine packager.
     $env:RUSTFLAGS = '-C target-feature=+crt-static -C link-arg=/NODEFAULTLIB:libucrt.lib -C link-arg=/DEFAULTLIB:ucrt.lib'
-    Write-Host "Building Cethiah browser with CEF $version ($Arch)"
+    Write-Host "Building Cethiah browser with CEF $version ($Arch) in $target"
     & cargo build --manifest-path apps/browser-engine/Cargo.toml --target-dir $target --target $triple --release --locked --lib --jobs 1
     if ($LASTEXITCODE) { throw 'Browser engine build failed.' }
 } finally {
