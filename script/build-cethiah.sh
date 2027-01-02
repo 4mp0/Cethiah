@@ -22,6 +22,10 @@ case "${1:-all}" in
   all|--cli-only|--desktop-only|--browser-only) ;;
   *) echo 'Usage: ./script/build-cethiah.sh [--cli-only|--desktop-only|--browser-only]' >&2; exit 2 ;;
 esac
+if [[ ${1:-} != --cli-only ]] && ! command -v cargo >/dev/null; then
+  echo 'Cargo is required for the Linux browser engine. Install rustup and make sure cargo is on PATH. See README.md (Linux x86-64).' >&2
+  exit 1
+fi
 # Leave foreground apps responsive on smaller laptops. Scope scheduling to
 # the build subprocesses so neither the user shell nor the installed app changes.
 priority=()

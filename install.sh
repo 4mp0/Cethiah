@@ -5,13 +5,13 @@ umask 077
 cd -- "$(dirname -- "$0")"
 mode=${1:-desktop}
 case "$mode" in
-  desktop|--cli-only) ;;
+  desktop|--cli-only|--stage-update) ;;
   *) echo "Usage: ./install.sh [--cli-only]" >&2; exit 2 ;;
 esac
 
 cli=packages/cli/dist/cli-linux-x64/bin/opencode
 gui=packages/desktop/target/dev-fast/opencode-desktop
-if [[ ! -x $cli || ( $mode == desktop && ! -x $gui ) ]]; then
+if [[ ! -x $cli || ( $mode != --cli-only && ! -x $gui ) ]]; then
   echo "Missing compiled executables. Run ./script/build-cethiah.sh first." >&2
   exit 1
 fi
@@ -31,18 +31,26 @@ version=$(CETHIAH_ISOLATED_PROFILE=1 OPENCODE_DISABLE_AUTOUPDATE=1 \
 }
 release=${BASH_REMATCH[1]}
 mkdir -p "$bin" "$root/releases"
-agents="$root/config/opencode/agents"
-mkdir -p "$agents"
-for prompt in script/cethiah-agents/*.md; do
-  name=${prompt##*/}
-  if [[ ! -e "$agents/$name" && ! -L "$agents/$name" && ! -e "$root/config/opencode/agent/$name" ]]; then
-    install -m600 "$prompt" "$agents/$name"
-  fi
-done
+if [[ $mode != --stage-update ]]; then
+  agents="$root/config/opencode/agents"
+  mkdir -p "$agents"
+  for prompt in script/cethiah-agents/*.md; do
+    name=${prompt##*/}
+    if [[ ! -e "$agents/$name" && ! -L "$agents/$name" && ! -e "$root/config/opencode/agent/$name" ]]; then
+      install -m600 "$prompt" "$agents/$name"
+    fi
+  done
+fi
 stage=$(mktemp -d "$root/releases/$release.XXXXXXXX")
+trap 'rm -rf -- "$stage"' EXIT
 install -m755 "$cli" "$stage/opencode-cli"
 printf '%s\n' "$release" > "$stage/opencode-cli.version"
-if [[ $mode == desktop ]]; then
+if [[ $mode != --cli-only ]]; then
+  install -m644 script/cethiah-update.py "$stage/update.py"
+  build=$release
+  if [[ -f RELEASE_VERSION ]]; then build=$(<RELEASE_VERSION); fi
+  [[ $build =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Invalid release version" >&2; exit 1; }
+  printf '%s\n' "$build" > "$stage/release-version"
   if [[ -d runtime ]]; then
     cp -R runtime/{browser,voice} "$stage/"
     "$stage/browser/opencode-browser-engine" --print-cef-dir >/dev/null
@@ -94,6 +102,8 @@ fi
 case "${0##*/}" in
   cethiah-desktop)
     desktop=$(readlink -f "$root/desktop")
+    # Only the desktop uses the managed GitHub updater. Keep the upstream CLI updater off.
+    if command -v python3 >/dev/null; then export CETHIAH_DESKTOP_UPDATES="${CETHIAH_DESKTOP_UPDATES:-1}"; fi
     # The local dev-fast build has no published browser feed. Keep the engine
     # paired with this desktop even when another release becomes active.
     export OPENCODE_BROWSER_ENGINE_BIN="$desktop/browser/opencode-browser-engine"
@@ -115,6 +125,11 @@ esac
 EOF
 } > "$stage/launch"
 chmod 755 "$stage/launch"
+trap - EXIT
+if [[ $mode == --stage-update ]]; then
+  printf '%s\n' "$stage"
+  exit 0
+fi
 
 publish() {
   local source=$1 dest=$2 temp

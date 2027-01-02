@@ -32,6 +32,9 @@ stage=$(mktemp -d "$releases/$version.XXXXXXXX")
 cp -al -- "$active"/{cethiah-desktop,opencode-cli,voice} "$stage/"
 if [[ -d $active/browser ]]; then cp -al -- "$active/browser" "$stage/"; fi
 cp -a -- "$active"/{opencode-cli.version,cethiah.desktop,cethiah.svg,hardware,launch} "$stage/"
+if [[ -f $active/update.py ]]; then
+  cp -a -- "$active"/{update.py,release-version} "$stage/"
+fi
 cp -R -- "$plugins" "$stage/plugins"
 diff -qr --no-dereference -- "$plugins" "$stage/plugins"
 ln -s -- "$active" "$stage/previous-desktop"

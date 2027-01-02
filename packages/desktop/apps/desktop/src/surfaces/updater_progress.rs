@@ -315,6 +315,14 @@ fn progress_entry(app: &App) -> Entry {
     Entry { loading: true, progress, ..Entry::new(title, description, true) }
 }
 
+/// Manual checks already have a toast waiting for their answer.
+pub(super) fn offer(s: &mut App) {
+    if !s.window.hidden && matches!(s.kernel.slots.untracked(&WATCH), Watch::Idle) {
+        let view = opencode_feature_updater::state_view(s);
+        report(s, None, view);
+    }
+}
+
 /// What the check found, in toast `toast` when it still shows, or a new one.
 fn report(s: &mut App, toast: Option<u64>, view: Option<StateView>) {
     let Some((entry, secs, urgent)) = view.and_then(|view| result_entry(s, view)) else {
