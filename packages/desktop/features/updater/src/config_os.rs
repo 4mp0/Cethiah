@@ -287,6 +287,10 @@ pub(crate) fn linux_apply_config() -> rune_update::linux::LinuxUpdateConfig {
 
 /// Constructs the active OS platform updater backend on the background worker thread.
 pub(crate) fn make_platform() -> Option<Arc<dyn Platform>> {
+    #[cfg(target_os = "linux")]
+    if crate::cethiah::managed() {
+        return crate::cethiah::platform();
+    }
     let (exe, updates) = (std::env::current_exe().ok()?, crate::updates_dir()?);
     let service = active_service_url();
     if !allowed_update_url(&service) {

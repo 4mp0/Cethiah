@@ -196,11 +196,15 @@ pub fn start_decision() -> Decision {
 }
 
 fn decide_now(rooted: bool, harness_writes: bool) -> Decision {
+    #[cfg(target_os = "linux")]
+    let managed = !harness_writes && crate::cethiah::managed();
+    #[cfg(not(target_os = "linux"))]
+    let managed = false;
     policy::decide(StartInputs {
         headless: rune::is_headless(),
         rooted,
         harness_writes,
-        opt_in: config::harness_opt_in(),
+        opt_in: managed || config::harness_opt_in(),
     })
 }
 

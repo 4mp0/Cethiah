@@ -1,6 +1,6 @@
-# Cethiah 2.6.6 • Linux x86-64 candidate
+# Cethiah 2.7.0 • Linux x86-64
 
-The public repository contains the build scripts. This unsigned Linux candidate is a local build using the existing 2.6.6 compatibility version and local service channel. The archive name includes the source revision. Check `BUILD.txt` to distinguish it from earlier builds with the same version.
+The public repository contains the build scripts. This unsigned Linux desktop release retains CLI compatibility version 2.6.6 and the local service channel. The archive name includes the source revision. Check `BUILD.txt` to distinguish it from earlier builds with the same version.
 
 ## Highlights
 
@@ -11,7 +11,7 @@ The public repository contains the build scripts. This unsigned Linux candidate 
 
 ## Install on Linux
 
-The candidate targets Arch Linux x86-64. It includes the CLI, native desktop, browser engine and Chromium runtime, English speech models, plugins and default agents. The destination machine needs a compatible graphical Linux environment, Bash, GNU coreutils and the runtime libraries required by Chromium. Use PipeWire's `pw-record` for dictation and ripgrep for project search. Private GitHub sync requires a configured `gh` login.
+The package targets Arch Linux x86-64 and requires Python 3.12 or newer for updates. It includes the CLI, native desktop, browser engine and Chromium runtime, English speech models, plugins and default agents. The destination machine needs a compatible graphical Linux environment, Bash, GNU coreutils and the runtime libraries required by Chromium. Use PipeWire's `pw-record` for dictation and ripgrep for project search. Private GitHub sync requires a configured `gh` login.
 
 1. Back up existing settings in **Settings → Backup & Sync**. Finish active prompts and close Cethiah before upgrading.
 2. Follow the [source build instructions](../README.md#linux-x86-64) and run `./script/package-linux-desktop.sh` to create the bundle and its checksum under `artifacts/linux/`. If you already have a bundle, use the checksum supplied with that exact build. Run `sha256sum -c <archive>.sha256` in that directory, replacing `<archive>` with the archive filename. Stop if verification fails.
@@ -20,8 +20,25 @@ The candidate targets Arch Linux x86-64. It includes the CLI, native desktop, br
 
 The installer uses user-local release directories. Existing profiles and custom agents are retained. To return to a previous build, close Cethiah and rerun that build's installer. Settings rollback is separate and applies only to the latest import or pull.
 
+## GitHub release assets
+
+After distribution review, use a stable tag of the form `vX.Y.Z` and the matching
+numeric release version when packaging a clean build. For example, for `v2.7.0` run
+`CETHIAH_RELEASE_VERSION=2.7.0 ./script/package-linux-desktop.sh`. This version
+can advance independently of the CLI compatibility version. The package records
+it in `RELEASE_VERSION`. Without an override the package uses the repository’s `RELEASE_VERSION`. Update that file before tagging so source installations report the same desktop version.
+
+Attach the generated `cethiah-desktop-2.7.0-linux-x64-<10-hex-commit>.tar.gz`
+and its matching `.tar.gz.sha256` to the same GitHub release before publishing it.
+Keep the generated names and checksum file contents. Publish a higher version to
+replace a bad build. The updater selects the highest newer stable Linux version
+among the 100 most recent releases. It skips drafts, prereleases and tags without
+Linux assets. GitHub's asset digest, when present, must also match the checksum.
+The archive and checksum come from the same publisher, so this verifies integrity
+but does not provide independent publisher authentication.
+
 ## Distribution scope
 
-This is an unsigned Linux candidate built with the native dev-fast profile. The checksum verifies file integrity. Keep the package private until platform testing, signing and distribution review are complete. Windows and macOS builds are outside this archive. The Windows workflow must build and verify a fresh installer from the same source revision before a Windows release.
+This is an unsigned Linux build using the native dev-fast profile. Only install packages from a release you trust. Windows and macOS builds are outside this archive. The Windows workflow must build and verify a fresh installer from the same source revision before a Windows release.
 
 The source license is in `LICENSE`. The browser and speech runtimes include their own licenses and notices under `runtime`.

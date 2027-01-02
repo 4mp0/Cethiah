@@ -25,6 +25,11 @@ and choose what to include in [Backup & Sync](docs/memory.md). Memory is off by 
 
 ## Install and update
 
+For a prebuilt Linux x86-64 desktop, download both the `cethiah-desktop-…tar.gz`
+archive and its `.sha256` file from [GitHub Releases](https://github.com/4mp0/Cethiah/releases/latest).
+Follow the [verification and installation instructions](docs/release-candidate.md#install-on-linux).
+Older builds without the updater need this manual installation once.
+
 For a fresh checkout, run the following commands. The public source needs no GitHub login.
 
 ```sh
@@ -32,7 +37,7 @@ git clone --branch dev --single-branch https://github.com/4mp0/Cethiah.git
 cd Cethiah
 ```
 
-For an update, export your profile in **Settings → Backup & Sync**, finish active
+For a source update, export your profile in **Settings → Backup & Sync**, finish active
 sessions and close Cethiah. Save local edits and run `git pull --ff-only origin dev`
 from your existing `dev` checkout. If Git reports divergence, preserve your local
 commits and reconcile them before rebuilding.
@@ -41,6 +46,17 @@ commits and reconcile them before rebuilding.
 
 The offline speech runtime targets Arch Linux x86-64. Install Bun 1.4.4, Node.js,
 rustup, ripgrep, binutils, bsdtar and the [native build dependencies](.github/workflows/cethiah-checks.yml).
+On CachyOS and Arch Linux, install the native tools and libraries with
+
+```sh
+sudo pacman -S --needed base-devel rustup python clang cmake nasm ripgrep libarchive zstd jq fontconfig libxkbcommon wayland libx11 libxcb dbus systemd-libs openssl
+(cd packages/desktop && rustup toolchain install && cargo --version)
+```
+
+The second command uses the Rust version pinned in `packages/desktop/rust-toolchain.toml`.
+If you installed rustup through its standalone installer, open a new terminal
+or run `source "$HOME/.cargo/env"` so the build can find Cargo.
+
 The build script installs workspace dependencies before running preflight.
 From the repository root run
 
@@ -71,6 +87,26 @@ Stock Chromium may lack proprietary media codecs.
 Cethiah omits direct Anthropic sign-in and models. A separate Claude Agent
 connection and models supplied by other providers remain available. Upgrading
 leaves saved credentials in place.
+
+#### Linux desktop updates
+
+Launch the installed app from your application menu or `~/.local/bin/cethiah-desktop`.
+With Python 3.12 or newer, Cethiah checks [GitHub Releases](https://github.com/4mp0/Cethiah/releases)
+shortly after startup and normally every ten minutes while active. **Settings → Updates**
+lets you check now or turn automatic checks off. Development commits and prereleases
+still require a source update.
+
+Cethiah downloads the full Linux package in the background and verifies its SHA-256.
+When **Update ready** appears, finish active work and choose **Restart now**.
+Choose **Later** to keep working and use **Install and restart** in Settings when ready.
+The updater stages a new release alongside the current one. If the replacement exits
+during startup or fails to report its first frame within 90 seconds, the updater switches
+both the CLI and desktop back and reopens the previous app. This restores the programs
+only. Back up your profile in **Settings → Backup & Sync** before updating.
+
+Older installations that only show **Install guide** can install a current release or
+build from source to get the updater. For release naming and checksums see the
+[Linux candidate guide](docs/release-candidate.md#github-release-assets).
 
 When only files under `packages/desktop/plugins` changed, run
 `./script/install-cethiah-plugins.sh` on Linux and reopen the desktop.
